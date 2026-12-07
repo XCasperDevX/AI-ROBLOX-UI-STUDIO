@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "ref2ui": {
+      "command": "python",
+      "args": ["-m", "ref2ui.mcp_server"]
+    }
+  }
+}

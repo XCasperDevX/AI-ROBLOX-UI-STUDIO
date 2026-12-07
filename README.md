@@ -31,6 +31,7 @@ Das **Roblox UI Document** ist ein eigenes Format dieses Projekts, kein offiziel
 | `api-registry/` | UI-Registry aus dem Roblox API Dump, kuratierter Feature-Status, Build- und Sync-Skript | aktiv |
 | `renderer/` | Browser-Renderer für die Live-Preview | folgt |
 | `e2e/` | Vergleich Browser gegen Roblox Studio, Schrift-Kalibrierung | teilweise |
+| `ref2ui/` | Reference-to-UI: baut eine Roblox-UI aus einem Bild nach (CLI und MCP-Tool) | Prototyp |
 | `docs/e2e-reports/` | Berichte der bisherigen E2E-Läufe | |
 | `tests/` | pytest-Tests für Schema, Validator und Registry | |
 | `.github/workflows/` | CI und täglicher API-Dump-Sync | |
@@ -67,6 +68,25 @@ python3 -m pytest
 | W1–W4 | Warnungen: Regel ohne Treffer, StyleQuery-Kopplung, Textkontrast (WCAG), UIScale-Ursprung |
 
 Wichtigste Designregel: Ein direkt gesetzter Property-Wert gewinnt in Roblox immer gegen StyleRules, Tweens setzen ebenfalls direkt. Themebare und responsive Werte gehören deshalb in Regeln, Animationen laufen über `UIScale` oder `CanvasGroup`.
+
+## Reference-to-UI (`ref2ui/`)
+
+Baut eine Game-UI aus einem Screenshot als UI Document (Schema v2) nach und misst die Treue per Pixel-Diff.
+Der Ablauf ist fest im Code, damit jede Claude-Instanz dasselbe Ergebnis liefert (siehe `CLAUDE.md` und
+`.claude/skills/image-to-roblox-ui/`):
+
+normalisieren → Vision-Szene (gecacht pro Bild-Hash) → Messung → Komponenten-Bibliothek → Render-Diff-Schleife
+→ gebackene Glows → Bild-Slots → Score + Heatmap → Prüfliste → Qualitäts-Gate.
+
+```
+pip install numpy opencv-python pillow
+python -m ref2ui run bild.png --out ref2ui-out/bild      # Exit 0 = Gate bestanden
+python -m ref2ui prompt bild.png                         # Vision-Prompts ohne API ausgeben
+```
+
+Als MCP-Tool `image_to_roblox_ui` ist es in `.mcp.json` eingetragen. Gate: UI-Treue ≥ 0,90 und Geometrie-Median ≤ 2 px.
+Bildbereiche fremder Screenshots werden nie übernommen, sondern als markierte Slots mit eigenen Ersatzbildern ausgegeben.
+Benötigt Node mit Playwright und Chrome für den Browser-Renderer.
 
 ## API Registry
 

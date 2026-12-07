@@ -8,3 +8,6 @@ e2e/out/
 # Browser-Eingaben, von e2e/prepare.js erzeugt
 renderer/doc.js
 renderer/font-metrics.js
+# ref2ui: Läufe und Ausgaben lokal; der Szenen-Cache wird versioniert (gleiches Bild = gleiche Ausgabe)
+ref2ui/runs/
+ref2ui-out/

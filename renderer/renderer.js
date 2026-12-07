@@ -39,6 +39,7 @@
     return METRIC_CACHE[k];
   }
   let OPTS = {};
+  let CTX = null;
   const log = (m) => { if (!LOG.includes(m)) LOG.push(m); };
 
   // ---------- Roblox-Defaults (Studio 0.749, nur was wir brauchen) ----------
@@ -69,7 +70,8 @@
     UITextSizeConstraint: { MinTextSize: 1, MaxTextSize: 100 },
     UIScale: { Scale: 1 },
     UIAspectRatioConstraint: { AspectRatio: 1, AspectType: "FitWithinMaxSize", DominantAxis: "Width" },
-    ImageLabel: { Image: "" }, ImageButton: { Image: "" },
+    ImageLabel: { Image: "", ImageColor3: "#FFFFFF", ImageTransparency: 0, ScaleType: "Stretch", SliceCenter: [0, 0, 0, 0], SliceScale: 1 },
+    ImageButton: { Image: "", ImageColor3: "#FFFFFF", ImageTransparency: 0, ScaleType: "Stretch", SliceCenter: [0, 0, 0, 0], SliceScale: 1 },
   };
   function defaultsFor(cls) {
     let d = {};
@@ -122,7 +124,7 @@
       return typeof val === "number" ? String(val) : val;
     }
     switch (v["$type"]) {
-      case "UDim2": case "UDim": case "Vector2": case "NumberRange": return v.value.slice();
+      case "UDim2": case "UDim": case "Vector2": case "NumberRange": case "Rect": return v.value.slice();
       case "Color3": return v.value;
       case "Enum": return v.value;
       case "Font": return { family: v.family, weight: v.weight || "Regular", style: v.style || "Normal" };
@@ -261,7 +263,7 @@
     if (!txt) return { w: 0, h: p.TextSize };
     const fm = OPTS.useFontMetrics !== false ? fontMetricsFor(p.FontFace) : null;
     if (fm) return { w: robloxTextWidth(fm, p.TextSize, txt), h: p.TextSize };
-    const f = FONT_MAP[p.FontFace.family] || { css: "sans-serif" };
+    const f = fontFor(p.FontFace, { css: "sans-serif" });
     return { w: Math.ceil(canvasWidth(f.css, WEIGHTS[p.FontFace.weight] || 400, p.TextSize, txt)), h: p.TextSize };
   }
   function padOf(n, w, h) {
@@ -437,7 +439,25 @@
     "rbxasset://fonts/families/GothamSSm.json": { css: "'Montserrat', sans-serif", substitute: true }, // Gotham nicht frei verfuegbar
     "rbxasset://fonts/families/LegacyArial.json": { css: "Arial, sans-serif", substitute: true },
     "rbxasset://fonts/families/FredokaOne.json": { css: "'Fredoka', sans-serif", substitute: true }, // Fredoka (variabel) statt Fredoka One
+    // Roblox-Fonts mit identischer Google-Fonts-Quelle (fuer Font-Matching im Referenz-Nachbau)
+    "rbxasset://fonts/families/LuckiestGuy.json": { css: "'Luckiest Guy', sans-serif", substitute: false },
+    "rbxasset://fonts/families/Bangers.json": { css: "'Bangers', sans-serif", substitute: false },
+    "rbxasset://fonts/families/Nunito.json": { css: "'Nunito', sans-serif", substitute: false },
+    "rbxasset://fonts/families/Oswald.json": { css: "'Oswald', sans-serif", substitute: false },
+    "rbxasset://fonts/families/Ubuntu.json": { css: "'Ubuntu', sans-serif", substitute: false },
+    "rbxasset://fonts/families/TitilliumWeb.json": { css: "'Titillium Web', sans-serif", substitute: false },
+    "rbxasset://fonts/families/SourceSansPro.json": { css: "'Source Sans 3', sans-serif", substitute: true },
   };
+  // Lokale Roblox-Schriften (aus der Studio-Installation, vom Render-Server registriert): exakte Glyphen.
+  // Schlüssel "<family json>|<weight>" -> CSS-Familie. Fehlt eine Schnitt-Datei lokal, gilt FONT_MAP.
+  function fontFor(ff, dflt) {
+    const loc = window.RUI_LOCAL_FONTS || {};
+    const w = WEIGHTS[ff.weight] || 400;
+    const css = loc[ff.family + "|" + w];
+    const base = FONT_MAP[ff.family] || dflt;
+    if (css) return { css: `'${css}', ${base ? base.css : "sans-serif"}`, substitute: false, local: true };
+    return base;
+  }
   const WEIGHTS = { Thin: 100, ExtraLight: 200, Light: 300, Regular: 400, Medium: 500, SemiBold: 600, Bold: 700, ExtraBold: 800, Heavy: 900 };
   const hexToRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const rgba = (h, transp) => { const [r, g, b] = hexToRgb(h); return `rgba(${r},${g},${b},${1 - (transp || 0)})`; };
@@ -510,7 +530,7 @@
         const tc = n.children.find((c) => c.className === "UITextSizeConstraint");
         if (tc) ts = Math.min(Math.max(ts, tc.props.MinTextSize), tc.props.MaxTextSize);
         const uis = n.uiScale || 1; ts = ts * uis;
-        const f = FONT_MAP[p.FontFace.family] || { css: "sans-serif", substitute: true };
+        const f = fontFor(p.FontFace, { css: "sans-serif", substitute: true });
         if (f.substitute) log(`Font ${p.FontFace.family.split("/").pop()} durch Web-Ersatz dargestellt`);
         // Textbreite aus Studio-Metriken (font-metrics.js), falls vorhanden: Breite wie Roblox,
         // Browser-Glyphen werden per font-size (Glyphgroesse) und letter-spacing (Restbreite) angepasst.
@@ -568,8 +588,12 @@
       }
       if ((n.className === "ImageLabel" || n.className === "ImageButton") && n.src.properties && n.src.properties.Image) {
         const im = n.src.properties.Image;
-        if (im.asset && !p.Image) log(`Bild-Asset ${im.asset} ist nur lokal (kein Upload, keine URI): leer wie in Studio`);
-        else if (p.Image && !/^https?:/.test(p.Image)) log(`Bild ${p.Image} kann im Browser nicht geladen werden (kein Asset-Proxy)`);
+        // Browser-Vorschau: asset.source.preview (Pfad relativ zur Seite oder data:-URI); Studio nutzt source.uri (rbxassetid)
+        const asset = im.asset && CTX && CTX.assets[im.asset];
+        const src = (asset && asset.source && asset.source.preview) || (/^(https?:|data:|file:)/.test(p.Image || "") ? p.Image : "");
+        if (src) drawImage(el, p, src, a);
+        else if (im.asset && !p.Image) log(`Bild-Asset ${im.asset} ist nur lokal (kein Upload, keine URI): leer wie in Studio`);
+        else if (p.Image) log(`Bild ${p.Image} kann im Browser nicht geladen werden (kein Asset-Proxy)`);
       }
       if (n.className === "ViewportFrame") log("ViewportFrame: 3D-Inhalt (WorldModel/Camera) im Preview nicht dargestellt");
       // Hover/Press fuer GuiState-Selektoren
@@ -657,10 +681,45 @@
     }
   }
 
+
+  // ImageLabel/ImageButton: ScaleType Stretch/Fit/Crop/Tile/Slice, ImageColor3 (multipliziert), ImageTransparency
+  function drawImage(el, p, src, a) {
+    const img = document.createElement("i");
+    const url = `url("${src}")`;
+    Object.assign(img.style, { position: "absolute", inset: "0", display: "block", opacity: String(1 - (p.ImageTransparency || 0)), pointerEvents: "none" });
+    const st = p.ScaleType || "Stretch";
+    if (st === "Slice") {
+      const [x0, y0, x1, y1] = p.SliceCenter; const sc = p.SliceScale || 1;
+      const nat = (p.__natural || [0, 0]);
+      img.style.borderStyle = "solid";
+      img.style.borderImageSource = url;
+      img.dataset.slice = [x0, y0, x1, y1].join(",");
+      // Randbreiten in Pixel: links x0, oben y0, rechts/unten aus Bildgroesse (wird nach dem Laden gesetzt)
+      const probe = new Image(); probe.onload = () => {
+        const r = probe.naturalWidth - x1, b = probe.naturalHeight - y1;
+        img.style.borderImageSlice = `${y0} ${r} ${b} ${x0} fill`;
+        img.style.borderWidth = `${y0 * sc}px ${r * sc}px ${b * sc}px ${x0 * sc}px`;
+      }; probe.src = src;
+      img.style.borderImageSlice = "0 fill"; img.style.borderWidth = "0"; void nat;
+    } else {
+      img.style.backgroundImage = url; img.style.backgroundRepeat = st === "Tile" ? "repeat" : "no-repeat"; img.style.backgroundPosition = "center";
+      img.style.backgroundSize = st === "Fit" ? "contain" : st === "Crop" ? "cover" : st === "Tile" ? `${udim([p.TileSize ? p.TileSize[0] : 1, p.TileSize ? p.TileSize[1] : 0], a.w)}px ${udim([p.TileSize ? p.TileSize[2] : 1, p.TileSize ? p.TileSize[3] : 0], a.h)}px` : "100% 100%";
+    }
+    if (p.ImageColor3 && p.ImageColor3.toUpperCase() !== "#FFFFFF") {
+      // Multiplikation wie Roblox, Alpha bleibt die des Bildes
+      img.style.backgroundColor = p.ImageColor3; img.style.backgroundBlendMode = "multiply";
+      img.style.webkitMaskImage = url; img.style.maskImage = url;
+      img.style.webkitMaskSize = img.style.maskSize = img.style.backgroundSize || "100% 100%";
+      img.style.webkitMaskRepeat = img.style.maskRepeat = "no-repeat"; img.style.webkitMaskPosition = img.style.maskPosition = "center";
+    }
+    if (el.style.borderRadius) { img.style.borderRadius = "inherit"; img.style.overflow = "hidden"; }
+    el.appendChild(img);
+  }
+
   // ---------- Pipeline ----------
   function render(doc, host, opts) {
     OPTS = opts; LOG.length = 0; TEXT_BOUNDS.clear();
-    const ctx = makeCtx(doc);
+    const ctx = makeCtx(doc); CTX = ctx;
     ctx.linkedSheet = doc.root.styleLink;
     const nodes = []; const root = buildTree(ctx, doc.root, null, {}, "", nodes);
     const rules = []; collectRules(ctx, ctx.linkedSheet, rules);
