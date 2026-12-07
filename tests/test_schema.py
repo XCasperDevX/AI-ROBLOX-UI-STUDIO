@@ -52,7 +52,8 @@ def test_v1_example_fails_v2_rules():
 
 
 def _mutated(tmp_path, mutate):
-    doc = copy.deepcopy(load(EXAMPLES[0]))
+    # Mutationen beziehen sich auf das Shop-Beispiel (screens[]), nicht auf das erste Beispiel alphabetisch
+    doc = copy.deepcopy(load(ROOT / "schema" / "examples" / "shop-ui.json"))
     mutate(doc)
     p = tmp_path / "doc.json"
     p.write_text(json.dumps(doc), encoding="utf-8")

@@ -250,11 +250,16 @@ function Importer.import(doc: any, guiParent: Instance, styleParent: Instance): 
 	folder.Parent = styleParent
 
 	-- 3. Instance Tree
-	buildNode(ctx, doc.root, guiParent, {}, "")
+	-- Schema v2.0.2: mehrere ScreenGuis in screens[] statt einer Wurzel
+	if doc.screens then
+		for _, sg in doc.screens do buildNode(ctx, sg, guiParent, {}, "") end
+	else
+		buildNode(ctx, doc.root, guiParent, {}, "")
+	end
 
 	-- 3b. Erweiterung rui.coregui (Vollbild-Menue): LocalScript blendet CoreGui aus, solange die ScreenGui aktiv ist
 	local cg = doc.extensions and doc.extensions["rui.coregui"]
-	local rootGui = guiParent:FindFirstChild(doc.root.name or doc.root.className)
+	local rootGui = doc.root and guiParent:FindFirstChild(doc.root.name or doc.root.className)
 	if cg and rootGui then
 		local types = {}
 		for _, t in cg.disableCoreGui or {} do

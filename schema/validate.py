@@ -890,6 +890,12 @@ def safe_area_checks(ctx, rule_list, theme):
                 hides_touch.add(sg["id"])
     if tce is False:
         hides_touch = {sg["id"] for sg in ctx.screens}
+    # Erweiterung rui.coregui (Vollbild-Menue, wie im Renderer): Touch-Steuerung und Chat sind aus, solange die UI offen ist
+    cg = ctx.doc.get("extensions", {}).get("rui.coregui", {})
+    if cg.get("touchControls") is False:
+        hides_touch = {sg["id"] for sg in ctx.screens}
+    if "Chat" in cg.get("disableCoreGui", []):
+        zones = [z for z in zones if z["id"] != "chat"]
 
     def screen_of(n):
         while ctx.parent.get(n["id"]) is not None:

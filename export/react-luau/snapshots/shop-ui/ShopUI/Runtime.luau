@@ -41,6 +41,19 @@ function Runtime.content(uri: string?): Content
 	return Content.fromUri(uri)
 end
 
+-- Tags mit Bindungen: feste Tags plus Werte aus dem State (String oder Liste von Strings), leere fallen weg.
+function Runtime.tags(parts: { any }): string
+	local out = {}
+	for _, p in parts do
+		for _, t in (if type(p) == "table" then p else { p }) do
+			if type(t) == "string" and t ~= "" then
+				table.insert(out, t)
+			end
+		end
+	end
+	return table.concat(out, " ")
+end
+
 -- Kinder-Tabellen zusammenfuehren (feste Kinder + wiederholte Kinder).
 function Runtime.children(...: { [string]: any }): { [string]: any }
 	local out = {}
