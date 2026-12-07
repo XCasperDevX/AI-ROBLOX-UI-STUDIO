@@ -1213,6 +1213,7 @@ class Exporter:
 
 def export_document(doc, registry=None, schema=None, **opts):
     """Validiert und exportiert. Gibt (dateien, warnungen) zurueck, wirft ExportError bei Fehlern."""
+    vwarns = []
     if schema is not None or registry is not None:
         v = load_validator()
         errs = []
@@ -1225,11 +1226,13 @@ def export_document(doc, registry=None, schema=None, **opts):
             ctx = v.Ctx(doc, registry, profile)
             v.semantic(ctx)
             errs = ctx.errors
+            # Warnungen, die den Export betreffen (W7: Reihenfolge wiederholter Elemente)
+            vwarns = [w for w in ctx.warnings if w.startswith("W7 ")]
         if errs:
             raise ExportError("Dokument ist nicht gueltig:\n  " + "\n  ".join(errs))
     ex = Exporter(doc, registry, **opts)
     files = ex.export()
-    return ex.module, files, ex.warnings
+    return ex.module, files, vwarns + ex.warnings
 
 
 def main(argv):

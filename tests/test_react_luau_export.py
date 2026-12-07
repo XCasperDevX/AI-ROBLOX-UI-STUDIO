@@ -118,3 +118,27 @@ def test_loader_scripts(tmp_path):
     load = (tmp_path / "load-ShopUI.luau").read_text(encoding="utf-8")
     assert load.count("put({") == len(list(SNAPSHOT.glob("*.luau")))
     assert (tmp_path / "mount-ShopUI.luau").exists()
+
+
+def _grid(d):
+    stack = list(d["screens"])
+    while stack:
+        n = stack.pop()
+        if n["id"] == "grid-layout":
+            return n
+        stack += n.get("children", [])
+
+
+def test_repeat_under_sortorder_name_warns():
+    d = doc()
+    del _grid(d)["properties"]["SortOrder"]
+    _, _, warnings = export(d)
+    assert any(w.startswith("W7 ") and "item-card" in w for w in warnings), warnings
+    _, _, warnings = export(doc())
+    assert not any(w.startswith("W7 ") for w in warnings)
+
+
+def test_repeat_items_get_layout_order():
+    _, files, _ = export(doc())
+    assert "LayoutOrder = index," in files["App.luau"]
+    assert "SortOrder = Enum.SortOrder.LayoutOrder" in files["App.luau"]
