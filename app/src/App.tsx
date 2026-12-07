@@ -4,7 +4,7 @@ import { Preview } from "./components/Preview";
 import { TreePanel } from "./components/TreePanel";
 import { PropertiesPanel } from "./components/PropertiesPanel";
 import { ExportDialog } from "./components/ExportDialog";
-import { DEVICES, countNodes, timeLabel, type DocEntry, type RenderResult, type RuiDoc } from "./lib/rui";
+import { DEVICES, agoLabel, countNodes, isActive, timeLabel, type DocEntry, type LiveEntry, type RenderResult, type RuiDoc } from "./lib/rui";
 
 const START_DOCS = ["shop-ui.json", "inventory-ui.json"];
 const stored = (k: string) => localStorage.getItem("rui." + k);
@@ -32,7 +32,7 @@ export default function App() {
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     sys(
       "Willkommen! Hier entsteht deine Roblox-UI. Die Vorschau in der Mitte zeichnet das Dokument so, wie Roblox es zeichnen würde. " +
-        "Sobald Claude in einem Projekt-Thread ein Dokument ändert, lädt sie automatisch neu. Rechts siehst du den Instance-Baum und die Properties.",
+        "Oben siehst du, ob gerade eine KI arbeitet und an welchem Dokument. Mit „Live folgen“ springt die Vorschau immer genau dorthin und markiert das Element, an dem sie arbeitet. Rechts siehst du den Instance-Baum und die Properties.",
       "assistant",
     ),
   ]);
@@ -41,6 +41,8 @@ export default function App() {
   const followRef = useRef(follow);
   followRef.current = follow;
   const lastGood = useRef<string | null>(null);
+  const [live, setLive] = useState<LiveEntry[]>([]);
+  const pendingFocus = useRef<string | null>(null);
 
   const device = DEVICES.find((d) => d.id === deviceId) ?? DEVICES[0];
   const addMsg = useCallback((m: ChatMessage) => setMessages((ms) => {
@@ -88,7 +90,8 @@ export default function App() {
 
   useEffect(() => {
     store("doc", docId);
-    setSelected(null);
+    setSelected(pendingFocus.current);
+    pendingFocus.current = null;
     setDoc(null);
     lastGood.current = null;
     if (docId) loadDoc(docId, "open");
@@ -112,18 +115,34 @@ export default function App() {
       if (data.changed === docIdRef.current) {
         addMsg(sys(`${name} wurde geändert, Vorschau aktualisiert.`));
         loadDoc(data.changed, "change");
-      } else if (followRef.current && entry) {
-        addMsg(sys(`${name} wurde geändert. „Live folgen“ ist an, ich zeige es jetzt.`));
-        setDocId(entry.id);
-      } else {
-        addMsg(sys(`${name} wurde geändert.`));
       }
+      // Aenderungen an anderen Dateien nur still in der Liste: welche Datei "live" ist, sagt der Heartbeat
+    };
+    const onLive = async (data: LiveEntry & { removed?: boolean }) => {
+      const [list, entries] = await Promise.all([loadList(), fetch("/api/live").then((r) => r.json() as Promise<LiveEntry[]>)]);
+      setLive(entries);
+      const e = entries.find((x) => x.key === data.key);
+      if (!e) return;
+      const d = list.find((x) => x.id === e.doc);
+      const docName = d ? d.name + " (" + d.label + ")" : "einem Dokument";
+      addMsg(sys(e.status === "done" ? `${e.thread} ist fertig mit ${docName}.` : `${e.thread}: ${e.note ?? "arbeitet an " + docName}`, "live"));
+      if (followRef.current && e.status === "working" && e.doc) jumpTo(e);
     };
     const onRenderer = () => location.reload();
     import.meta.hot.on("rui:docs", onDocs);
     import.meta.hot.on("rui:renderer", onRenderer);
-    return () => { import.meta.hot?.off("rui:docs", onDocs); import.meta.hot?.off("rui:renderer", onRenderer); };
-  }, [addMsg, loadDoc, loadList]);
+    import.meta.hot.on("rui:live", onLive);
+    return () => { import.meta.hot?.off("rui:docs", onDocs); import.meta.hot?.off("rui:renderer", onRenderer); import.meta.hot?.off("rui:live", onLive); };
+  }, [addMsg, loadDoc, loadList]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Zum Dokument (und Element) springen, an dem eine KI gerade arbeitet
+  function jumpTo(e: LiveEntry) {
+    if (!e.doc) return;
+    if (e.doc === docIdRef.current) { if (e.focus) setSelected(e.focus); return; }
+    pendingFocus.current = e.focus;
+    setDocId(e.doc);
+  }
+  useEffect(() => { fetch("/api/live").then((r) => r.json()).then(setLive).catch(() => null); }, []);
 
   const groups = useMemo(() => {
     const g = new Map<string, DocEntry[]>();
@@ -136,6 +155,12 @@ export default function App() {
   const [, tick] = useState(0);
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 5000); return () => clearInterval(t); }, []);
   const ago = updatedAt ? Math.round((Date.now() - updatedAt.getTime()) / 1000) : null;
+  const active = live.filter((l) => isActive(l));
+  const liveDocs = new Set(active.map((l) => l.doc));
+  const lead = active[0] ?? null; // juengster Heartbeat
+  const leadDoc = lead ? docs.find((d) => d.id === lead.doc) : null;
+  // Live folgen einschalten: sofort zum aktiven Dokument
+  useEffect(() => { if (follow && lead) jumpTo(lead); }, [follow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="app">
@@ -144,14 +169,26 @@ export default function App() {
         <select className="doc-select" value={docId ?? ""} onChange={(e) => setDocId(e.target.value)} title="Dokument wählen">
           {groups.map(([root, list]) => (
             <optgroup key={root} label={root}>
-              {list.map((d) => <option key={d.id} value={d.id}>{d.name} · {d.label}</option>)}
+              {list.map((d) => <option key={d.id} value={d.id}>{liveDocs.has(d.id) ? "● LIVE · " : ""}{d.name} · {d.label}</option>)}
             </optgroup>
           ))}
         </select>
-        <span className={"live" + (flash ? " pulse" : "")} key={flash} title={updatedAt ? "Zuletzt geladen " + timeLabel(updatedAt) : ""}>
-          <i /> Live {ago !== null && <small>{ago < 5 ? "gerade aktualisiert" : `vor ${ago < 60 ? ago + " s" : Math.round(ago / 60) + " min"}`}</small>}
+        {lead ? (
+          <button className={"ai-live" + (lead.doc === docId ? " here" : "")} onClick={() => jumpTo(lead)}
+            title={`${lead.thread} bearbeitet ${leadDoc ? leadDoc.label : "ein Dokument"} (Heartbeat ${timeLabel(new Date(lead.updatedAt))}). Klick zeigt es.` + (active.length > 1 ? `\nAuch aktiv: ${active.slice(1).map((a) => a.thread).join(", ")}` : "")}>
+            <i /> KI arbeitet: <b>{lead.thread}</b> · {leadDoc ? leadDoc.name : "?"} <small>{agoLabel(Date.now() - Date.parse(lead.updatedAt))}</small>
+            {active.length > 1 && <small> +{active.length - 1}</small>}
+            {lead.doc !== docId && <span className="go">anzeigen</span>}
+          </button>
+        ) : (
+          <span className="ai-idle" title="Keine KI hat in den letzten 2 Minuten einen Heartbeat geschrieben">
+            <i /> Keine KI arbeitet gerade{live[0] ? <small> · zuletzt {live[0].thread} {agoLabel(Date.now() - Date.parse(live[0].updatedAt))}</small> : null}
+          </span>
+        )}
+        <span className={"live" + (flash ? " pulse" : "")} key={flash} title={updatedAt ? "Vorschau zuletzt geladen " + timeLabel(updatedAt) : ""}>
+          <i /> {ago !== null && <small>{ago < 5 ? "aktualisiert" : `geladen vor ${ago < 60 ? ago + " s" : Math.round(ago / 60) + " min"}`}</small>}
         </span>
-        <label className="switch" title="Wechselt automatisch zu dem Dokument, das gerade geändert wurde">
+        <label className="switch" title="Springt immer zu dem Dokument und Element, an dem die KI gerade arbeitet">
           <input type="checkbox" checked={follow} onChange={(e) => setFollow(e.target.checked)} /> Live folgen
         </label>
         <div className="spacer" />

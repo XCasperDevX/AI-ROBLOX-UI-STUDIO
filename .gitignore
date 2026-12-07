@@ -9,3 +9,6 @@ e2e/out/
 renderer/doc.js
 renderer/font-metrics.js
 export/react-luau/studio/.cache/
+
+# Live-Heartbeats der KI-Threads (tools/rui-live.mjs), nur lokal
+.rui-live/

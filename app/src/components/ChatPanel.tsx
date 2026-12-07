@@ -3,7 +3,7 @@ import { timeLabel } from "../lib/rui";
 
 export interface ChatMessage {
   id: number;
-  kind: "user" | "assistant" | "activity";
+  kind: "user" | "assistant" | "activity" | "live";
   text: string;
   time: Date;
   count?: number;
@@ -20,7 +20,7 @@ export function ChatPanel({ messages, onSend }: { messages: ChatMessage[]; onSen
       <div className="msgs">
         {messages.map((m) => (
           <div key={m.id} className={"msg " + m.kind}>
-            {m.kind === "activity" ? <><span className="dot" /> <span>{m.text}{m.count ? ` (${m.count}×)` : ""}</span></> : <p>{m.text}</p>}
+            {m.kind === "activity" || m.kind === "live" ? <><span className="dot" /> <span>{m.text}{m.count ? ` (${m.count}×)` : ""}</span></> : <p>{m.text}</p>}
             <time>{timeLabel(m.time)}</time>
           </div>
         ))}

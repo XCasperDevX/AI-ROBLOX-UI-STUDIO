@@ -14,6 +14,17 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 const IGNORE_DIRS = new Set(["node_modules", ".git", "out", "dist", "fixtures", "snapshots", "__pycache__", "calibration", ".cache", ".venv", "assets-raw"]);
 const MAX_BYTES = 8 * 1024 * 1024;
 
+// Heartbeat aus <repo>/.rui-live/<thread>.json (geschrieben von tools/rui-live.mjs oder einer Pipeline)
+export interface LiveEntry {
+  key: string; // Pfad der Heartbeat-Datei
+  thread: string;
+  doc: string | null; // absoluter Dokumentpfad = DocEntry.id
+  focus: string | null;
+  note: string | null;
+  status: "working" | "done";
+  updatedAt: string;
+}
+
 export interface DocEntry {
   id: string; // absoluter Pfad, URL-kodiert vom Client
   label: string; // Pfad relativ zum Beobachtungsordner
@@ -40,6 +51,25 @@ export function ruiPlugin(): Plugin {
 
   const docs = new Map<string, DocEntry>();
   const rootLabel = (r: string) => path.basename(r) || r;
+  const live = new Map<string, LiveEntry>();
+  const pinned = new Set<string>(); // Dokumente aus Heartbeats: auch in sonst uebersprungenen Ordnern beobachten
+  const rootOf = (file: string) => watchRoots.find((r) => file.startsWith(r + path.sep)) ?? path.dirname(file);
+  const isHeartbeat = (rel: string) => /(^|[\\/])\.rui-live[\\/][^\\/]+\.json$/.test(rel);
+
+  function readHeartbeat(file: string): boolean {
+    let j: Record<string, unknown>;
+    try { j = JSON.parse(fs.readFileSync(file, "utf8")); } catch { return live.delete(file); }
+    if (!j || typeof j.thread !== "string") return live.delete(file);
+    const base = path.dirname(path.dirname(file)); // Repo-Ordner, in dem .rui-live liegt
+    const doc = typeof j.doc === "string" && j.doc ? path.resolve(base, j.doc) : null;
+    if (doc && fs.existsSync(doc)) { pinned.add(doc); consider(doc, rootOf(doc)); }
+    live.set(file, {
+      key: file, thread: j.thread, doc: doc && docs.has(doc) ? doc : null,
+      focus: typeof j.focus === "string" ? j.focus : null, note: typeof j.note === "string" ? j.note : null,
+      status: j.status === "done" ? "done" : "working", updatedAt: typeof j.updatedAt === "string" ? j.updatedAt : new Date().toISOString(),
+    });
+    return true;
+  }
 
   function consider(file: string, root: string): boolean {
     if (!file.endsWith(".json")) return false;
@@ -69,7 +99,9 @@ export function ruiPlugin(): Plugin {
     try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
     for (const e of entries) {
       const p = path.join(dir, e.name);
-      if (e.isDirectory()) { if (!IGNORE_DIRS.has(e.name) && !e.name.startsWith(".")) scan(p, root, depth + 1); }
+      if (e.isDirectory() && e.name === ".rui-live") {
+        for (const h of fs.readdirSync(p)) if (h.endsWith(".json")) readHeartbeat(path.join(p, h));
+      } else if (e.isDirectory()) { if (!IGNORE_DIRS.has(e.name) && !e.name.startsWith(".")) scan(p, root, depth + 1); }
       else if (e.isFile()) consider(p, root);
     }
   }
@@ -157,8 +189,14 @@ export function ruiPlugin(): Plugin {
       for (const r of watchRoots) {
         try {
           const w = fs.watch(r, { recursive: true }, (_ev, rel) => {
-            if (!rel || !String(rel).endsWith(".json") || ignored(String(rel))) return;
+            if (!rel || !String(rel).endsWith(".json")) return;
             const file = path.join(r, String(rel));
+            if (isHeartbeat(String(rel))) {
+              clearTimeout(pending.get(file));
+              pending.set(file, setTimeout(() => { pending.delete(file); readHeartbeat(file); server.ws.send({ type: "custom", event: "rui:live", data: live.get(file) ?? { key: file, removed: true } }); }, 60));
+              return;
+            }
+            if (ignored(String(rel)) && !pinned.has(file)) return;
             clearTimeout(pending.get(file));
             pending.set(file, setTimeout(() => {
               pending.delete(file);
@@ -185,6 +223,7 @@ export function ruiPlugin(): Plugin {
           if (url === "/rui/render-cal.js") return sendText(res, "text/javascript", fs.readFileSync(rendererFiles[1], "utf8"));
           if (url === "/rui/font-metrics.js") return sendText(res, "text/javascript", "window.RUI_FONT_METRICS = " + fs.readFileSync(rendererFiles[2], "utf8") + ";\n");
           if (url === "/api/docs") return sendJSON(res, 200, [...docs.values()].sort((a, b) => Number(b.own) - Number(a.own) || a.root.localeCompare(b.root) || a.label.localeCompare(b.label)));
+          if (url === "/api/live") return sendJSON(res, 200, [...live.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
           if (url === "/api/doc") {
             const f = docFromQuery(req);
             if (!f) return sendJSON(res, 404, { error: "Dokument unbekannt" });

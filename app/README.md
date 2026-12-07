@@ -26,8 +26,11 @@ Für den Export braucht der Dev-Server Python mit `requirements.txt` (`PYTHON=..
 `server/ruiPlugin.ts` (Vite-Plugin) sucht in `schema/examples`, `documents/` und den `RUI_WATCH`-Ordnern nach Dokumenten (`.json` mit `"target": "roblox"` und `schemaVersion`; `node_modules`, `out`, `fixtures`, `snapshots` usw. werden übersprungen) und beobachtet sie mit `fs.watch`. Jede Änderung geht als HMR-Ereignis `rui:docs` an den Browser:
 
 - das geöffnete Dokument wird neu geladen, die Vorschau blinkt grün;
-- mit **Live folgen** wechselt die App zum Dokument, das gerade geändert wurde;
 - eine halb geschriebene Datei (ungültiges JSON) lässt die letzte gute Fassung stehen und zeigt einen Hinweis.
+
+### Welche KI arbeitet woran (Heartbeat)
+
+Dateiänderungen allein sagen nicht, welches Dokument „das echte“ ist (Pipelines speichern viele Zwischendateien). Darum meldet jede KI per Heartbeat, woran sie arbeitet: `node tools/rui-live.mjs --thread "<Name>" --doc <dokument> --focus <element-id> --note "<Text>"` schreibt `<repo>/.rui-live/<thread>.json` (Regel in `CLAUDE.md`). Die App zeigt oben „KI arbeitet: <Thread> · <Dokument>“, markiert das Dokument in der Auswahl mit „● LIVE“, schreibt die Notiz in den Chat und springt mit **Live folgen** zum Dokument und markiert das Element. Ohne Heartbeat seit 2 Minuten (oder nach `--done`) steht dort „Keine KI arbeitet gerade“. Endpunkt: `/api/live`.
 
 Änderungen an `renderer/renderer.js` oder der Kalibrierung laden die Seite neu.
 

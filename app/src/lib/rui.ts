@@ -32,6 +32,23 @@ export interface DocEntry {
   mtime: number;
 }
 
+// Heartbeat einer KI-Sitzung (.rui-live/<thread>.json, siehe tools/rui-live.mjs)
+export interface LiveEntry {
+  key: string;
+  thread: string;
+  doc: string | null;
+  focus: string | null;
+  note: string | null;
+  status: "working" | "done";
+  updatedAt: string;
+}
+export const LIVE_TIMEOUT_MS = 120_000;
+export const isActive = (l: LiveEntry, now = Date.now()) => l.status === "working" && now - Date.parse(l.updatedAt) < LIVE_TIMEOUT_MS;
+export const agoLabel = (ms: number) => {
+  const s = Math.max(0, Math.round(ms / 1000));
+  return s < 5 ? "gerade eben" : s < 60 ? `vor ${s} s` : s < 3600 ? `vor ${Math.round(s / 60)} min` : `vor ${Math.round(s / 3600)} h`;
+};
+
 export interface LayoutEntry {
   id: string;
   class: string;

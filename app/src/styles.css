@@ -57,8 +57,8 @@ h4 { margin: 14px 0 6px; font-size: 11px; text-transform: uppercase; letter-spac
 .msg.assistant p { margin-right: 18px; }
 .msg time { display: block; font-size: 10.5px; color: var(--dim); margin-top: 3px; }
 .msg.user time { text-align: right; }
-.msg.activity { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; color: var(--dim); font-size: 12px; padding: 0 4px; }
-.msg.activity time { margin: 0 0 0 auto; }
+.msg.activity, .msg.live { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 6px; color: var(--dim); font-size: 12px; padding: 0 4px; }
+.msg.activity time, .msg.live time { margin: 0 0 0 auto; }
 .msg.activity .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--ok); flex: none; transform: translateY(-1px); }
 .composer { border-top: 1px solid var(--line); padding: 10px; display: flex; flex-direction: column; gap: 8px; }
 .composer textarea { resize: none; background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 9px 10px; outline: none; }
@@ -148,3 +148,17 @@ h4 { margin: 14px 0 6px; font-size: 11px; text-transform: uppercase; letter-spac
 .zone-button { background: rgba(18, 18, 21, 0.8); align-items: center; justify-content: center; }
 .zone-button > span { display: none; }
 .zone-optional { background: rgba(245, 158, 11, 0.10); outline: 1px dashed rgba(245, 158, 11, 0.8); outline-offset: -1px; }
+
+/* KI-Live-Status (Heartbeat) */
+.msg.live { color: #fca5a5; }
+.msg.live .dot { width: 6px; height: 6px; border-radius: 50%; background: #ef4444; flex: none; transform: translateY(-1px); }
+.ai-live { display: inline-flex; align-items: center; gap: 6px; background: #3b0d12; border: 1px solid #b91c1c; color: #fecaca; border-radius: 999px; padding: 4px 12px; white-space: nowrap; max-width: 520px; overflow: hidden; }
+.ai-live:hover:not(:disabled) { border-color: #ef4444; }
+.ai-live b { color: #fff; }
+.ai-live small { color: #fca5a5; }
+.ai-live i { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; animation: pingred 1.4s infinite; flex: none; }
+.ai-live .go { margin-left: 4px; background: #ef4444; color: #fff; border-radius: 999px; padding: 0 8px; font-size: 11px; font-weight: 600; }
+.ai-live.here { background: #3b0d12; }
+@keyframes pingred { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.8); } 100% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); } }
+.ai-idle { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); white-space: nowrap; }
+.ai-idle i { width: 8px; height: 8px; border-radius: 50%; background: #4b5563; }
