@@ -13,6 +13,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 const IGNORE_DIRS = new Set(["node_modules", ".git", "out", "dist", "fixtures", "snapshots", "__pycache__", "calibration", ".cache", ".venv", "assets-raw"]);
 const MAX_BYTES = 8 * 1024 * 1024;
+const IMAGE_TYPES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
 
 // Heartbeat aus <repo>/.rui-live/<thread>.json (geschrieben von tools/rui-live.mjs oder einer Pipeline)
 export interface LiveEntry {
@@ -120,6 +121,25 @@ export function ruiPlugin(): Plugin {
     res.end(text);
   }
   const query = (req: IncomingMessage) => new URL(req.url || "/", "http://x").searchParams;
+  // Lokale Bild-Assets (doc.assets[].source.file, relativ zum Repo des Dokuments) fuer die Vorschau.
+  // Nur Bilddateien, nur innerhalb des App-Repos oder eines Repos/Ordners mit bekannten Dokumenten.
+  function assetFromQuery(req: IncomingMessage): string | null {
+    const rel = query(req).get("file");
+    if (!rel || path.isAbsolute(rel) || rel.split(/[\\/]/).includes("..")) return null;
+    if (!IMAGE_TYPES[path.extname(rel).toLowerCase()]) return null;
+    const bases = new Set<string>([repo]);
+    for (const id of docs.keys()) {
+      let d = path.dirname(id);
+      while (!fs.existsSync(path.join(d, ".git")) && path.dirname(d) !== d) d = path.dirname(d);
+      bases.add(fs.existsSync(path.join(d, ".git")) ? d : path.dirname(id));
+    }
+    for (const b of bases) {
+      const f = path.resolve(b, rel);
+      if (f.startsWith(b + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile()) return f;
+    }
+    return null;
+  }
+
   function docFromQuery(req: IncomingMessage): string | null {
     const id = query(req).get("id");
     return id && docs.has(id) ? id : null; // nur bekannte Dokumente ausliefern
@@ -222,6 +242,13 @@ export function ruiPlugin(): Plugin {
           if (url === "/rui/renderer.js") return sendText(res, "text/javascript", fs.readFileSync(rendererFiles[0], "utf8"));
           if (url === "/rui/render-cal.js") return sendText(res, "text/javascript", fs.readFileSync(rendererFiles[1], "utf8"));
           if (url === "/rui/font-metrics.js") return sendText(res, "text/javascript", "window.RUI_FONT_METRICS = " + fs.readFileSync(rendererFiles[2], "utf8") + ";\n");
+          if (url === "/rui/asset") {
+            const f = assetFromQuery(req);
+            if (!f) return sendJSON(res, 404, { error: "Bild nicht gefunden" });
+            res.setHeader("Content-Type", IMAGE_TYPES[path.extname(f).toLowerCase()]);
+            res.setHeader("Cache-Control", "no-cache");
+            return res.end(fs.readFileSync(f));
+          }
           if (url === "/api/docs") return sendJSON(res, 200, [...docs.values()].sort((a, b) => Number(b.own) - Number(a.own) || a.root.localeCompare(b.root) || a.label.localeCompare(b.label)));
           if (url === "/api/live") return sendJSON(res, 200, [...live.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
           if (url === "/api/doc") {

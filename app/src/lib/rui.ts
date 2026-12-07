@@ -80,6 +80,7 @@ export interface RenderOptions {
   notch?: number;
   touch?: boolean;
   zones?: boolean;
+  assetBase?: string; // URL-Praefix fuer lokale Bild-Assets (doc.assets[].source.file), z. B. /rui/asset?file=
 }
 
 declare global {

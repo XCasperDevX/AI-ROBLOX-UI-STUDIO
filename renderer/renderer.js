@@ -39,6 +39,7 @@
     return METRIC_CACHE[k];
   }
   let OPTS = {};
+  const IMAGE_SIZE = new Map(); // Bild-URL -> [Breite, Hoehe] aus doc.assets[].size (fuer ScaleType Slice)
   const log = (m) => { if (!LOG.includes(m)) LOG.push(m); };
 
   // ---------- Roblox-Defaults (Studio 0.749, nur was wir brauchen) ----------
@@ -70,12 +71,13 @@
     UITextSizeConstraint: { MinTextSize: 1, MaxTextSize: 100 },
     UIScale: { Scale: 1 },
     UIAspectRatioConstraint: { AspectRatio: 1, AspectType: "FitWithinMaxSize", DominantAxis: "Width" },
-    ImageLabel: { Image: "" }, ImageButton: { Image: "" },
+    _image: { Image: "", ImageColor3: "#FFFFFF", ImageTransparency: 0, ScaleType: "Stretch", SliceCenter: [0, 0, 0, 0], SliceScale: 1, TileSize: [1, 0, 1, 0] },
   };
   function defaultsFor(cls) {
     let d = {};
     if (GUI_CLASSES.has(cls)) Object.assign(d, DEFAULTS._gui);
     if (TEXT_CLASSES.has(cls)) Object.assign(d, DEFAULTS._text);
+    if (cls === "ImageLabel" || cls === "ImageButton") Object.assign(d, DEFAULTS._image);
     Object.assign(d, DEFAULTS[cls] || {});
     return d;
   }
@@ -128,7 +130,20 @@
       case "Color3": return v.value;
       case "Enum": return v.value;
       case "Font": return { family: v.family, weight: v.weight || "Regular", style: v.style || "Normal" };
-      case "Content": if (v.uri) return v.uri; if (v.asset) { const a = ctx.assets[v.asset]; return (a && a.source && a.source.uri) || ""; } return "";
+      case "Content": {
+        if (v.uri) return v.uri;
+        const a = v.asset && ctx.assets[v.asset];
+        if (!a || !a.source) return "";
+        if (a.source.uri) return a.source.uri;
+        // lokale Datei: nur wenn der Host einen Asset-Pfad anbietet (Web-App); sonst leer wie in Studio ohne Upload
+        if (a.source.file && OPTS.assetBase) {
+          const url = OPTS.assetBase + encodeURIComponent(a.source.file);
+          if (a.size && a.size.value) IMAGE_SIZE.set(url, a.size.value);
+          return url;
+        }
+        return "";
+      }
+      case "Rect": return v.value.slice();
       case "LocalizedString": return v.source;
       case "ColorSequence": return v.keypoints.map((k) => ({ t: k.time, c: k.color }));
       case "NumberSequence": return v.keypoints.map((k) => ({ t: k.time, v: k.value }));
@@ -479,6 +494,30 @@
     return out.join(", ");
   }
 
+  // Bildebene fuer ImageLabel/ImageButton: liegt ueber dem Hintergrund, unter Text und Kindern
+  function imageLayer(n, p, radius) {
+    const img = document.createElement("div");
+    img.className = "img"; img.dataset.layer = "image";
+    const url = `url("${p.Image.replace(/"/g, '\\"')}")`;
+    Object.assign(img.style, { position: "absolute", inset: "0", pointerEvents: "none", opacity: String(1 - p.ImageTransparency), boxSizing: "border-box" });
+    if (radius) { img.style.borderRadius = radius + "px"; img.style.overflow = "hidden"; }
+    if (String(p.ImageColor3).toUpperCase() !== "#FFFFFF") log(`ImageColor3 ${p.ImageColor3} auf ${n.id}: Einfaerbung im Preview nicht dargestellt`);
+    if (p.ImageRectSize && (p.ImageRectSize[0] || p.ImageRectSize[1])) log(`ImageRectOffset/ImageRectSize auf ${n.id} im Preview nicht dargestellt`);
+    const st = p.ScaleType || "Stretch";
+    if (st === "Slice") {
+      const size = IMAGE_SIZE.get(p.Image);
+      const c = p.SliceCenter || [0, 0, 0, 0];
+      if (!size) { log(`ScaleType Slice auf ${n.id}: Bildgroesse unbekannt (assets[].size fehlt), gestreckt`); img.style.background = `${url} center / 100% 100% no-repeat`; return img; }
+      const sl = [c[1], size[0] - c[2], size[1] - c[3], c[0]].map((v) => Math.max(0, v)); // oben, rechts, unten, links
+      const k = (p.SliceScale || 1) * (n.uiScale || 1);
+      Object.assign(img.style, { borderStyle: "solid", borderColor: "transparent", borderWidth: sl.map((v) => v * k + "px").join(" "), borderImage: `${url} ${sl.join(" ")} fill / ${sl.map((v) => v * k + "px").join(" ")} / 0 stretch` });
+    } else if (st === "Fit") img.style.background = `${url} center / contain no-repeat`;
+    else if (st === "Crop") img.style.background = `${url} center / cover no-repeat`;
+    else if (st === "Tile") { const t = p.TileSize || [1, 0, 1, 0]; img.style.background = `${url} 0 0 / ${t[0] * 100}% ${t[2] * 100}% repeat`; if (t[1] || t[3]) log(`TileSize-Offset auf ${n.id} nicht dargestellt`); }
+    else img.style.background = `${url} center / 100% 100% no-repeat`;
+    return img;
+  }
+
   function draw(root, nodes, host, env) {
     const paint = (n, clip) => {
       if (!isGui(n) || n.props.Visible === false) return;
@@ -568,10 +607,12 @@
         wrap.appendChild(fill);
         el.appendChild(wrap);
       }
-      if ((n.className === "ImageLabel" || n.className === "ImageButton") && n.src.properties && n.src.properties.Image) {
-        const im = n.src.properties.Image;
-        if (im.asset && !p.Image) log(`Bild-Asset ${im.asset} ist nur lokal (kein Upload, keine URI): leer wie in Studio`);
-        else if (p.Image && !/^https?:/.test(p.Image)) log(`Bild ${p.Image} kann im Browser nicht geladen werden (kein Asset-Proxy)`);
+      if ((n.className === "ImageLabel" || n.className === "ImageButton") && p.Image) {
+        const loadable = /^(https?:|\/)/.test(p.Image);
+        if (!loadable) log(`Bild ${p.Image} kann im Browser nicht geladen werden (kein Asset-Proxy)`);
+        else if (p.ImageTransparency < 1) el.insertBefore(imageLayer(n, p, radius), el.firstChild);
+      } else if ((n.className === "ImageLabel" || n.className === "ImageButton") && n.src.properties && n.src.properties.Image && n.src.properties.Image.asset) {
+        log(`Bild-Asset ${n.src.properties.Image.asset} ist nur lokal (kein Upload, keine URI): leer wie in Studio`);
       }
       if (n.className === "ViewportFrame") log("ViewportFrame: 3D-Inhalt (WorldModel/Camera) im Preview nicht dargestellt");
       // Hover/Press fuer GuiState-Selektoren
