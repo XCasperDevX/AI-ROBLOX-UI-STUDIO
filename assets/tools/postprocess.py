@@ -138,7 +138,7 @@ def symmetrize(img: Image.Image) -> Image.Image:
 
 
 def regularize_edges(img: Image.Image) -> tuple[Image.Image, int]:
-    """Ersetzt die Kanten zwischen den Ecken durch das Profil aus der Kantenmitte,
+    """Ersetzt die Kanten zwischen den Ecken durch das Profil an der Eckgrenze,
     damit 9-Slice sauber streckt. Gibt Bild und Eckgrösse (px) zurück."""
     arr = np.asarray(img).astype(np.int32)
     n = arr.shape[0]
@@ -153,22 +153,24 @@ def regularize_edges(img: Image.Image) -> tuple[Image.Image, int]:
     gap = np.where(row[first:] <= ALPHA_FLOOR)[0]
     thickness = first + (gap[0] if len(gap) else n // 4)
     depth = min(n // 2 - 1, int(thickness * 1.6) + 4)  # Glow nach innen mitnehmen
-    ref = arr[mid, :depth]  # Profil der linken Kante
-    # Ecke endet dort, wo die Zeilen dem Kantenprofil entsprechen
+    # Ecke endet, wo die Form (Alpha) der Kante dem Profil der Kantenmitte entspricht.
+    # Alpha statt Farbe, weil Licht und Verlauf entlang der Kante variieren.
+    mid_alpha = a[mid, :depth]
     corner = depth
-    for y in range(mid, 0, -1):
-        diff = np.abs(arr[y, :depth] - ref).mean()
-        if diff > 6:
-            corner = max(corner, y + 1)
+    for y in range(depth, mid):
+        if np.abs(a[y, :depth] - mid_alpha).mean() < 4:
+            corner = y
             break
-    corner = min(int(corner * 1.05) + 2, mid - 2)
+    corner = min(corner + 2, mid - 2)
+    # Kanten ab der Eckgrenze mit dem Profil an genau dieser Grenze füllen:
+    # nahtloser Übergang zur Ecke und gleichmässige Streckung beim 9-Slice
+    left = arr[corner, :depth].copy()
+    top = arr[:depth, corner].copy()
     out = arr.copy()
-    for y in range(corner, n - corner):
-        out[y, :depth] = ref
-        out[y, n - depth:] = ref[::-1]
-    for x in range(corner, n - corner):
-        out[:depth, x] = ref
-        out[n - depth:, x] = ref[::-1]
+    out[corner:n - corner, :depth] = left
+    out[corner:n - corner, n - depth:] = left[::-1]
+    out[:depth, corner:n - corner] = top[:, None]
+    out[n - depth:, corner:n - corner] = top[::-1][:, None]
     # Innenfläche ausserhalb der Kanten bleibt leer
     out[depth:n - depth, depth:n - depth] = np.where(
         out[depth:n - depth, depth:n - depth, 3:4] > ALPHA_FLOOR,
