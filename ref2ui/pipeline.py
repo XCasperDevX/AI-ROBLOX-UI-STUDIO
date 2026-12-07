@@ -39,6 +39,29 @@ def normalize(image_path: Path, out: Path):
 
 
 def run(image: str, out: str, vision_file: str | None = None, own_assets: bool = False,
+        refresh_vision: bool = False, rounds: int | None = None, log=print, thread: str | None = None) -> dict:
+    """Wie _run, meldet dabei per Live-Heartbeat (.rui-live/) an die Web-App, welches Dokument entsteht."""
+    import os
+    from .live import Live
+    outp = Path(out).resolve()
+    live = Live(thread or os.environ.get("RUI_THREAD") or f"Referenz-Nachbau {Path(image).stem}", outp / "ui.json")
+    live.beat("Start: Bild normalisieren", force=True)
+
+    def llog(msg):
+        log(msg)
+        live.beat(str(msg).strip())
+    try:
+        res = _run(image, out, vision_file, own_assets, refresh_vision, rounds, llog)
+    except BaseException as e:
+        live.done(f"abgebrochen: {type(e).__name__}")
+        raise
+    g = res["gate"]
+    live.done(f"fertig, UI-Treue {res['stages']['score']['ui']['fidelity'] * 100:.1f} %, Gate "
+              f"{'bestanden' if g['passed'] else 'nicht bestanden'}")
+    return res
+
+
+def _run(image: str, out: str, vision_file: str | None = None, own_assets: bool = False,
         refresh_vision: bool = False, rounds: int | None = None, log=print) -> dict:
     t0 = time.time()
     out = Path(out).resolve()

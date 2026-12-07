@@ -35,6 +35,7 @@ TOOL = {
             "out": {"type": "string", "description": "Ausgabeordner (Standard: ref2ui-out/<bildname>)"},
             "vision_scene": {"type": "string", "description": "Pfad zu einer Szene nach dem Schema (optional)"},
             "own_assets": {"type": "boolean", "description": "Die Grafik im Bild gehört der Person: Bildbereiche 1:1 übernehmen"},
+            "thread": {"type": "string", "description": "Titel deines Threads für den Live-Heartbeat der Web-App"},
         },
     },
 }
@@ -47,7 +48,7 @@ def call_tool(args):
     logbuf = io.StringIO()
     with contextlib.redirect_stdout(logbuf):
         res = pipeline.run(image, out, args.get("vision_scene"), bool(args.get("own_assets", False)),
-                           log=lambda s: print(s))
+                           log=lambda s: print(s), thread=args.get("thread"))
     sc = res["stages"]["score"]
     summary = {
         "gate_passed": res["gate"]["passed"],

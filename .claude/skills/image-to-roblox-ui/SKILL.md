@@ -11,8 +11,10 @@ Deine Aufgabe: Werkzeug aufrufen, Gate prüfen, ehrlich berichten.
 ## Schritte (immer in dieser Reihenfolge)
 1. **Rechte klären (eine Frage, nur wenn unklar):** Gehört die Grafik im Bild der Person? Nur dann `own_assets: true`.
    Fremde Spiele/Screenshots: Standard `false`. Bekannte Figuren, Logos, Marken nie übernehmen.
-2. **Werkzeug aufrufen:** MCP `image_to_roblox_ui {image, out?, own_assets?}` oder
-   `python -m ref2ui run <bild> --out <ordner> [--own-assets]`.
+2. **Werkzeug aufrufen:** MCP `image_to_roblox_ui {image, out?, own_assets?, thread?}` oder
+   `python -m ref2ui run <bild> --out <ordner> [--own-assets] --thread "<Titel deines Threads>"`.
+   Die Pipeline schreibt dabei selbst den Live-Heartbeat (`.rui-live/`) für die Web-App mit `<out>/ui.json`
+   als Dokument, damit die Person live folgen kann.
 3. **Kein Cache und keine Claude-API?** (Meldung „Keine Szene im Cache“): `python -m ref2ui prompt <bild>` ausgeben,
    die drei Durchgänge selbst ausführen (Bild ansehen, Szene nach Schema schreiben), Datei speichern,
    `python -m ref2ui validate <szene>` und dann `run … --vision <szene>`. Boxen nur grob (±10 px) –

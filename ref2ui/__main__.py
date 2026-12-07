@@ -23,6 +23,7 @@ def main(argv=None):
     r.add_argument("--own-assets", action="store_true", help="Grafik gehört der Person: Bild-Slots 1:1 ausschneiden")
     r.add_argument("--refresh-vision", action="store_true")
     r.add_argument("--rounds", type=int)
+    r.add_argument("--thread", help="Name für den Live-Heartbeat der Web-App (Standard: RUI_THREAD bzw. Bildname)")
     p = sub.add_parser("prompt")
     p.add_argument("image")
     v = sub.add_parser("validate")
@@ -31,7 +32,7 @@ def main(argv=None):
     if a.cmd == "run":
         from . import pipeline
         out = a.out or str(Path("ref2ui-out") / Path(a.image).stem)
-        res = pipeline.run(a.image, out, a.vision, a.own_assets, a.refresh_vision, a.rounds)
+        res = pipeline.run(a.image, out, a.vision, a.own_assets, a.refresh_vision, a.rounds, thread=a.thread)
         print(json.dumps({"out": res["out"], "gate": res["gate"], "ui_fidelity": res["stages"]["score"]["ui"]["fidelity"]}, ensure_ascii=False))
         return 0 if res["gate"]["passed"] else 2
     if a.cmd == "prompt":

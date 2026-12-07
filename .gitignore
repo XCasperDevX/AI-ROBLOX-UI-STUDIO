@@ -11,3 +11,5 @@ renderer/font-metrics.js
 # ref2ui: Läufe und Ausgaben lokal; der Szenen-Cache wird versioniert (gleiches Bild = gleiche Ausgabe)
 ref2ui/runs/
 ref2ui-out/
+# Live-Heartbeats der Web-App
+.rui-live/
