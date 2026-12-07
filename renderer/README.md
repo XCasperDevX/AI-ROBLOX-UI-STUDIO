@@ -1,9 +1,7 @@
-# Web-Renderer (Live-Preview)
+# renderer: Browser-Preview nach Roblox-Regeln (Prototyp)
 
-Platzhalter. Der Browser-Renderer (`renderer.js`, `index.html`) liegt noch auf dem Rechner, auf dem der E2E-Test lief, und wird hierher übernommen.
+`renderer.js` baut aus einem Roblox-UI-Dokument einen Baum, wendet StyleSheets an (Tokens über StyleDerive, Selektoren mit Tags, `>`/`>>`, `@Query`, `:Hover`/`:Press`, Pseudo-Instances `::UICorner`/`::UIPadding`/`::UIScale`), rechnet das Layout selbst (UDim2, AnchorPoint, UIPadding, UIListLayout, UIGridLayout, UISizeConstraint, AutomaticSize, ScrollingFrame, UIScale) und zeichnet mit absolut positionierten DIVs. StyleQuery und Layout laufen im Wechsel, höchstens 3 Runden.
 
-Grundsätze (Stand v0.1):
-- Eigene Layout-Engine nach Roblox-Regeln (UDim2, AnchorPoint, UIPadding, UIListLayout, UIGridLayout, UISizeConstraint, AutomaticSize, ScrollingFrame), kein CSS-Flexbox fürs Layout.
-- StyleSheets mit Tokens, StyleDerive, Selektoren, Pseudo-Instanzen, GuiState (`:Hover`, `:Press`) und StyleQuery.
-- Zeichnet mit absolut positionierten DIVs und liefert dasselbe Layout-JSON wie die Studio-Messung, damit `e2e/` beide vergleichen kann.
-- Textbreiten kommen aus `e2e/calibration/font-metrics.json` (in Studio gemessen).
+- Schriftmetriken und Darstellungs-Kalibrierung kommen aus `e2e/calibration/` (`font-metrics.json`, `render-cal.js`); damit entsprechen die Textbreiten den Roblox-TextBounds.
+- `index.html`: lädt `doc.js` und `font-metrics.js` (beide von `e2e/prepare.js` erzeugt) und rendert. URL-Parameter: `w`, `h`, `inset`, `metrics=0`, `theme=<stylesheet-id>`, `input=Touch`, `press=<id,...>`, `play=1` (Play-Vorschau: ScreenGui nach ScreenInsets, Topbar 58 px), `notch=<px>`, `zones=1` (CoreGui-Sperrzonen als Platzhalter).
+- `window.__rui` liefert das Layout-JSON (gleiche Felder wie die Studio-Messung).
