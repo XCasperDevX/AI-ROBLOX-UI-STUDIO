@@ -3,13 +3,14 @@
 // Ausgaben: <diff>/<szenario>.png (Browser | Studio | Heatmap), <diff>/report.json
 const { chromium } = require("playwright-core");
 const fs = require("fs"); const path = require("path");
-// Aufruf: node compare.js [web-ordner] [studio-ordner] [diff-ordner]
-//   Standard: out/web, fixtures/studio-react-pr3 (passt zu schema/examples/shop-ui.json), out/diff
-//   fixtures/studio-v2b gehoert zum aelteren Dokument mit root (e2e-Lauf v2.1, mit Screenshots)
-const WEB = process.argv[2] || path.join(__dirname, "out/web");
-const STUDIO = process.argv[3] || path.join(__dirname, "fixtures/studio-react-pr3");
-const DIFF = process.argv[4] || path.join(__dirname, "out/diff");
-const SIZES = require("./scenarios").SCENARIOS.map((s) => s.name);
+// Aufruf: [RUI_SET=inventory] node compare.js [web-ordner] [studio-ordner] [diff-ordner]
+//   Standard (Set shop): out/web, fixtures/studio-v2b, out/diff; andere Sets: out/web-<set>, Fixtures des Sets, out/diff-<set>
+const { SCENARIOS, SET } = require("./scenarios");
+const SUFFIX = process.env.RUI_SET && process.env.RUI_SET !== "shop" ? "-" + process.env.RUI_SET : "";
+const WEB = process.argv[2] || path.join(__dirname, "out/web" + SUFFIX);
+const STUDIO = process.argv[3] || path.join(__dirname, SET.fixtures);
+const DIFF = process.argv[4] || path.join(__dirname, "out/diff" + SUFFIX);
+const SIZES = SCENARIOS.map((s) => s.name);
 const GEO_TOL = 0.5, TEXT_TOL = 1;
 
 function parseStudio() {
@@ -57,8 +58,8 @@ function parseStudio() {
     }
     for (const id of Object.keys(st)) if (!web.layout.find((e) => e.id === id)) geo.push({ id, issue: "fehlt im Browser" });
 
-    // Pixel-Diff nur innerhalb des Shop-Panels (Hintergrund ist in Studio der 3D-Himmel)
-    const roi = st["shop-container"];
+    // Pixel-Diff nur innerhalb des ROI-Elements des Sets (ausserhalb zeigt Studio den 3D-Himmel)
+    const roi = st[SET.roi];
     const webPng = "data:image/png;base64," + fs.readFileSync(`${WEB}/${size}.png`).toString("base64");
     const stJpg = "data:image/jpeg;base64," + fs.readFileSync(`${STUDIO}/${size}.jpg`).toString("base64");
     const textBoxes = web.layout.filter((e) => e.text).map((e) => [e.x, e.y, e.w, e.h]);

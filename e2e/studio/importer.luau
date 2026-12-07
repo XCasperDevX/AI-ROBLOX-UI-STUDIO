@@ -156,6 +156,9 @@ buildNode = function(ctx, nd, parent, scope, idSuffix)
 			local key = r.key and item[r.key] or tostring(i)
 			local copy = table.clone(nd)
 			copy["repeat"] = nil
+			-- Reihenfolge der Daten = LayoutOrder (sonst ist die Sortierung gleicher Werte in Roblox nicht festgelegt)
+			copy.properties = table.clone(nd.properties or {})
+			if copy.properties.LayoutOrder == nil then copy.properties.LayoutOrder = i end
 			buildNode(ctx, copy, parent, sub, idSuffix .. "[" .. tostring(key) .. "]")
 		end
 		return
@@ -167,7 +170,17 @@ buildNode = function(ctx, nd, parent, scope, idSuffix)
 	end
 	inst.Name = nd.name or nd.className
 	inst:SetAttribute("rui_id", nd.id .. idSuffix)
-	for _, tag in nd.tags or {} do inst:AddTag(tag) end
+	for _, tag in nd.tags or {} do
+		if type(tag) == "string" then
+			inst:AddTag(tag)
+		else
+			-- Tag-Bindung: String oder Liste aus den (Mock-)Daten
+			local v = decode(ctx, tag, "instance", scope)
+			for _, t in (if type(v) == "table" then v else { v }) do
+				if type(t) == "string" and t ~= "" then inst:AddTag(t) end
+			end
+		end
+	end
 	if nd.className == "StyleQuery" then
 		local conds = {}
 		for k, v in nd.conditions or {} do conds[k] = decode(ctx, v, "instance", scope) end
@@ -238,6 +251,33 @@ function Importer.import(doc: any, guiParent: Instance, styleParent: Instance): 
 
 	-- 3. Instance Tree
 	buildNode(ctx, doc.root, guiParent, {}, "")
+
+	-- 3b. Erweiterung rui.coregui (Vollbild-Menue): LocalScript blendet CoreGui aus, solange die ScreenGui aktiv ist
+	local cg = doc.extensions and doc.extensions["rui.coregui"]
+	local rootGui = guiParent:FindFirstChild(doc.root.name or doc.root.className)
+	if cg and rootGui then
+		local types = {}
+		for _, t in cg.disableCoreGui or {} do
+			if (Enum.CoreGuiType :: any)[t] then table.insert(types, "Enum.CoreGuiType." .. t) else warnf(ctx, "rui.coregui: CoreGuiType %s unbekannt", t) end
+		end
+		local ls = Instance.new("LocalScript")
+		ls.Name = "RUI_CoreGui"
+		ls.Source = table.concat({
+			"-- Generiert aus extensions[\"rui.coregui\"]: solange diese ScreenGui aktiv ist, sind CoreGui-Teile aus.",
+			"local StarterGui = game:GetService(\"StarterGui\")",
+			"local GuiService = game:GetService(\"GuiService\")",
+			"local gui = script.Parent",
+			"local DISABLE = { " .. table.concat(types, ", ") .. " }",
+			"local HIDE_TOUCH = " .. tostring(cg.touchControls == false),
+			"local function apply(open: boolean)",
+			"\tfor _, t in DISABLE do pcall(StarterGui.SetCoreGuiEnabled, StarterGui, t, not open) end",
+			"\tif HIDE_TOUCH then GuiService.TouchControlsEnabled = not open end",
+			"end",
+			"gui:GetPropertyChangedSignal(\"Enabled\"):Connect(function() apply(gui.Enabled) end)",
+			"apply(gui.Enabled)",
+		}, "\n")
+		ls.Parent = rootGui
+	end
 
 	-- 4. Selektor-Fehler einsammeln (jetzt eingehaengt)
 	for _, r in folder:GetDescendants() do
