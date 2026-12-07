@@ -96,7 +96,9 @@ export function ruiPlugin(): Plugin {
   function runExportReactLuau(file: string): Promise<{ ok: boolean; module?: string; files?: Record<string, string>; log: string }> {
     return new Promise((resolve) => {
       const out = fs.mkdtempSync(path.join(os.tmpdir(), "rui-export-"));
-      const py = process.env.PYTHON || (process.platform === "win32" ? "python" : "python3");
+      // Interpreter: PYTHON, sonst .venv im Repo, sonst python/python3 aus dem PATH
+      const venv = path.join(repo, ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
+      const py = process.env.PYTHON?.trim().replace(/^"|"$/g, "") || (fs.existsSync(venv) ? venv : process.platform === "win32" ? "python" : "python3");
       const script = path.join(repo, "export", "react-luau", "export_react_luau.py");
       const p = spawn(py, [script, file, "--out", out], { cwd: repo });
       let log = "";
@@ -113,7 +115,8 @@ export function ruiPlugin(): Plugin {
           }
         } catch { /* nichts erzeugt */ }
         fs.rmSync(out, { recursive: true, force: true });
-        resolve({ ok: code === 0 && !!module, module, files, log: log.trim() });
+        const ok = code === 0 && !!module;
+        resolve({ ok, module, files, log: log.trim() || (ok ? "" : `Export beendet mit Code ${code} (${py})`) });
       });
     });
   }
