@@ -1,13 +1,14 @@
 // Rendert ein Roblox-UI-Dokument im Browser in mehreren Szenarien: PNG + Layout-JSON
-// Aufruf: node shoot-web.js [dokument.json] [ausgabeordner]
-//   Standard: ../schema/examples/shop-ui.json -> out/web
+// Aufruf: [RUI_SET=inventory] node shoot-web.js [dokument.json] [ausgabeordner]
+//   Standard: Dokument des Sets (scenarios.js) -> out/web bzw. out/web-<set>
 // Braucht Chrome (CHROME_PATH) oder ein von Playwright installiertes Chromium.
 const { chromium } = require("playwright-core");
 const path = require("path"); const fs = require("fs"); const url = require("url");
-const DOC = path.resolve(process.argv[2] || path.join(__dirname, "../schema/examples/shop-ui.json"));
-const OUT = path.resolve(process.argv[3] || path.join(__dirname, "out/web"));
+const { SCENARIOS, SET } = require("./scenarios");
+const SUFFIX = process.env.RUI_SET && process.env.RUI_SET !== "shop" ? "-" + process.env.RUI_SET : "";
+const DOC = path.resolve(process.argv[2] || path.join(__dirname, SET.doc));
+const OUT = path.resolve(process.argv[3] || path.join(__dirname, "out/web" + SUFFIX));
 const RENDERER = path.resolve(__dirname, "../renderer/index.html");
-const { SCENARIOS } = require("./scenarios");
 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });

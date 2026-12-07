@@ -42,13 +42,13 @@
   const log = (m) => { if (!LOG.includes(m)) LOG.push(m); };
 
   // ---------- Roblox-Defaults (Studio 0.749, nur was wir brauchen) ----------
-  const GUI_CLASSES = new Set(["Frame", "TextLabel", "TextButton", "ImageLabel", "ImageButton", "ScrollingFrame", "TextBox", "CanvasGroup"]);
+  const GUI_CLASSES = new Set(["Frame", "TextLabel", "TextButton", "ImageLabel", "ImageButton", "ScrollingFrame", "TextBox", "CanvasGroup", "ViewportFrame"]);
   const TEXT_CLASSES = new Set(["TextLabel", "TextButton", "TextBox"]);
   const DEFAULTS = {
     _gui: {
       Size: [0, 100, 0, 100], Position: [0, 0, 0, 0], AnchorPoint: [0, 0],
       BackgroundColor3: "#A3A2A5", BackgroundTransparency: 0, BorderSizePixel: 1, BorderColor3: "#1B2A35",
-      Visible: true, ZIndex: 1, LayoutOrder: 0, AutomaticSize: "None", ClipsDescendants: false,
+      Visible: true, ZIndex: 1, LayoutOrder: 0, AutomaticSize: "None", ClipsDescendants: false, Rotation: 0,
     },
     _text: {
       Text: "Label", TextSize: 14, TextColor3: "#1B2A35", TextTransparency: 0,
@@ -56,16 +56,20 @@
       TextXAlignment: "Center", TextYAlignment: "Center", TextWrapped: false, TextScaled: false,
     },
     TextButton: { Text: "Button" },
+    TextBox: { Text: "TextBox", PlaceholderText: "", PlaceholderColor3: "#B3B3B3" },
     ScrollingFrame: { ClipsDescendants: true, ScrollBarThickness: 12, CanvasSize: [0, 0, 2, 0], AutomaticCanvasSize: "None", ScrollBarImageColor3: "#FFFFFF", ScrollBarImageTransparency: 0 },
     UIListLayout: { FillDirection: "Vertical", Padding: [0, 0], SortOrder: "Name", HorizontalAlignment: "Left", VerticalAlignment: "Top" },
     UIGridLayout: { CellSize: [0, 100, 0, 100], CellPadding: [0, 5, 0, 5], FillDirection: "Horizontal", SortOrder: "LayoutOrder", StartCorner: "TopLeft", HorizontalAlignment: "Left", VerticalAlignment: "Top", FillDirectionMaxCells: 0 },
     UIPadding: { PaddingTop: [0, 0], PaddingBottom: [0, 0], PaddingLeft: [0, 0], PaddingRight: [0, 0] },
     UICorner: { CornerRadius: [0, 8] },
-    UIStroke: { Thickness: 1, Color: "#000000", Transparency: 0, ApplyStrokeMode: "Contextual", BorderStrokePosition: "Outer" },
-    UIGradient: { Rotation: 0, Offset: [0, 0], Enabled: true },
+    UIStroke: { Thickness: 1, Color: "#000000", Transparency: 0, ApplyStrokeMode: "Contextual", BorderStrokePosition: "Outer", Enabled: true },
+    UIGradient: { Rotation: 0, Offset: [0, 0], Enabled: true, Type: "Linear", Color: [{ t: 0, c: "#FFFFFF" }, { t: 1, c: "#FFFFFF" }], Transparency: [{ t: 0, v: 0 }, { t: 1, v: 0 }] },
+    UIShadow: { Enabled: true, Color: "#000000", Transparency: 0, BlurRadius: [0, 0], Offset: [0, 0, 0, 0], Spread: [0, 0, 0, 0], Mode: "Shape" },
     UISizeConstraint: { MinSize: [0, 0], MaxSize: [Infinity, Infinity] },
     UITextSizeConstraint: { MinTextSize: 1, MaxTextSize: 100 },
     UIScale: { Scale: 1 },
+    UIAspectRatioConstraint: { AspectRatio: 1, AspectType: "FitWithinMaxSize", DominantAxis: "Width" },
+    ImageLabel: { Image: "" }, ImageButton: { Image: "" },
   };
   function defaultsFor(cls) {
     let d = {};
@@ -139,14 +143,22 @@
       list.forEach((item, i) => {
         const sub = Object.assign({}, scope, { [nd.repeat.as]: item });
         const key = nd.repeat.key ? item[nd.repeat.key] : String(i + 1);
-        buildTree(ctx, Object.assign({}, nd, { repeat: undefined }), parent, sub, `${suffix}[${key}]`, out);
+        // Reihenfolge der Daten = LayoutOrder, wenn der Knoten keine setzt (wie der Studio-Export)
+        const props = Object.assign({}, nd.properties);
+        if (props.LayoutOrder === undefined) props.LayoutOrder = i + 1;
+        buildTree(ctx, Object.assign({}, nd, { repeat: undefined, properties: props }), parent, sub, `${suffix}[${key}]`, out);
       });
       return;
     }
     const node = {
       id: nd.id + suffix, className: nd.className, name: nd.name || nd.className,
-      tags: nd.tags || [], parent, children: [], explicit: {}, scope, src: nd, conditions: nd.conditions,
+      tags: [], parent, children: [], explicit: {}, scope, src: nd, conditions: nd.conditions,
     };
+    // Tags: Strings oder {"$state": ...} (String oder Liste aus den Daten, z. B. Seltenheit eines Items)
+    for (const t of nd.tags || []) {
+      const v = typeof t === "string" ? t : decode(ctx, t, scope);
+      for (const x of Array.isArray(v) ? v : [v]) if (x) node.tags.push(String(x));
+    }
     for (const [k, v] of Object.entries(nd.properties || {})) node.explicit[k] = decode(ctx, v, scope);
     if (parent) parent.children.push(node);
     out.push(node);
@@ -242,6 +254,37 @@
 
   // ---------- Layout ----------
   const udim = (u, base) => u[0] * base + u[1];
+  // TextBounds ohne Zeichnen (fuer AutomaticSize): Studio-Metrik, sonst Browser-Messung
+  function textOf(p, cls) { return cls === "TextBox" && !p.Text ? "" : p.Text; }
+  function textBoundsOf(n) {
+    const p = n.props; const txt = textOf(p, n.className);
+    if (!txt) return { w: 0, h: p.TextSize };
+    const fm = OPTS.useFontMetrics !== false ? fontMetricsFor(p.FontFace) : null;
+    if (fm) return { w: robloxTextWidth(fm, p.TextSize, txt), h: p.TextSize };
+    const f = FONT_MAP[p.FontFace.family] || { css: "sans-serif" };
+    return { w: Math.ceil(canvasWidth(f.css, WEIGHTS[p.FontFace.weight] || 400, p.TextSize, txt)), h: p.TextSize };
+  }
+  function padOf(n, w, h) {
+    const p = childrenOf(n, "UIPadding");
+    if (!p) return { l: 0, r: 0, t: 0, b: 0 };
+    return { l: udim(p.PaddingLeft, w), r: udim(p.PaddingRight, w), t: udim(p.PaddingTop, h), b: udim(p.PaddingBottom, h) };
+  }
+  // AutomaticSize: Size ist das Minimum, Inhalt (TextBounds bzw. Kinder) + Padding vergroessert
+  function autoSize(k) {
+    const as = k.props.AutomaticSize; if (!as || as === "None") return;
+    const ax = as === "X" || as === "XY", ay = as === "Y" || as === "XY";
+    let cw = 0, ch = 0;
+    if (TEXT_CLASSES.has(k.className)) { const tb = textBoundsOf(k); cw = tb.w; ch = tb.h; }
+    else {
+      layoutNode(k);
+      const base = contentRect(k);
+      if (k.contentSize) { cw = k.contentSize.w; ch = k.contentSize.h; }
+      for (const c of guiKids(k)) { cw = Math.max(cw, c.abs.x + c.abs.w - base.x); ch = Math.max(ch, c.abs.y + c.abs.h - base.y); }
+    }
+    const pd = padOf(k, k.abs.w, k.abs.h);
+    if (ax) k.abs.w = Math.max(k.abs.w, cw + pd.l + pd.r);
+    if (ay) k.abs.h = Math.max(k.abs.h, ch + pd.t + pd.b);
+  }
   function childrenOf(n, cls) {
     const real = n.children.filter((c) => c.className === cls)[0];
     if (real) return real.props;
@@ -259,7 +302,10 @@
   }
   function sizeOf(n, base) {
     const s = n.props.Size;
-    let w = s[0] * base.w + s[1], h = s[2] * base.h + s[3];
+    // SizeConstraint: RelativeXX / RelativeYY beziehen beide Achsen auf Breite bzw. Hoehe des Parents
+    const sc = n.props.SizeConstraint;
+    const bx = sc === "RelativeYY" ? base.h : base.w, by = sc === "RelativeXX" ? base.w : base.h;
+    let w = s[0] * bx + s[1], h = s[2] * by + s[3];
     const c = n.children.find((ch) => ch.className === "UISizeConstraint");
     if (c) {
       const mn = c.props.MinSize, mx = c.props.MaxSize;
@@ -273,6 +319,10 @@
   }
   function sortLayout(kids, order) {
     const k = kids.slice();
+    if (order === "LayoutOrder") {
+      const seen = new Set();
+      for (const c of k) { if (seen.has(c.props.LayoutOrder)) log(`Gleiche LayoutOrder ${c.props.LayoutOrder} unter ${c.parent.id}: Reihenfolge in Roblox nicht festgelegt`); seen.add(c.props.LayoutOrder); }
+    }
     if (order === "LayoutOrder") k.sort((a, b) => a.props.LayoutOrder - b.props.LayoutOrder || a.name.localeCompare(b.name));
     else k.sort((a, b) => a.name.localeCompare(b.name));
     return k;
@@ -280,14 +330,20 @@
   function layoutNode(n) {
     const base = contentRect(n);
     const kids = guiKids(n);
+    // Unsichtbare Objekte haben in Roblox trotzdem AbsolutePosition/-Size (Layouts ueberspringen sie)
+    const allKids = n.children.filter(isGui);
+    const hiddenKids = allKids.filter((k) => !kids.includes(k));
     const list = n.children.find((c) => c.className === "UIListLayout");
     const grid = n.children.find((c) => c.className === "UIGridLayout");
     // 1. Groessen
-    for (const k of kids) { const s = sizeOf(k, base); k.abs = { x: 0, y: 0, w: s.w, h: s.h }; }
+    for (const k of allKids) { const s = sizeOf(k, base); k.abs = { x: 0, y: 0, w: s.w, h: s.h }; autoSize(k); }
     // 2. Positionen
     if (grid) {
       const g = grid.props;
-      const cw = udim([g.CellSize[0], g.CellSize[1]], base.w), ch = udim([g.CellSize[2], g.CellSize[3]], base.h);
+      let cw = udim([g.CellSize[0], g.CellSize[1]], base.w), ch = udim([g.CellSize[2], g.CellSize[3]], base.h);
+      // UIAspectRatioConstraint unter dem UIGridLayout: Zellen auf Seitenverhaeltnis begrenzen (FitWithinMaxSize)
+      const ar = grid.children.find((c) => c.className === "UIAspectRatioConstraint");
+      if (ar) { const r = ar.props.AspectRatio; if (cw / ch > r) cw = ch * r; else ch = cw / r; }
       const px = udim([g.CellPadding[0], g.CellPadding[1]], base.w), py = udim([g.CellPadding[2], g.CellPadding[3]], base.h);
       let perRow = Math.max(1, Math.floor((base.w + px) / (cw + px)));
       if (g.FillDirectionMaxCells > 0) perRow = Math.min(perRow, g.FillDirectionMaxCells);
@@ -301,8 +357,14 @@
     } else if (list) {
       const l = list.props; const vertical = l.FillDirection === "Vertical";
       const pad = udim(l.Padding, vertical ? base.h : base.w);
-      let cur = 0;
-      sortLayout(kids, l.SortOrder).forEach((k) => {
+      const sorted = sortLayout(kids, l.SortOrder);
+      // Ausrichtung entlang der Fuellrichtung: ganzer Lauf wird verschoben
+      const run = sorted.reduce((s, k) => s + (vertical ? k.abs.h : k.abs.w), 0) + pad * Math.max(0, sorted.length - 1);
+      const along = vertical ? l.VerticalAlignment : l.HorizontalAlignment;
+      const free = (vertical ? base.h : base.w) - run;
+      let cur = along === "Center" ? free / 2 : along === "Bottom" || along === "Right" ? free : 0;
+      const start = cur;
+      sorted.forEach((k) => {
         if (vertical) {
           const off = l.HorizontalAlignment === "Center" ? (base.w - k.abs.w) / 2 : l.HorizontalAlignment === "Right" ? base.w - k.abs.w : 0;
           k.abs.x = base.x + off; k.abs.y = base.y + cur; cur += k.abs.h + pad;
@@ -311,16 +373,17 @@
           k.abs.y = base.y + off; k.abs.x = base.x + cur; cur += k.abs.w + pad;
         }
       });
-      n.contentSize = { w: vertical ? base.w : Math.max(0, cur - pad), h: vertical ? Math.max(0, cur - pad) : base.h };
-    } else {
-      for (const k of kids) {
+      n.contentSize = { w: vertical ? base.w : Math.max(0, cur - start - pad), h: vertical ? Math.max(0, cur - start - pad) : base.h };
+    }
+    for (const k of grid || list ? hiddenKids : allKids) {
+      {
         const p = k.props.Position, a = k.props.AnchorPoint;
         k.abs.x = base.x + p[0] * base.w + p[1] - a[0] * k.abs.w;
         k.abs.y = base.y + p[2] * base.h + p[3] - a[1] * k.abs.h;
       }
     }
     // 3. Rekursion (ScrollingFrame: Canvas bestimmen)
-    for (const k of kids) {
+    for (const k of allKids) {
       if (k.className === "ScrollingFrame") {
         const cs = k.props.CanvasSize;
         // Canvas ist mindestens so gross wie das Fenster (AbsoluteCanvasSize in Studio gemessen)
@@ -328,13 +391,6 @@
         k.scroll = 0;
       }
       layoutNode(k);
-      // AutomaticSize Y: nach Inhalt wachsen (Size wirkt als Minimum)
-      if (k.props.AutomaticSize === "Y" || k.props.AutomaticSize === "XY") {
-        const ext = k.contentSize ? k.contentSize.h : 0;
-        const pad = childrenOf(k, "UIPadding");
-        const extra = pad ? udim(pad.PaddingTop, k.abs.h) + udim(pad.PaddingBottom, k.abs.h) : 0;
-        if (ext + extra > k.abs.h) { k.abs.h = ext + extra; layoutNode(k); }
-      }
       if (k.className === "ScrollingFrame" && k.props.AutomaticCanvasSize !== "None") {
         // Inhaltsausdehnung der Kinder relativ zum Canvas-Ursprung
         let maxY = 0, maxX = 0;
@@ -380,11 +436,45 @@
     "rbxasset://fonts/families/Montserrat.json": { css: "'Montserrat', sans-serif", substitute: false },
     "rbxasset://fonts/families/GothamSSm.json": { css: "'Montserrat', sans-serif", substitute: true }, // Gotham nicht frei verfuegbar
     "rbxasset://fonts/families/LegacyArial.json": { css: "Arial, sans-serif", substitute: true },
+    "rbxasset://fonts/families/FredokaOne.json": { css: "'Fredoka', sans-serif", substitute: true }, // Fredoka (variabel) statt Fredoka One
   };
   const WEIGHTS = { Thin: 100, ExtraLight: 200, Light: 300, Regular: 400, Medium: 500, SemiBold: 600, Bold: 700, ExtraBold: 800, Heavy: 900 };
   const hexToRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const rgba = (h, transp) => { const [r, g, b] = hexToRgb(h); return `rgba(${r},${g},${b},${1 - (transp || 0)})`; };
   const mulHex = (a, b) => { const x = hexToRgb(a), y = hexToRgb(b); return "#" + x.map((v, i) => Math.round((v * y[i]) / 255).toString(16).padStart(2, "0")).join(""); };
+
+  // UIGradient -> CSS: ColorSequence * Grundfarbe, Transparenz = Grund * NumberSequence.
+  // In Studio 0.749 gemessen: Farben werden in Gamma-2-Raum interpoliert (c = sqrt(lerp(a^2, b^2))),
+  // Transparenz linear; Radial = Kreis mit Radius (Breite + Hoehe) / 4 um die Mitte.
+  const lerpHex = (a, b, f) => { const x = hexToRgb(a), y = hexToRgb(b); return "#" + x.map((v, i) => Math.round(Math.sqrt(v * v + (y[i] * y[i] - v * v) * f)).toString(16).padStart(2, "0")).join(""); };
+  function seqAt(seq, t, key, lerp) {
+    if (t <= seq[0].t) return seq[0][key];
+    for (let i = 1; i < seq.length; i++) if (t <= seq[i].t) { const a = seq[i - 1], b = seq[i]; const f = b.t > a.t ? (t - a.t) / (b.t - a.t) : 0; return lerp(a[key], b[key], f); }
+    return seq[seq.length - 1][key];
+  }
+  function gradientCss(g, baseHex, baseT, w, h) {
+    const cs = g.Color, ts = g.Transparency;
+    const keyTimes = [...new Set([...cs.map((k) => k.t), ...ts.map((k) => k.t)])].sort((a, b) => a - b);
+    // Zwischenstopps, damit der Browser (sRGB-linear zwischen Stopps) der Gamma-2-Kurve folgt
+    const times = [];
+    keyTimes.forEach((t, i) => { times.push(t); const n = keyTimes[i + 1]; if (n !== undefined) for (let j = 1; j < 8; j++) times.push(t + ((n - t) * j) / 8); });
+    const stops = times.map((t) => {
+      const c = mulHex(baseHex, seqAt(cs, t, "c", lerpHex));
+      const tr = seqAt(ts, t, "v", (a, b, f) => a + (b - a) * f);
+      return `${rgba(c, 1 - (1 - (baseT || 0)) * (1 - tr))} ${+(t * 100).toFixed(2)}%`;
+    }).join(", ");
+    if (g.Offset && (g.Offset[0] || g.Offset[1])) log("UIGradient.Offset im Preview ignoriert");
+    if (g.Type === "Radial") return `radial-gradient(circle ${((w || 0) + (h || 0)) / 4}px at 50% 50%, ${stops})`;
+    if (g.Type && g.Type !== "Linear") log(`UIGradient.Type ${g.Type} als linear dargestellt`);
+    return `linear-gradient(${90 + (g.Rotation || 0)}deg, ${stops})`;
+  }
+  const gradOf = (n) => { const g = n.children.find((c) => c.className === "UIGradient"); return g && g.props.Enabled !== false ? g.props : null; };
+  function strokeShadow(th, color) {
+    // runde Ecken wie LineJoinMode Round: Ring aus Schatten-Kopien
+    const out = []; const steps = Math.max(12, Math.ceil(th * 8));
+    for (let i = 0; i < steps; i++) { const a = (2 * Math.PI * i) / steps; out.push(`${(Math.cos(a) * th).toFixed(2)}px ${(Math.sin(a) * th).toFixed(2)}px 0 ${color}`); }
+    return out.join(", ");
+  }
 
   function draw(root, nodes, host, env) {
     host.innerHTML = "";
@@ -398,13 +488,24 @@
       const corner = childrenOf(n, "UICorner");
       let radius = 0;
       if (corner) radius = Math.min(udim(corner.CornerRadius, Math.min(a.w, a.h)), Math.min(a.w, a.h) / 2);
+      const grad = gradOf(n);
       if (p.BackgroundTransparency < 1) {
-        el.style.background = rgba(p.BackgroundColor3, p.BackgroundTransparency);
+        el.style.background = grad ? gradientCss(grad, p.BackgroundColor3, p.BackgroundTransparency, a.w, a.h) : rgba(p.BackgroundColor3, p.BackgroundTransparency);
         if (p.BorderSizePixel > 0 && !corner) el.style.boxShadow = `0 0 0 ${p.BorderSizePixel}px ${rgba(p.BorderColor3, p.BackgroundTransparency)}`;
       }
       if (radius) el.style.borderRadius = radius + "px";
+      if (p.Rotation) el.style.transform = `rotate(${p.Rotation}deg)`;
+      for (const sh of n.children.filter((c) => c.className === "UIShadow" && c.props.Enabled !== false)) {
+        const s = sh.props; const m = Math.min(a.w, a.h);
+        if (s.Mode === "Text") { log("UIShadow Mode=Text nicht implementiert"); continue; }
+        const ox = udim([s.Offset[0], s.Offset[1]], a.w), oy = udim([s.Offset[2], s.Offset[3]], a.h);
+        const sp = (udim([s.Spread[0], s.Spread[1]], a.w) + udim([s.Spread[2], s.Spread[3]], a.h)) / 2;
+        el.style.boxShadow = `${ox}px ${oy}px ${udim(s.BlurRadius, m)}px ${sp}px ${rgba(s.Color, s.Transparency)}`;
+        log("UIShadow als CSS box-shadow angenaehert (Unschaerfe nicht kalibriert)");
+      }
       if (n.transitions && n.transitions.BackgroundColor3) el.style.transition = `background-color ${n.transitions.BackgroundColor3.time}s ease-out`;
-      if (TEXT_CLASSES.has(n.className) && p.Text) {
+      const shownText = n.className === "TextBox" && !p.Text ? p.PlaceholderText : p.Text;
+      if (TEXT_CLASSES.has(n.className) && shownText) {
         let ts = p.TextSize;
         const tc = n.children.find((c) => c.className === "UITextSizeConstraint");
         if (tc) ts = Math.min(Math.max(ts, tc.props.MinTextSize), tc.props.MaxTextSize);
@@ -418,30 +519,59 @@
         let cssSize = ts, letterSpacing = 0;
         if (fm) {
           // UIScale: Studio misst TextBounds wie ungeskaliert * Scale, abgerundet (gemessen: 78x24 -> 75x23 bei 0.97)
-          const target = uis === 1 ? robloxTextWidth(fm, ts, p.Text) : Math.floor(robloxTextWidth(fm, ts / uis, p.Text) * uis);
+          const target = uis === 1 ? robloxTextWidth(fm, ts, shownText) : Math.floor(robloxTextWidth(fm, ts / uis, shownText) * uis);
           const cal = (window.RUI_RENDER_CAL || {})[fontKey(p.FontFace)] || {};
           if (cal.weight) weight = cal.weight;
           cssSize = ts * cssScaleFor(fm, f.css, weight) * (cal.glyphScale || 1);
-          const natural = canvasWidth(f.css, weight, cssSize, p.Text);
-          const len = Array.from(p.Text).length;
+          const natural = canvasWidth(f.css, weight, cssSize, shownText);
+          const len = Array.from(shownText).length;
           letterSpacing = len ? (target - natural) / len : 0;
-          TEXT_BOUNDS.set(n.id, [target, uis === 1 ? ts : Math.floor(ts)]);
+          if (p.Text) TEXT_BOUNDS.set(n.id, [target, uis === 1 ? ts : Math.floor(ts)]);
         } else if (window.RUI_FONT_METRICS && OPTS.useFontMetrics !== false) {
           log(`Keine Studio-Metriken fuer ${fontKey(p.FontFace)}, Textbreite nur geschaetzt`);
         }
-        const t = document.createElement("span");
-        t.textContent = p.Text;
-        Object.assign(t.style, {
-          fontFamily: f.css, fontWeight: weight, fontSize: cssSize + "px", letterSpacing: letterSpacing + "px",
-          lineHeight: ts + "px", color: rgba(p.TextColor3, p.TextTransparency), whiteSpace: p.TextWrapped ? "normal" : "pre",
-        });
-        if (fm) { const cal = (window.RUI_RENDER_CAL || {})[fontKey(p.FontFace)] || {}; if (cal.baselineShift) t.style.transform = `translateY(${cal.baselineShift * ts}px)`; }
+        const isPh = shownText !== p.Text;
+        const textColor = isPh ? p.PlaceholderColor3 : p.TextColor3;
+        const mk = () => {
+          const t = document.createElement("span");
+          t.textContent = shownText;
+          Object.assign(t.style, {
+            fontFamily: f.css, fontWeight: weight, fontSize: cssSize + "px", letterSpacing: letterSpacing + "px",
+            lineHeight: ts + "px", color: rgba(textColor, p.TextTransparency), whiteSpace: p.TextWrapped ? "normal" : "pre", gridArea: "1 / 1",
+          });
+          if (fm) { const cal = (window.RUI_RENDER_CAL || {})[fontKey(p.FontFace)] || {}; if (cal.baselineShift) t.style.transform = `translateY(${cal.baselineShift * ts}px)`; }
+          return t;
+        };
         el.classList.add("tx" + p.TextXAlignment, "ty" + p.TextYAlignment);
-        el.appendChild(t);
+        // UIPadding verschiebt den Text innerhalb des Objekts
+        const tp = childrenOf(n, "UIPadding");
+        if (tp) { const pd = padOf(n, a.w, a.h); el.style.padding = `${pd.t}px ${pd.r}px ${pd.b}px ${pd.l}px`; }
+        // Ebenen in einer Grid-Zelle: Kontur (UIStroke Contextual) unten, Fuellung (ggf. UIGradient) oben
+        const wrap = document.createElement("span"); wrap.className = "txt";
+        const tStroke = n.children.find((c) => c.className === "UIStroke" && c.props.ApplyStrokeMode !== "Border" && c.props.Enabled !== false);
+        if (tStroke) {
+          const sp = tStroke.props; const s = mk(); const th = sp.Thickness * (n.uiScale || 1);
+          const sg = gradOf(tStroke);
+          const col = rgba(sp.Color, sp.Transparency);
+          if (sg) log("UIGradient auf Text-Kontur als Einzelfarbe dargestellt");
+          Object.assign(s.style, { color: col, textShadow: strokeShadow(th, col) });
+          s.setAttribute("aria-hidden", "true"); s.dataset.layer = "stroke";
+          wrap.appendChild(s);
+        }
+        const fill = mk();
+        if (grad) {
+          Object.assign(fill.style, { backgroundImage: gradientCss(grad, textColor, p.TextTransparency, a.w, a.h), color: "transparent" });
+          fill.style.webkitBackgroundClip = "text"; fill.style.backgroundClip = "text";
+        }
+        wrap.appendChild(fill);
+        el.appendChild(wrap);
       }
-      if ((n.className === "ImageLabel" || n.className === "ImageButton") && p.Image) {
-        if (!/^https?:/.test(p.Image)) log(`Bild ${p.Image} kann im Browser nicht geladen werden (kein Asset-Proxy)`);
+      if ((n.className === "ImageLabel" || n.className === "ImageButton") && n.src.properties && n.src.properties.Image) {
+        const im = n.src.properties.Image;
+        if (im.asset && !p.Image) log(`Bild-Asset ${im.asset} ist nur lokal (kein Upload, keine URI): leer wie in Studio`);
+        else if (p.Image && !/^https?:/.test(p.Image)) log(`Bild ${p.Image} kann im Browser nicht geladen werden (kein Asset-Proxy)`);
       }
+      if (n.className === "ViewportFrame") log("ViewportFrame: 3D-Inhalt (WorldModel/Camera) im Preview nicht dargestellt");
       // Hover/Press fuer GuiState-Selektoren
       if (n.className === "TextButton" || n.className === "ImageButton") {
         el.addEventListener("pointerenter", () => { env.hover.add(n.id); env.rerender(); });
@@ -451,12 +581,15 @@
       }
       host.appendChild(el);
       // UIStroke (Border): als Ring ausserhalb der Kontur
-      for (const s of n.children.filter((c) => c.className === "UIStroke")) {
-        const sp = s.props; const th = sp.Thickness;
-        if (sp.ApplyStrokeMode !== "Border" && TEXT_CLASSES.has(n.className)) { log("Text-Stroke (Contextual) nicht implementiert"); continue; }
+      for (const s of n.children.filter((c) => c.className === "UIStroke" && c.props.Enabled !== false)) {
+        const sp = s.props; const th = sp.Thickness * (n.uiScale || 1);
+        if (sp.ApplyStrokeMode !== "Border" && TEXT_CLASSES.has(n.className)) continue; // Text-Kontur oben
+        const out = sp.BorderStrokePosition === "Inner" ? 0 : sp.BorderStrokePosition === "Center" ? th / 2 : th;
         const ring = document.createElement("div");
         ring.className = "rui stroke"; ring.dataset.ruiId = s.id;
-        Object.assign(ring.style, { left: a.x - th + "px", top: a.y - th + "px", width: a.w + 2 * th + "px", height: a.h + 2 * th + "px", padding: th + "px", borderRadius: (radius ? radius + th : 0) + "px" });
+        Object.assign(ring.style, { left: a.x - out + "px", top: a.y - out + "px", width: a.w + 2 * out + "px", height: a.h + 2 * out + "px", padding: th + "px", borderRadius: (radius ? Math.max(0, radius + out) : 0) + "px" });
+        if (p.Rotation) ring.style.transform = `rotate(${p.Rotation}deg)`;
+        if (clip) { const rx = a.x - out, ry = a.y - out, rw = a.w + 2 * out, rh = a.h + 2 * out; ring.style.clipPath = `inset(${clip.y - ry}px ${rx + rw - (clip.x + clip.w)}px ${ry + rh - (clip.y + clip.h)}px ${clip.x - rx}px)`; }
         const g = s.children.find((c) => c.className === "UIGradient");
         if (g && g.props.Color) {
           const stops = g.props.Color.map((k) => `${rgba(mulHex(sp.Color, k.c), sp.Transparency)} ${k.t * 100}%`).join(",");
@@ -465,6 +598,7 @@
         host.appendChild(ring);
       }
       if (n.children.some((c) => c.className === "ParticleEmitter2D")) log("ParticleEmitter2D (Beta) im Preview nicht dargestellt");
+      if (n.children.some((c) => c.className === "UIAspectRatioConstraint")) log("UIAspectRatioConstraint nicht implementiert");
       let childClip = clip;
       if (p.ClipsDescendants) {
         const r = { x: a.x, y: a.y, w: a.w, h: a.h };
@@ -552,7 +686,7 @@
     const allQ = new Set(nodes.filter((n) => n.className === "StyleQuery").map((n) => n.name));
     env.missingQueries.forEach((q) => !allQ.has(q) && log(`Selektor verweist auf StyleQuery @${q}, die im Baum fehlt (Regel greift nie)`));
     for (const n of nodes) {
-      if (["StyleQuery", "UISizeConstraint", "UIListLayout", "UIGridLayout", "UIPadding", "UICorner", "UIStroke", "UIGradient", "UITextSizeConstraint", "UIScale", "ParticleEmitter2D", "ScreenGui"].includes(n.className) || isGui(n)) continue;
+      if (["StyleQuery", "UISizeConstraint", "UIListLayout", "UIGridLayout", "UIPadding", "UICorner", "UIStroke", "UIGradient", "UITextSizeConstraint", "UIScale", "ParticleEmitter2D", "ScreenGui", "UIShadow", "LocalScript", "UIAspectRatioConstraint"].includes(n.className) || isGui(n)) continue;
       log(`Klasse ${n.className} nicht unterstuetzt`);
     }
     if (doc.root.properties && doc.root.properties.Enabled && decode(ctx, doc.root.properties.Enabled, {}) === false) host.style.display = "none";
@@ -561,6 +695,12 @@
     let zones = [];
     if (opts.play) {
       zones = coreGuiZones(W, H, opts.touch || env.preferredInput === "Touch");
+      // Vollbild-Menue: Erweiterung rui.coregui blendet Chat / Touch-Steuerung aus, solange die UI offen ist
+      const cg = (doc.extensions && doc.extensions["rui.coregui"]) || {};
+      const off = new Set(cg.disableCoreGui || []);
+      const hidden = (z) => (off.has("Chat") && z.id === "chat-window") || (off.has("Health") && z.id === "topbar-healthbar") || (cg.touchControls === false && z.id.startsWith("touch-"));
+      zones.filter(hidden).forEach((z) => log(`CoreGui-Zone ${z.id} ausgeblendet (rui.coregui)`));
+      zones = zones.filter((z) => !hidden(z));
       if (opts.zones) drawZones(host, zones, notch);
       // Interaktive Elemente in Sperrzonen melden
       for (const n of nodes) {
@@ -581,7 +721,8 @@
         const span = host.querySelector(`[data-rui-id="${CSS.escape(n.id)}"] span`);
         e.text = p.Text; e.textSize = p.TextSize; e.textColor = p.TextColor3.slice(1).toLowerCase(); e.font = p.FontFace.family; e.weight = p.FontFace.weight;
         if (TEXT_BOUNDS.has(n.id)) { [e.tbW, e.tbH] = TEXT_BOUNDS.get(n.id); e.tbSource = "studio-metrics"; }
-        else if (span) { const r = span.getBoundingClientRect(); e.tbW = Math.round(r.width); e.tbH = Math.round(r.height); e.tbSource = "browser"; } else { e.tbW = 0; e.tbH = 0; }
+        else if (span) { const r = span.getBoundingClientRect(); e.tbW = Math.round(r.width); e.tbH = Math.round(r.height); e.tbSource = "browser"; }
+        else if (p.Text) { const tb = textBoundsOf(n); e.tbW = tb.w; e.tbH = tb.h; e.tbSource = "layout (nicht gezeichnet)"; } else { e.tbW = 0; e.tbH = 0; }
       }
       if (n.className === "ScrollingFrame") e.canvasH = n.canvas.h;
       const corner = childrenOf(n, "UICorner"); if (corner) e.corner = corner.CornerRadius.join(", ");

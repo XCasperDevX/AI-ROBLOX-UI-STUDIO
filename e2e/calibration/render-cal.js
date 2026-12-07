@@ -4,4 +4,5 @@
 window.RUI_RENDER_CAL = {
   "Montserrat|ExtraBold": { glyphScale: 1.028, weight: 800 },
   "GothamSSm|Medium": { glyphScale: 0.86, weight: 460, baselineShift: 0.1 },
+  "FredokaOne|Regular": { glyphScale: 1, weight: 600 }, // vorlaeufig, wird gegen Studio kalibriert
 };

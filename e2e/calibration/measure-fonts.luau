@@ -11,7 +11,10 @@ local HS = game:GetService("HttpService")
 local FONTS = {
 	{ key = "Montserrat|ExtraBold", font = Font.new("rbxasset://fonts/families/Montserrat.json", Enum.FontWeight.ExtraBold) },
 	{ key = "GothamSSm|Medium", font = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium) },
+	{ key = "FredokaOne|Regular", font = Font.new("rbxasset://fonts/families/FredokaOne.json", Enum.FontWeight.Regular) },
 }
+-- Nur diese Fonts messen (leer = alle); bestehende Werte in font-metrics.json bleiben, neue werden ergaenzt
+local ONLY: { [string]: boolean } = {}
 
 local function w(font, size, text)
 	local p = Instance.new("GetTextBoundsParams")
@@ -43,6 +46,7 @@ local calls = 0
 local function tick() calls += 1; if calls % 50 == 0 then task.wait() end end
 
 for _, f in FONTS do
+	if next(ONLY) and not ONLY[f.key] then continue end
 	local a100 = {}
 	for _, ch in chars do
 		a100[ch] = math.round(w(f.font, 100, string.rep(ch, 40)) / 40 * 100) / 100; tick()

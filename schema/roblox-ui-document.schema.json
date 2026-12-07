@@ -833,9 +833,17 @@
           "$ref": "#/$defs/InstanceName"
         },
         "tags": {
+          "description": "Feste Tags oder eine Bindung, die einen Tag oder eine Liste von Tags aus den Daten liefert (z. B. Seltenheit je Item in einem repeat). Export: CollectionService-Tags, bei Bindung per Script aktualisiert.",
           "type": "array",
           "items": {
-            "$ref": "#/$defs/Tag"
+            "oneOf": [
+              {
+                "$ref": "#/$defs/Tag"
+              },
+              {
+                "$ref": "#/$defs/StateRef"
+              }
+            ]
           },
           "uniqueItems": true
         },
