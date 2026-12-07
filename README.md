@@ -1,0 +1,88 @@
+# AI Roblox UI Studio
+
+KI-gestützte Webplattform, die aus Prompts professionelle, native Roblox-UIs erzeugt, sie im Browser live zeigt, visuell bearbeiten lässt und als native Instances oder React Luau exportiert.
+
+Die Plattform konvertiert keine Webseiten nach Roblox. Sie arbeitet von Anfang an mit der Roblox UI Engine: native Klassen und Properties, StyleSheets, Design-Tokens, Themes, StyleQuery und Layouts nach Roblox-Regeln.
+
+## Architektur
+
+```
+Prompt (Text, Bilder, Referenzen)
+        │
+AI Design Intelligence ── Roblox API Registry (API Dump, Properties, Enums, Feature-Status)
+        │
+Roblox UI Document (JSON, Single Source of Truth)
+        │
+  ┌─────┼──────────────┬──────────────────┐
+Web-Renderer     React-Luau-Export    Studio-Plugin
+(Live-Preview)                         (native Instances)
+        │
+Native Verification Engine (Geometrie-Diff, Pixel-Diff, Interaktionstests)
+```
+
+Das **Roblox UI Document** ist ein eigenes Format dieses Projekts, kein offizielles Roblox-Dateiformat. Alle Exporte werden deterministisch daraus erzeugt.
+
+## Aufbau des Repositorys
+
+| Ordner | Inhalt | Stand |
+|---|---|---|
+| `schema/` | JSON-Schema des UI Documents (v2), Validator `validate.py`, Beispiele | aktiv |
+| `schema/v1/` | Schema v1 mit Beispiel, nur als Archiv | eingefroren |
+| `api-registry/` | UI-Registry aus dem Roblox API Dump, kuratierter Feature-Status, Build- und Sync-Skript | aktiv |
+| `renderer/` | Browser-Renderer für die Live-Preview | folgt |
+| `e2e/` | Vergleich Browser gegen Roblox Studio, Schrift-Kalibrierung | teilweise |
+| `docs/e2e-reports/` | Berichte der bisherigen E2E-Läufe | |
+| `tests/` | pytest-Tests für Schema, Validator und Registry | |
+| `.github/workflows/` | CI und täglicher API-Dump-Sync | |
+
+Geplant: `export/react-luau/`, `studio-plugin/`, `ai/`.
+
+## Schnellstart
+
+Python 3.11 oder neuer.
+
+```bash
+pip install -r requirements.txt
+
+# Dokument prüfen (nutzt automatisch api-registry/ui-registry.json)
+python3 -I schema/validate.py schema/examples/shop-ui.json
+
+# Alle Tests
+python3 -m pytest
+```
+
+### Validator-Regeln
+
+| Regel | Prüft |
+|---|---|
+| V1 | IDs eindeutig |
+| V2 | Klasse existiert und ist erstellbar, Property existiert, ist schreibbar, Werttyp passt |
+| V3 | Enum und Enum-Wert existieren |
+| V4 / V4b | Selector-Syntax, GuiStates, bekannte Klassen; jeder `@Name` hat einen StyleQuery-Knoten |
+| V5 | Nicht-Release-Features sind in `features[]` deklariert |
+| V6 | Verweise lösbar (Sheets, Assets, Actions, Animationen, State, Themes) |
+| V7 | Keypoints 0..1 aufsteigend |
+| V8 | Kein Konflikt zwischen direkt gesetzten Werten oder Tweens und StyleRules |
+| V9 | Tokens in jedem Theme auflösbar, alle Themes mit gleichem Token-Satz |
+| W1–W4 | Warnungen: Regel ohne Treffer, StyleQuery-Kopplung, Textkontrast (WCAG), UIScale-Ursprung |
+
+Wichtigste Designregel: Ein direkt gesetzter Property-Wert gewinnt in Roblox immer gegen StyleRules, Tweens setzen ebenfalls direkt. Themebare und responsive Werte gehören deshalb in Regeln, Animationen laufen über `UIScale` oder `CanvasGroup`.
+
+## API Registry
+
+`api-registry/ui-registry.json` enthält alle UI-relevanten Klassen, Properties und Enums der aktuellen Roblox-Version. Quelle ist der Full API Dump aus [MaximumADHD/Roblox-Client-Tracker](https://github.com/MaximumADHD/Roblox-Client-Tracker).
+
+Der Dump kennt keinen Release- oder Beta-Status. Diesen pflegt `api-registry/feature-status.json` von Hand, mit Quelle und Vertrauensstufe. Beta- und Early-Access-Features (z. B. ParticleEmitter2D, AnimationPlayer) gelten nie automatisch als produktionsreif und müssen im Dokument unter `features[]` stehen.
+
+```bash
+# Prüfen, ob es eine neue Roblox-Version gibt, und Registry neu bauen
+python3 -I api-registry/sync.py [--force] [--summary sync.md]
+```
+
+Der Workflow **API-Dump-Sync** macht das täglich automatisch. Bei einer neuen Version öffnet er einen Pull Request mit den Unterschieden (neue oder entfernte Klassen, Properties, Enum-Werte) und dem Testergebnis. Vor dem Merge prüfen, ob neue Features in `feature-status.json` eingetragen werden müssen.
+
+Damit der Workflow Pull Requests öffnen darf, muss unter *Settings → Actions → General → Workflow permissions* die Option „Allow GitHub Actions to create and approve pull requests" aktiv sein. Pull Requests, die mit dem `GITHUB_TOKEN` erstellt werden, starten die CI nicht von selbst; die Tests laufen deshalb schon im Sync-Workflow.
+
+## Status
+
+Stand Dezember 2026, Roblox 0.749.0.7491426. Schema v2 ist in Studio gegen die native Darstellung getestet (StyleQuery, GuiState, Theme-Wechsel). Offen sind unter anderem die Wahl der React-Bibliothek für den Luau-Export und mehrere ScreenGuis pro Dokument.

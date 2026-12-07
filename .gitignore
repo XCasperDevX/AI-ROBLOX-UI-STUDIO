@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+node_modules/
+# E2E-Ausgaben (Screenshots, Layout-JSON, Diffs) werden lokal erzeugt
+e2e/out/
