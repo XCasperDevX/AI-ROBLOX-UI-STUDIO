@@ -114,5 +114,34 @@
         }
       }
     }
+  },
+  "frame-secret": {
+    "keyedFallback": false,
+    "sizes": {
+      "512": {
+        "file": "frame-secret@512.png",
+        "SliceCenter": {
+          "$type": "Rect",
+          "value": [
+            105,
+            105,
+            407,
+            407
+          ]
+        }
+      },
+      "256": {
+        "file": "frame-secret@256.png",
+        "SliceCenter": {
+          "$type": "Rect",
+          "value": [
+            53,
+            53,
+            203,
+            203
+          ]
+        }
+      }
+    }
   }
 }
