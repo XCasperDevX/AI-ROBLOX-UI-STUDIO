@@ -4,9 +4,10 @@
 const { chromium } = require("playwright-core");
 const fs = require("fs"); const path = require("path");
 // Aufruf: node compare.js [web-ordner] [studio-ordner] [diff-ordner]
-//   Standard: out/web, fixtures/studio-v2b, out/diff
+//   Standard: out/web, fixtures/studio-react-pr3 (passt zu schema/examples/shop-ui.json), out/diff
+//   fixtures/studio-v2b gehoert zum aelteren Dokument mit root (e2e-Lauf v2.1, mit Screenshots)
 const WEB = process.argv[2] || path.join(__dirname, "out/web");
-const STUDIO = process.argv[3] || path.join(__dirname, "fixtures/studio-v2b");
+const STUDIO = process.argv[3] || path.join(__dirname, "fixtures/studio-react-pr3");
 const DIFF = process.argv[4] || path.join(__dirname, "out/diff");
 const SIZES = require("./scenarios").SCENARIOS.map((s) => s.name);
 const GEO_TOL = 0.5, TEXT_TOL = 1;
