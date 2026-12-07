@@ -1,0 +1,267 @@
+-- ShopUI/App.luau: React-Komponente mit Instance Tree, State, Actions und Animationen.
+-- Erzeugt von ai-roblox-ui-studio React-Luau-Export 0.1.0 (jsdotlua/react 17).
+-- Quelle: Roblox UI Document "ShopUI", sha256 ae6d87637b5d7558, Roblox API 0.749.0.7491426.
+-- Nicht von Hand aendern: das Dokument bearbeiten und neu exportieren.
+
+local Packages = game:GetService("ReplicatedStorage"):WaitForChild("Packages")
+local React = require(Packages.React)
+local GuiService = game:GetService("GuiService")
+
+local Runtime = require(script.Parent.Runtime)
+local Assets = require(script.Parent.Assets)
+local Styles = require(script.Parent.Styles)
+
+local e = React.createElement
+
+export type Item = { icon: string, id: string, name: string, price: number }
+
+export type Props = {
+	styles: Styles.Handle,
+	localization: LocalizationTable?,
+	coins: number?,
+	items: { Item }?,
+	onPurchaseRequested: ((payload: { [string]: any }) -> ())?,
+}
+
+-- Animationen: Tweens setzen Properties direkt, deshalb nur auf Properties ohne StyleRule (Regel V8).
+local ANIMATIONS: { [string]: Runtime.Animation } = {
+	["anim-close"] = {
+		target = "shop-scale",
+		tween = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.In, 0, false, 0),
+		to = { Scale = 0.92 },
+		reducedMotion = "skip",
+	},
+	["anim-open"] = {
+		target = "shop-scale",
+		tween = TweenInfo.new(0.25, Enum.EasingStyle.Back, Enum.EasingDirection.Out, 0, false, 0),
+		from = { Scale = 0.92 },
+		to = { Scale = 1 },
+		reducedMotion = "instant",
+	},
+}
+
+local function initQCompact(instance: Instance?)
+	if instance then
+		(instance :: any):SetConditions({ MaxSize = Vector2.new(1200, 100000) })
+	end
+end
+
+local function initQTouch(instance: Instance?)
+	if instance then
+		(instance :: any):SetConditions({ PreferredInput = Enum.PreferredInput.Touch })
+	end
+end
+
+local function App(props: Props)
+	-- Lokaler State
+	local selectedItem, setSelectedItem = React.useState("")
+	local shopOpen, setShopOpen = React.useState(true)
+	-- Externer State (vom Spiel uebergeben, sonst Default)
+	local coins: number = if props.coins ~= nil then props.coins else 0
+	local items: { Item } = if props.items ~= nil then props.items else {}
+
+	-- Referenzen auf Instances (Animationsziele, Ref-Werte)
+	local refShopScale = React.useRef(nil :: Instance?)
+
+	local targets: { [string]: { current: Instance? } } = {
+		["shop-scale"] = refShopScale,
+	}
+
+	-- Spielt eine Animation; wait = true wartet auf das Ende (fuer Action-Ketten).
+	local function playAnimation(id: string, wait: boolean?)
+		local animation = ANIMATIONS[id]
+		local tween = Runtime.animate(targets[animation.target].current, animation)
+		local andThen = animation.andThen
+		if andThen then
+			if tween then
+				tween.Completed:Once(function()
+					playAnimation(andThen)
+				end)
+			else
+				playAnimation(andThen)
+			end
+		end
+		if wait and tween then
+			tween.Completed:Wait()
+		end
+	end
+
+	-- Animationen beim Ein- und Aushaengen
+	React.useLayoutEffect(function()
+		playAnimation("anim-open")
+		return nil
+	end, {})
+
+	-- GuiService.TouchControlsEnabled folgt dem State, beim Aushaengen wird der alte Wert wiederhergestellt
+	React.useEffect(function()
+		local changed, previous = Runtime.setService(GuiService, "TouchControlsEnabled", (if shopOpen == true then false else true))
+		return function()
+			if changed then
+				Runtime.setService(GuiService, "TouchControlsEnabled", previous)
+			end
+		end
+	end, { shopOpen })
+
+	return e(React.Fragment, nil, {
+		ShopBackdrop = e("ScreenGui", {
+			DisplayOrder = 0,
+			Enabled = shopOpen,
+			ResetOnSpawn = false,
+			RootLocalizationTable = props.localization,
+			ScreenInsets = Enum.ScreenInsets.None,
+		}, {
+			StyleLink = e("StyleLink", { StyleSheet = props.styles.sheets["design"] }),
+			Scrim = e("Frame", {
+				Active = true,
+				Size = UDim2.new(1, 0, 1, 0),
+				[React.Tag] = "Scrim",
+			}),
+		}),
+		ShopUI = e("ScreenGui", {
+			DisplayOrder = 1,
+			Enabled = shopOpen,
+			ResetOnSpawn = false,
+			RootLocalizationTable = props.localization,
+			ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
+			ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+		}, {
+			StyleLink = e("StyleLink", { StyleSheet = props.styles.sheets["design"] }),
+			Compact = e("StyleQuery", {
+				ref = initQCompact,
+			}),
+			ShopContainer = e("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.new(0.5, 0, 0.5, 0),
+				[React.Tag] = "Panel Shop",
+			}, {
+				Touch = e("StyleQuery", {
+					ref = initQTouch,
+				}),
+				OpenScale = e("UIScale", {
+					ref = refShopScale,
+				}),
+				SizeLimit = e("UISizeConstraint", {
+					MaxSize = Vector2.new(1100, 800),
+				}),
+				Layout = e("UIListLayout", {
+					FillDirection = Enum.FillDirection.Vertical,
+					SortOrder = Enum.SortOrder.LayoutOrder,
+				}),
+				Header = e("Frame", {
+					BackgroundTransparency = 1,
+					LayoutOrder = 1,
+					Size = UDim2.new(1, 0, 0, 48),
+				}, {
+					Title = e("TextLabel", {
+						Size = UDim2.new(0.5, 0, 1, 0),
+						Text = "Shop",
+						TextXAlignment = Enum.TextXAlignment.Left,
+						[React.Tag] = "Heading",
+					}),
+					CoinBalance = e("TextLabel", {
+						Position = UDim2.new(0.62, 0, 0, 0),
+						Size = UDim2.new(0.3, 0, 1, 0),
+						Text = Runtime.format("{value} Coins", coins),
+						TextXAlignment = Enum.TextXAlignment.Right,
+						[React.Tag] = "Heading",
+					}),
+					CloseButton = e("ImageButton", {
+						AnchorPoint = Vector2.new(1, 0),
+						BackgroundTransparency = 1,
+						Image = Assets["icon-close"],
+						Position = UDim2.new(1, 0, 0, 0),
+						Size = UDim2.new(0, 40, 0, 40),
+						[React.Event.Activated] = function()
+							task.spawn(function()
+								playAnimation("anim-close", true)
+								setShopOpen(false)
+							end)
+						end,
+					}),
+				}),
+				ItemScroller = e("ScrollingFrame", {
+					AutomaticCanvasSize = Enum.AutomaticSize.Y,
+					BackgroundTransparency = 1,
+					CanvasSize = UDim2.new(0, 0, 0, 0),
+					LayoutOrder = 2,
+					ScrollBarThickness = 6,
+				}, {
+					ItemGrid = e("Frame", {
+						AutomaticSize = Enum.AutomaticSize.Y,
+						BackgroundTransparency = 1,
+						Size = UDim2.new(1, 0, 0, 0),
+						[React.Tag] = "ItemGrid",
+					}, Runtime.children({
+						UIGridLayout = e("UIGridLayout"),
+					}, Runtime.list(items, function(item: Item, index: number)
+						return "ItemCard_" .. tostring(item.id),
+						e("TextButton", {
+							AutoButtonColor = false,
+							LayoutOrder = index,
+							Name = "ItemCard",
+							Text = "",
+							[React.Tag] = "ItemCard",
+							[React.Event.Activated] = function()
+								setSelectedItem(item.id)
+							end,
+						}, {
+							Icon = e("ImageLabel", {
+								AnchorPoint = Vector2.new(0.5, 0),
+								BackgroundTransparency = 1,
+								Image = item.icon,
+								Position = UDim2.new(0.5, 0, 0.08, 0),
+								ScaleType = Enum.ScaleType.Fit,
+								Size = UDim2.new(0.7, 0, 0.6, 0),
+							}),
+							Price = e("TextLabel", {
+								Position = UDim2.new(0, 0, 1, -36),
+								Size = UDim2.new(1, 0, 0, 28),
+								Text = tostring(item.price),
+								[React.Tag] = "Price",
+							}, {
+								TextLimit = e("UITextSizeConstraint", {
+									MaxTextSize = 24,
+									MinTextSize = 14,
+								}),
+							}),
+						})
+					end))),
+				}),
+				BuyHolder = e("Frame", {
+					BackgroundTransparency = 1,
+					LayoutOrder = 3,
+					[React.Tag] = "BuyHolder",
+				}, {
+					BuyButton = e("TextButton", {
+						AnchorPoint = Vector2.new(0.5, 0.5),
+						Position = UDim2.new(0.5, 0, 0.5, 0),
+						Size = UDim2.new(1, 0, 1, 0),
+						Text = "Kaufen",
+						[React.Tag] = "ButtonPrimary",
+						[React.Event.Activated] = function()
+							if props.onPurchaseRequested then
+								props.onPurchaseRequested({ itemId = selectedItem })
+							end
+						end,
+					}, {
+						Glow = e("UIStroke", {
+							ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
+						}, {
+							Shine = e("UIGradient", {
+								Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromHex("#22C55E")), ColorSequenceKeypoint.new(0.5, Color3.fromHex("#FFFFFF")), ColorSequenceKeypoint.new(1, Color3.fromHex("#22C55E")) }),
+							}),
+						}),
+						Sparkles = e("ParticleEmitter2D", {
+							Lifetime = NumberRange.new(0.4, 0.8),
+							Rate = 12,
+							TextureContent = Runtime.content(Assets["spark"]),
+							Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0, 0), NumberSequenceKeypoint.new(1, 1, 0) }),
+						}),
+					}),
+				}),
+			}),
+		}),
+	})
+end
+
+return App

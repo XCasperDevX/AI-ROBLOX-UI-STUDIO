@@ -8,3 +8,4 @@ e2e/out/
 # Browser-Eingaben, von e2e/prepare.js erzeugt
 renderer/doc.js
 renderer/font-metrics.js
+export/react-luau/studio/.cache/

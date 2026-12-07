@@ -1,7 +1,7 @@
 """Roblox UI Document v2: Schema-Pruefung + semantische Regeln.
 
 Aufruf:
-    python3 -I validate.py <dokument.json> [--schema PFAD] [--registry PFAD]
+    python3 -I validate.py <dokument.json> [--schema PFAD] [--registry PFAD] [--profile PFAD]
 
 Ohne --registry wird ../api-registry/ui-registry.json neben diesem Skript gesucht.
 Ohne Registry entfallen V2, V3 und die Klassenpruefung in V4.
@@ -21,6 +21,9 @@ Regeln
   W2  Groessen-StyleQuery misst ein Element, dessen Groesse eine andere @Query-Regel aendert (Kopplung)
   W3  Textkontrast im Basiszustand pro Theme unter WCAG (4.5:1, grosse Schrift 3.0:1)
   W4  UIScale skaliert nicht um die Mitte (AnchorPoint) oder Element haengt direkt in einem Layout
+  V10 Interaktives Element in einer gemessenen CoreGui-Sperrzone (Profil safe-areas/*.json, pro Testbildschirm)
+  W5  dasselbe fuer Zonen mit vorlaeufigem Mass (status: assumed)
+  W6  Overlay-ScreenGui liegt nicht unter interaktiven ScreenGuis oder hat nicht ScreenInsets None
 """
 import json
 import os
@@ -137,14 +140,18 @@ def nest(parent_complexes, child_text):
 
 # ---------------------------------------------------------------- Kontext
 class Ctx:
-    def __init__(self, doc, registry):
+    def __init__(self, doc, registry, profile=None):
         self.doc = doc
         self.reg = registry
+        self.profile = profile
+        self.active_queries = None  # None = statische Pruefung, jede Query kann aktiv sein
         self.errors, self.warnings = [], []
         self.nodes, self.parent = {}, {}
-        for n, p in walk(doc["root"]):
-            self.nodes[n["id"]] = n
-            self.parent[n["id"]] = p
+        self.screens = doc.get("screens") or [doc["root"]]
+        for screen in self.screens:
+            for n, p in walk(screen):
+                self.nodes[n["id"]] = n
+                self.parent[n["id"]] = p
         self.sheets = {s["id"]: s for s in doc.get("stylesheets", [])}
 
     def err(self, rule, msg):
@@ -231,6 +238,8 @@ def compound_matches(ctx, c, node):
     for q in c["queries"]:
         if not any(ch["className"] == "StyleQuery" and ch["name"] == q for ch in node.get("children", [])):
             return False
+        if ctx.active_queries is not None and (node["id"], q) not in ctx.active_queries:
+            return False
     return True  # :State gilt als "kann zutreffen"
 
 
@@ -301,8 +310,9 @@ def semantic(ctx):
             ctx.err("V1", f"doppelte id '{i}' ({where} und {ids[i]})")
         ids[i] = where
 
-    for n, _ in walk(ctx.doc["root"]):  # nicht ctx.nodes: das Dict verschluckt doppelte IDs
-        reg(n["id"], "node")
+    for screen in ctx.screens:  # nicht ctx.nodes: das Dict verschluckt doppelte IDs
+        for n, _ in walk(screen):
+            reg(n["id"], "node")
     all_rules = []
     for s in ctx.sheets.values():
         reg(s["id"], "stylesheet")
@@ -343,6 +353,15 @@ def semantic(ctx):
         fs = features_by_class.get(n["className"])
         if fs and fs[1] not in ("release", None) and fs[0] not in declared:
             ctx.err("V5", f"{where}: Feature '{fs[0]}' ({fs[1]}) fehlt in features[]")
+
+    for svc, props in doc.get("services", {}).items():
+        if ctx.reg and ctx.cls(svc):
+            for k, v in props.items():
+                pinfo = ctx.prop(svc, k)
+                if pinfo is None:
+                    ctx.err("V2", f"services.{svc}.{k}: Property existiert nicht")
+                else:
+                    check_value_type(ctx, f"services.{svc}.{k}", pinfo, v)
 
     # V6 Verweise
     for n in ctx.nodes.values():
@@ -455,6 +474,8 @@ def semantic(ctx):
                 ctx.err("V8", f"Animation {a['id']} tweent {a['target']}.{k}, das Regel(n) {sorted(rs)} steuern. Der Tween setzt den Wert direkt und schaltet die Regel ab; besser UIScale oder CanvasGroup animieren.")
     rule_list = [(s, r, rule_complex.get(r["id"], [])) for s, r, _ in all_rules if s["id"] in active]
     design_checks(ctx, rule_list, themes)
+    if ctx.profile:
+        safe_area_checks(ctx, rule_list, themes[0])
     # doppelte Meldungen entfernen, Reihenfolge behalten
     ctx.errors = list(dict.fromkeys(ctx.errors))
     ctx.warnings = list(dict.fromkeys(ctx.warnings))
@@ -467,12 +488,16 @@ BOLD = {"SemiBold", "Bold", "ExtraBold", "Heavy"}
 LAYOUTS = {"UIListLayout", "UIGridLayout", "UITableLayout", "UIPageLayout"}
 
 
-def styled(ctx, node, rule_list, theme):
-    """Basiszustand: Regeln ohne :State und ohne @Query, nach priority, dann Reihenfolge; direkte Werte gewinnen."""
+def styled(ctx, node, rule_list, theme, pseudo=None):
+    """Basiszustand ohne :State. @Query-Regeln nur, wenn ctx.active_queries gesetzt ist (Layout pro Bildschirm).
+    Sortiert nach priority, dann Reihenfolge; direkte Werte gewinnen. pseudo='UIPadding' liefert die Werte
+    der Pseudo-Instance statt die des Elements."""
     hits = []
     for order, (s, r, cx) in enumerate(rule_list):
         for parts in cx:
-            if parts[-1][1]["pseudo"] or any(c["states"] or c["queries"] for _, c in parts):
+            if parts[-1][1]["pseudo"] != pseudo or any(c["states"] for _, c in parts):
+                continue
+            if ctx.active_queries is None and any(c["queries"] for _, c in parts):
                 continue
             if complex_matches(ctx, parts, node):
                 hits.append((r.get("priority", 0), order, s, r))
@@ -482,7 +507,8 @@ def styled(ctx, node, rule_list, theme):
         scope = token_scope(ctx, s["id"], theme)
         for k, v in r.get("properties", {}).items():
             out[k] = resolve_token(scope, v["$token"]) if isinstance(v, dict) and "$token" in v else v
-    out.update(node.get("properties", {}))
+    if pseudo is None:
+        out.update(node.get("properties", {}))
     return out
 
 
@@ -565,17 +591,289 @@ def design_checks(ctx, rule_list, themes):
             ctx.warn("W4", f"{why}: {n['id']} wird von einem Layout positioniert; Element in einen Wrapper-Frame legen, damit es um die Mitte skaliert.")
 
 
+# ---------------------------------------------------------------- Layout-Naeherung + Sperrzonen (V10, W5, W6)
+NON_LAYOUT = {"StyleQuery", "StyleLink", "ParticleEmitter2D", "AnimationPlayer"}
+DEFAULT_SIZE = {"TextLabel": [0, 200, 0, 50], "TextButton": [0, 200, 0, 50], "TextBox": [0, 200, 0, 50]}
+SIZE_CONDITIONS = {"MinSize", "MaxSize", "AspectRatioRange"}
+
+
+def is_gui_object(ctx, n):
+    if n["className"] in NON_LAYOUT or n["className"].startswith("UI"):
+        return False
+    return ctx.is_a(n["className"], "GuiObject") if ctx.reg else True
+
+
+def is_interactive(ctx, n):
+    return bool(n.get("events")) or ctx.is_a(n["className"], "GuiButton") or n["className"] in ("TextBox", "ImageButton", "TextButton")
+
+
+def udim2(v, default):
+    return v["value"] if isinstance(v, dict) and v.get("$type") == "UDim2" else default
+
+
+def udim(v):
+    return v["value"] if isinstance(v, dict) and v.get("$type") == "UDim" else [0, 0]
+
+
+def vec2(v, default):
+    return v["value"] if isinstance(v, dict) and v.get("$type") == "Vector2" else default
+
+
+def enum_val(v, default):
+    return v["value"] if isinstance(v, dict) and v.get("$type") == "Enum" else default
+
+
+def intersect(a, b):
+    x1, y1 = max(a[0], b[0]), max(a[1], b[1])
+    x2, y2 = min(a[0] + a[2], b[0] + b[2]), min(a[1] + a[3], b[1] + b[3])
+    return (x1, y1, x2 - x1, y2 - y1) if x2 > x1 and y2 > y1 else None
+
+
+def query_active(q, parent_rect, vp):
+    """Bedingungen gegen den Testbildschirm. Annahmen: ReducedMotion aus, PreferredTextSize Medium."""
+    for k, v in q.get("conditions", {}).items():
+        if k == "PreferredInput" and enum_val(v, None) != vp["input"]:
+            return False
+        if k == "ReducedMotionEnabled" and v is not False:
+            return False
+        if k == "PreferredTextSize" and enum_val(v, None) != "Medium":
+            return False
+        if k == "ViewportDisplaySize" and enum_val(v, None) != vp.get("displaySize"):
+            return False
+        if k in SIZE_CONDITIONS:
+            if parent_rect is None:
+                return False
+            if k == "MinSize" and (parent_rect[2] < v["value"][0] or parent_rect[3] < v["value"][1]):
+                return False
+            if k == "MaxSize" and not (parent_rect[2] < v["value"][0] and parent_rect[3] < v["value"][1]):
+                return False
+            if k == "AspectRatioRange" and not (v["value"][0] <= parent_rect[2] / max(parent_rect[3], 1e-6) < v["value"][1]):
+                return False
+    return True
+
+
+class Layout:
+    """Vereinfachte Roblox-Layout-Engine fuer die Zonenpruefung: UDim2, AnchorPoint, UIPadding (echt und ::),
+    UIListLayout, UIGridLayout, UISizeConstraint, ScrollingFrame-Clipping, repeat mit Mock-Laenge.
+    Kein Flex, keine Textmessung, AutomaticSize nur fuer Kinder-Platz."""
+
+    def __init__(self, ctx, rule_list, theme, vp):
+        self.ctx, self.rules, self.theme, self.vp = ctx, rule_list, theme, vp
+        self.rects = []  # (node, rect, clip)
+
+    def st(self, n, pseudo=None):
+        return styled(self.ctx, n, self.rules, self.theme, pseudo)
+
+    def child_props(self, n, cls):
+        real = [c for c in n.get("children", []) if c["className"] == cls]
+        props = self.st(n, cls)
+        if real:
+            props = {**props, **self.st(real[0])}
+        return props if (real or props) else None
+
+    def input_queries(self, n):
+        for q in n.get("children", []):
+            if q["className"] == "StyleQuery" and not set(q.get("conditions", {})) & SIZE_CONDITIONS and query_active(q, None, self.vp):
+                self.ctx.active_queries.add((n["id"], q["name"]))
+
+    def size_queries(self, n, rect):
+        for q in n.get("children", []):
+            if q["className"] == "StyleQuery" and set(q.get("conditions", {})) & SIZE_CONDITIONS and query_active(q, rect, self.vp):
+                self.ctx.active_queries.add((n["id"], q["name"]))
+
+    def size_of(self, n, st, c):
+        s = udim2(st.get("Size"), DEFAULT_SIZE.get(n["className"], [0, 100, 0, 100]))
+        w, h = s[0] * c[2] + s[1], s[2] * c[3] + s[3]
+        lim = self.child_props(n, "UISizeConstraint")
+        if lim:
+            mx, mn = vec2(lim.get("MaxSize"), [1e9, 1e9]), vec2(lim.get("MinSize"), [0, 0])
+            w, h = min(max(w, mn[0]), mx[0]), min(max(h, mn[1]), mx[1])
+        return w, h
+
+    def screen(self, sg):
+        W, H = self.vp["size"]
+        self.input_queries(sg)
+        st = self.st(sg)
+        if st.get("Enabled") is False:
+            return
+        inset = enum_val(st.get("ScreenInsets"), "CoreUISafeInsets")
+        top = self.vp["topInset"] if inset in ("CoreUISafeInsets", "TopbarSafeInsets") and st.get("IgnoreGuiInset") is not True else 0
+        rect = (0, top, W, H - top)
+        self.size_queries(sg, rect)
+        self.children(sg, rect, (0, 0, W, H))
+
+    def children(self, p, rect, clip):
+        pad = self.child_props(p, "UIPadding") or {}
+        pl, pr, pt, pb = (udim(pad.get(k)) for k in ("PaddingLeft", "PaddingRight", "PaddingTop", "PaddingBottom"))
+        c = (rect[0] + pl[0] * rect[2] + pl[1], rect[1] + pt[0] * rect[3] + pt[1],
+             rect[2] - (pl[0] + pr[0]) * rect[2] - pl[1] - pr[1], rect[3] - (pt[0] + pb[0]) * rect[3] - pt[1] - pb[1])
+        kids = []
+        for k in p.get("children", []):
+            if not is_gui_object(self.ctx, k):
+                continue
+            count = 1
+            if "repeat" in k:
+                mock = self.ctx.doc.get("state", {}).get("variables", {}).get(k["repeat"]["$state"], {}).get("mock")
+                count = len(mock) if isinstance(mock, list) else 3
+            kids += [k] * count
+        lst, grid = self.child_props(p, "UIListLayout"), self.child_props(p, "UIGridLayout")
+        if lst or grid:
+            def lo(k):
+                v = self.st(k).get("LayoutOrder", 0)
+                return v if isinstance(v, (int, float)) else 0
+            kids.sort(key=lo)
+        x, y, line_h = c[0], c[1], 0
+        for k in kids:
+            self.input_queries(k)
+            st = self.st(k)
+            if st.get("Visible") is False:
+                continue
+            if grid:
+                cs, cp = udim2(grid.get("CellSize"), [0, 100, 0, 100]), udim2(grid.get("CellPadding"), [0, 5, 0, 5])
+                w, h = cs[0] * c[2] + cs[1], cs[2] * c[3] + cs[3]
+                px, py = cp[0] * c[2] + cp[1], cp[2] * c[3] + cp[3]
+                if x > c[0] and x + w > c[0] + c[2] + 0.5:
+                    x, y = c[0], y + line_h + py
+                r = (x, y, w, h)
+                x, line_h = x + w + px, h
+            else:
+                w, h = self.size_of(k, st, c)
+                if lst and enum_val(lst.get("FillDirection"), "Vertical") == "Vertical":
+                    gap = udim(lst.get("Padding"))
+                    ox = {"Left": 0, "Center": (c[2] - w) / 2, "Right": c[2] - w}[enum_val(lst.get("HorizontalAlignment"), "Left")]
+                    r = (c[0] + ox, y, w, h)
+                    y += h + gap[0] * c[3] + gap[1]
+                elif lst:
+                    gap = udim(lst.get("Padding"))
+                    r = (x, c[1], w, h)
+                    x += w + gap[0] * c[2] + gap[1]
+                else:
+                    pos, ap = udim2(st.get("Position"), [0, 0, 0, 0]), vec2(st.get("AnchorPoint"), [0, 0])
+                    r = (c[0] + pos[0] * c[2] + pos[1] - ap[0] * w, c[1] + pos[2] * c[3] + pos[3] - ap[1] * h, w, h)
+            self.size_queries(k, r)
+            kclip = intersect(clip, r) if (k["className"] == "ScrollingFrame" or st.get("ClipsDescendants") is True) else clip
+            self.rects.append((k, r, kclip))
+            if k.get("children") and kclip:
+                inner = (r[0], r[1], r[2], 1e5) if k["className"] == "ScrollingFrame" else r
+                self.children(k, inner, kclip)
+
+
+def zone_dim(v, total):
+    """px-Zahl, null (= ganze Laenge) oder {scale, offset, max} relativ zum Bildschirm."""
+    if v is None:
+        return total
+    if isinstance(v, dict):
+        d = v.get("scale", 0) * total + v.get("offset", 0)
+        return min(d, v["max"]) if "max" in v else d
+    return v
+
+
+def zone_applies(z, vp):
+    if z.get("inputs") and vp["input"] not in z["inputs"]:
+        return False
+    dev, m = z.get("devices", {}), min(vp["size"])
+    if "minAxisMax" in dev and m > dev["minAxisMax"]:
+        return False
+    if "minAxisMin" in dev and m < dev["minAxisMin"]:
+        return False
+    return True
+
+
+def zone_rect(z, vp):
+    W, H = vp["size"]
+    w, h = zone_dim(z["size"][0], W), zone_dim(z["size"][1], H)
+    ox, oy = z.get("offset", [0, 0])
+    a = z["anchor"]
+    x = W - w - ox if a in ("right", "topRight", "bottomRight") else ox
+    y = H - h - oy if a in ("bottom", "bottomLeft", "bottomRight") else oy
+    return (x, y, w, h)
+
+
+def safe_area_checks(ctx, rule_list, theme):
+    prof = ctx.profile
+    sa = ctx.doc.get("safeAreas", {})
+    enabled = set(sa.get("enable", []))
+    disabled = {d["zone"] for d in sa.get("disable", [])}
+    zones = [z for z in prof["zones"] + sa.get("extraZones", [])
+             if (not z.get("optional") or z["id"] in enabled) and z["id"] not in disabled]
+    # Touch-Zonen entfallen fuer ScreenGuis, die beim Anzeigen die Touch-Steuerung ausblenden:
+    # Enabled = {$state X} und services.GuiService.TouchControlsEnabled = {$state X, map: true -> false}
+    tce = ctx.doc.get("services", {}).get("GuiService", {}).get("TouchControlsEnabled")
+    hides_touch = set()
+    if isinstance(tce, dict) and "$state" in tce:
+        cases = {c["when"]: c["value"] for c in tce.get("map", {}).get("cases", [])}
+        for sg in ctx.screens:
+            en = sg.get("properties", {}).get("Enabled")
+            if isinstance(en, dict) and en.get("$state") == tce["$state"] and "map" not in en and cases.get(True) is False:
+                hides_touch.add(sg["id"])
+    if tce is False:
+        hides_touch = {sg["id"] for sg in ctx.screens}
+
+    def screen_of(n):
+        while ctx.parent.get(n["id"]) is not None:
+            n = ctx.parent[n["id"]]
+        return n["id"]
+
+    reported = set()
+    for vp in prof["viewports"]:
+        ctx.active_queries = set()
+        lay = Layout(ctx, rule_list, theme, vp)
+        for sg in ctx.screens:
+            lay.screen(sg)
+        for n, r, clip in lay.rects:
+            if not is_interactive(ctx, n):
+                continue
+            vis = intersect(r, clip) if clip else None
+            if not vis:
+                continue
+            for z in zones:
+                if not zone_applies(z, vp):
+                    continue
+                if "Touch" in z.get("inputs", []) and screen_of(n) in hides_touch:
+                    continue
+                hit = intersect(vis, zone_rect(z, vp))
+                key = (n["id"], z["id"], vp["id"])
+                if hit and key not in reported:
+                    reported.add(key)
+                    msg = (f"{n['id']} ({n['className']}) liegt auf {vp['id']} ({vp['size'][0]}x{vp['size'][1]}, {vp['input']}) "
+                           f"in Sperrzone '{z['id']}', Ueberlappung {hit[2]:.0f}x{hit[3]:.0f} px")
+                    if z.get("status") == "measured":
+                        ctx.err("V10", msg)
+                    else:
+                        ctx.warn("W5", msg + " [Zonenmass vorlaeufig]")
+    ctx.active_queries = None
+
+    # W6: Overlay-ScreenGui (ohne interaktive Elemente) muss unter interaktiven ScreenGuis liegen
+    def order(sg):
+        v = sg.get("properties", {}).get("DisplayOrder", 0)
+        return v if isinstance(v, (int, float)) else 0
+    inter = [sg for sg in ctx.screens if any(is_interactive(ctx, n) for n, _ in walk(sg))]
+    for sg in ctx.screens:
+        if sg in inter:
+            continue
+        for other in inter:
+            if order(sg) >= order(other):
+                ctx.warn("W6", f"Overlay {sg['id']} (DisplayOrder {order(sg)}) liegt nicht unter {other['id']} (DisplayOrder {order(other)}) und kann dessen Buttons verdecken")
+        if enum_val(sg.get("properties", {}).get("ScreenInsets"), "CoreUISafeInsets") != "None":
+            ctx.warn("W6", f"Overlay {sg['id']} hat nicht ScreenInsets None und reicht damit nicht hinter die TopBar")
+
+
+def default_profile():
+    p = os.path.join(HERE, "safe-areas", "roblox-coregui.json")
+    return p if os.path.exists(p) else None
+
+
 def default_registry():
     p = os.path.join(HERE, "..", "api-registry", "ui-registry.json")
     return p if os.path.exists(p) else None
 
 
 def main(argv):
-    args = {"schema": os.path.join(HERE, "roblox-ui-document.schema.json"), "registry": default_registry()}
+    args = {"schema": os.path.join(HERE, "roblox-ui-document.schema.json"), "registry": default_registry(), "profile": default_profile()}
     pos = []
     it = iter(argv)
     for a in it:
-        if a in ("--schema", "--registry"):
+        if a in ("--schema", "--registry", "--profile"):
             args[a[2:]] = next(it)
         else:
             pos.append(a)
@@ -585,7 +883,8 @@ def main(argv):
     errs = [f"SCHEMA {list(e.absolute_path)}: {e.message[:200]}" for e in jsonschema.Draft202012Validator(schema).iter_errors(doc)]
     warns = []
     if not errs:
-        ctx = Ctx(doc, registry)
+        profile = json.load(open(args["profile"], encoding="utf-8")) if args["profile"] else None
+        ctx = Ctx(doc, registry, profile)
         semantic(ctx)
         errs, warns = ctx.errors, ctx.warnings
         if not registry:

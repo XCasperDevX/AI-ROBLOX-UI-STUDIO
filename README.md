@@ -32,10 +32,11 @@ Das **Roblox UI Document** ist ein eigenes Format dieses Projekts, kein offiziel
 | `renderer/` | Browser-Renderer für die Live-Preview | folgt |
 | `e2e/` | Vergleich Browser gegen Roblox Studio, Schrift-Kalibrierung | teilweise |
 | `docs/e2e-reports/` | Berichte der bisherigen E2E-Läufe | |
+| `export/react-luau/` | Deterministischer React-Luau-Export (jsdotlua/react 17), Snapshot, Studio-Ladeskripte | aktiv |
 | `tests/` | pytest-Tests für Schema, Validator und Registry | |
 | `.github/workflows/` | CI und täglicher API-Dump-Sync | |
 
-Geplant: `export/react-luau/`, `studio-plugin/`, `ai/`.
+Geplant: `studio-plugin/`, `ai/`.
 
 ## Schnellstart
 
@@ -85,4 +86,4 @@ Damit der Workflow Pull Requests öffnen darf, muss unter *Settings → Actions 
 
 ## Status
 
-Stand Dezember 2026, Roblox 0.749.0.7491426. Schema v2 ist in Studio gegen die native Darstellung getestet (StyleQuery, GuiState, Theme-Wechsel). Offen sind unter anderem die Wahl der React-Bibliothek für den Luau-Export und mehrere ScreenGuis pro Dokument.
+Stand Dezember 2026, Roblox 0.749.0.7491426. Schema v2 ist in Studio gegen die native Darstellung getestet (StyleQuery, GuiState, Theme-Wechsel). Der React-Luau-Export nutzt jsdotlua/react 17.

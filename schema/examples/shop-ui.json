@@ -4,9 +4,9 @@
   "target": "roblox",
   "meta": {
     "name": "ShopUI",
-    "description": "Item-Shop mit Item-Grid, Kauf-Button, zwei Themes, Compact- und Touch-Layout.",
+    "description": "Item-Shop mit Abdunklung (eigene ScreenGui, ScreenInsets None), Item-Grid, Kauf-Button, zwei Themes, Compact- und Touch-Layout ausserhalb der CoreGui-Sperrzonen.",
     "apiVersion": "0.749.0.7491426",
-    "generator": "ai-roblox-ui-studio/0.2.1",
+    "generator": "ai-roblox-ui-studio/0.2.2",
     "defaultLocale": "de-ch",
     "designViewport": {
       "$type": "Vector2",
@@ -134,6 +134,10 @@
           "$type": "Font",
           "family": "rbxasset://fonts/families/GothamSSm.json",
           "weight": "Medium"
+        },
+        "Black": {
+          "$type": "Color3",
+          "value": "#000000"
         }
       }
     },
@@ -170,6 +174,9 @@
         },
         "OnSuccess": {
           "$token": "White"
+        },
+        "Scrim": {
+          "$token": "Black"
         }
       }
     },
@@ -206,6 +213,9 @@
         },
         "OnSuccess": {
           "$token": "White"
+        },
+        "Scrim": {
+          "$token": "Black"
         }
       }
     },
@@ -222,6 +232,17 @@
         }
       ],
       "rules": [
+        {
+          "id": "rule-scrim",
+          "selector": ".Scrim",
+          "properties": {
+            "BackgroundColor3": {
+              "$token": "Scrim"
+            },
+            "BackgroundTransparency": 0.45,
+            "BorderSizePixel": 0
+          }
+        },
         {
           "id": "rule-panel",
           "selector": ".Panel",
@@ -692,552 +713,622 @@
       "reducedMotion": "skip"
     }
   ],
-  "root": {
-    "id": "shop-gui",
-    "className": "ScreenGui",
-    "name": "ShopUI",
-    "styleLink": "design",
-    "properties": {
-      "ResetOnSpawn": false,
-      "ZIndexBehavior": {
-        "$type": "Enum",
-        "enum": "ZIndexBehavior",
-        "value": "Sibling"
-      },
-      "Enabled": {
-        "$state": "shopOpen"
+  "safeAreas": {
+    "profile": "roblox-coregui-2026-12"
+  },
+  "services": {
+    "GuiService": {
+      "TouchControlsEnabled": {
+        "$state": "shopOpen",
+        "map": {
+          "cases": [
+            {
+              "when": true,
+              "value": false
+            }
+          ],
+          "default": true
+        }
       }
-    },
-    "children": [
-      {
-        "id": "q-compact",
-        "className": "StyleQuery",
-        "name": "Compact",
-        "conditions": {
-          "MaxSize": {
-            "$type": "Vector2",
-            "value": [
-              1200,
-              100000
-            ]
-          }
+    }
+  },
+  "screens": [
+    {
+      "id": "backdrop-gui",
+      "className": "ScreenGui",
+      "name": "ShopBackdrop",
+      "styleLink": "design",
+      "properties": {
+        "ResetOnSpawn": false,
+        "ScreenInsets": {
+          "$type": "Enum",
+          "enum": "ScreenInsets",
+          "value": "None"
+        },
+        "DisplayOrder": 0,
+        "Enabled": {
+          "$state": "shopOpen"
         }
       },
-      {
-        "id": "shop-container",
-        "className": "Frame",
-        "name": "ShopContainer",
-        "tags": [
-          "Panel",
-          "Shop"
-        ],
-        "properties": {
-          "Position": {
-            "$type": "UDim2",
-            "value": [
-              0.5,
-              0,
-              0.5,
-              0
-            ]
+      "children": [
+        {
+          "id": "scrim",
+          "className": "Frame",
+          "name": "Scrim",
+          "tags": [
+            "Scrim"
+          ],
+          "properties": {
+            "Size": {
+              "$type": "UDim2",
+              "value": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "Active": true
           },
-          "AnchorPoint": {
-            "$type": "Vector2",
-            "value": [
-              0.5,
-              0.5
-            ]
+          "editor": {
+            "note": "Abdunklung hinter dem Shop, reicht hinter die TopBar. Active schluckt Klicks auf die Spielwelt."
+          }
+        }
+      ]
+    },
+    {
+      "id": "shop-gui",
+      "className": "ScreenGui",
+      "name": "ShopUI",
+      "styleLink": "design",
+      "properties": {
+        "ResetOnSpawn": false,
+        "ZIndexBehavior": {
+          "$type": "Enum",
+          "enum": "ZIndexBehavior",
+          "value": "Sibling"
+        },
+        "Enabled": {
+          "$state": "shopOpen"
+        },
+        "ScreenInsets": {
+          "$type": "Enum",
+          "enum": "ScreenInsets",
+          "value": "CoreUISafeInsets"
+        },
+        "DisplayOrder": 1
+      },
+      "children": [
+        {
+          "id": "q-compact",
+          "className": "StyleQuery",
+          "name": "Compact",
+          "conditions": {
+            "MaxSize": {
+              "$type": "Vector2",
+              "value": [
+                1200,
+                100000
+              ]
+            }
           }
         },
-        "children": [
-          {
-            "id": "q-touch",
-            "className": "StyleQuery",
-            "name": "Touch",
-            "conditions": {
-              "PreferredInput": {
-                "$type": "Enum",
-                "enum": "PreferredInput",
-                "value": "Touch"
-              }
-            }
-          },
-          {
-            "id": "shop-scale",
-            "className": "UIScale",
-            "name": "OpenScale"
-          },
-          {
-            "id": "shop-size-limit",
-            "className": "UISizeConstraint",
-            "name": "SizeLimit",
-            "properties": {
-              "MaxSize": {
-                "$type": "Vector2",
-                "value": [
-                  1100,
-                  800
-                ]
-              }
-            }
-          },
-          {
-            "id": "shop-layout",
-            "className": "UIListLayout",
-            "name": "Layout",
-            "properties": {
-              "FillDirection": {
-                "$type": "Enum",
-                "enum": "FillDirection",
-                "value": "Vertical"
-              },
-              "SortOrder": {
-                "$type": "Enum",
-                "enum": "SortOrder",
-                "value": "LayoutOrder"
-              }
-            }
-          },
-          {
-            "id": "header",
-            "className": "Frame",
-            "name": "Header",
-            "properties": {
-              "LayoutOrder": 1,
-              "Size": {
-                "$type": "UDim2",
-                "value": [
-                  1,
-                  0,
-                  0,
-                  48
-                ]
-              },
-              "BackgroundTransparency": 1
+        {
+          "id": "shop-container",
+          "className": "Frame",
+          "name": "ShopContainer",
+          "tags": [
+            "Panel",
+            "Shop"
+          ],
+          "properties": {
+            "Position": {
+              "$type": "UDim2",
+              "value": [
+                0.5,
+                0,
+                0.5,
+                0
+              ]
             },
-            "children": [
-              {
-                "id": "title",
-                "className": "TextLabel",
-                "name": "Title",
-                "tags": [
-                  "Heading"
-                ],
-                "properties": {
-                  "Text": {
-                    "$type": "LocalizedString",
-                    "key": "shop.title",
-                    "source": "Shop",
-                    "translations": {
-                      "en": "Shop",
-                      "fr": "Boutique"
-                    }
-                  },
-                  "Size": {
-                    "$type": "UDim2",
-                    "value": [
-                      0.5,
-                      0,
-                      1,
-                      0
-                    ]
-                  },
-                  "TextXAlignment": {
-                    "$type": "Enum",
-                    "enum": "TextXAlignment",
-                    "value": "Left"
-                  }
+            "AnchorPoint": {
+              "$type": "Vector2",
+              "value": [
+                0.5,
+                0.5
+              ]
+            }
+          },
+          "children": [
+            {
+              "id": "q-touch",
+              "className": "StyleQuery",
+              "name": "Touch",
+              "conditions": {
+                "PreferredInput": {
+                  "$type": "Enum",
+                  "enum": "PreferredInput",
+                  "value": "Touch"
                 }
-              },
-              {
-                "id": "coin-balance",
-                "className": "TextLabel",
-                "name": "CoinBalance",
-                "tags": [
-                  "Heading"
-                ],
-                "properties": {
-                  "Text": {
-                    "$state": "coins",
-                    "format": "{value} Coins"
-                  },
-                  "Size": {
-                    "$type": "UDim2",
-                    "value": [
-                      0.3,
-                      0,
-                      1,
-                      0
-                    ]
-                  },
-                  "Position": {
-                    "$type": "UDim2",
-                    "value": [
-                      0.62,
-                      0,
-                      0,
-                      0
-                    ]
-                  },
-                  "TextXAlignment": {
-                    "$type": "Enum",
-                    "enum": "TextXAlignment",
-                    "value": "Right"
-                  }
-                }
-              },
-              {
-                "id": "close-btn",
-                "className": "ImageButton",
-                "name": "CloseButton",
-                "properties": {
-                  "Size": {
-                    "$type": "UDim2",
-                    "value": [
-                      0,
-                      40,
-                      0,
-                      40
-                    ]
-                  },
-                  "Position": {
-                    "$type": "UDim2",
-                    "value": [
-                      1,
-                      0,
-                      0,
-                      0
-                    ]
-                  },
-                  "AnchorPoint": {
-                    "$type": "Vector2",
-                    "value": [
-                      1,
-                      0
-                    ]
-                  },
-                  "Image": {
-                    "$type": "Content",
-                    "asset": "icon-close"
-                  },
-                  "BackgroundTransparency": 1
-                },
-                "events": {
-                  "Activated": [
-                    "play-close",
-                    "close-shop"
+              }
+            },
+            {
+              "id": "shop-scale",
+              "className": "UIScale",
+              "name": "OpenScale"
+            },
+            {
+              "id": "shop-size-limit",
+              "className": "UISizeConstraint",
+              "name": "SizeLimit",
+              "properties": {
+                "MaxSize": {
+                  "$type": "Vector2",
+                  "value": [
+                    1100,
+                    800
                   ]
                 }
               }
-            ]
-          },
-          {
-            "id": "item-scroller",
-            "className": "ScrollingFrame",
-            "name": "ItemScroller",
-            "properties": {
-              "LayoutOrder": 2,
-              "BackgroundTransparency": 1,
-              "ScrollBarThickness": 6,
-              "AutomaticCanvasSize": {
-                "$type": "Enum",
-                "enum": "AutomaticSize",
-                "value": "Y"
-              },
-              "CanvasSize": {
-                "$type": "UDim2",
-                "value": [
-                  0,
-                  0,
-                  0,
-                  0
-                ]
+            },
+            {
+              "id": "shop-layout",
+              "className": "UIListLayout",
+              "name": "Layout",
+              "properties": {
+                "FillDirection": {
+                  "$type": "Enum",
+                  "enum": "FillDirection",
+                  "value": "Vertical"
+                },
+                "SortOrder": {
+                  "$type": "Enum",
+                  "enum": "SortOrder",
+                  "value": "LayoutOrder"
+                }
               }
             },
-            "children": [
-              {
-                "id": "item-grid",
-                "className": "Frame",
-                "name": "ItemGrid",
-                "tags": [
-                  "ItemGrid"
-                ],
-                "properties": {
-                  "Size": {
-                    "$type": "UDim2",
-                    "value": [
-                      1,
-                      0,
-                      0,
-                      0
-                    ]
-                  },
-                  "AutomaticSize": {
-                    "$type": "Enum",
-                    "enum": "AutomaticSize",
-                    "value": "Y"
-                  },
-                  "BackgroundTransparency": 1
+            {
+              "id": "header",
+              "className": "Frame",
+              "name": "Header",
+              "properties": {
+                "LayoutOrder": 1,
+                "Size": {
+                  "$type": "UDim2",
+                  "value": [
+                    1,
+                    0,
+                    0,
+                    48
+                  ]
                 },
-                "children": [
-                  {
-                    "id": "grid-layout",
-                    "className": "UIGridLayout",
-                    "name": "UIGridLayout"
-                  },
-                  {
-                    "id": "item-card",
-                    "className": "TextButton",
-                    "name": "ItemCard",
-                    "tags": [
-                      "ItemCard"
-                    ],
-                    "repeat": {
-                      "$state": "items",
-                      "as": "item",
-                      "key": "id"
+                "BackgroundTransparency": 1
+              },
+              "children": [
+                {
+                  "id": "title",
+                  "className": "TextLabel",
+                  "name": "Title",
+                  "tags": [
+                    "Heading"
+                  ],
+                  "properties": {
+                    "Text": {
+                      "$type": "LocalizedString",
+                      "key": "shop.title",
+                      "source": "Shop",
+                      "translations": {
+                        "en": "Shop",
+                        "fr": "Boutique"
+                      }
                     },
-                    "properties": {
-                      "Text": "",
-                      "AutoButtonColor": false
-                    },
-                    "events": {
-                      "Activated": [
-                        "select-item"
+                    "Size": {
+                      "$type": "UDim2",
+                      "value": [
+                        0.5,
+                        0,
+                        1,
+                        0
                       ]
                     },
-                    "children": [
-                      {
-                        "id": "item-icon",
-                        "className": "ImageLabel",
-                        "name": "Icon",
-                        "properties": {
-                          "Image": {
-                            "$state": "item.icon"
-                          },
-                          "Size": {
-                            "$type": "UDim2",
-                            "value": [
-                              0.7,
-                              0,
-                              0.6,
-                              0
-                            ]
-                          },
-                          "Position": {
-                            "$type": "UDim2",
-                            "value": [
-                              0.5,
-                              0,
-                              0.08,
-                              0
-                            ]
-                          },
-                          "AnchorPoint": {
-                            "$type": "Vector2",
-                            "value": [
-                              0.5,
-                              0
-                            ]
-                          },
-                          "BackgroundTransparency": 1,
-                          "ScaleType": {
-                            "$type": "Enum",
-                            "enum": "ScaleType",
-                            "value": "Fit"
-                          }
-                        }
+                    "TextXAlignment": {
+                      "$type": "Enum",
+                      "enum": "TextXAlignment",
+                      "value": "Left"
+                    }
+                  }
+                },
+                {
+                  "id": "coin-balance",
+                  "className": "TextLabel",
+                  "name": "CoinBalance",
+                  "tags": [
+                    "Heading"
+                  ],
+                  "properties": {
+                    "Text": {
+                      "$state": "coins",
+                      "format": "{value} Coins"
+                    },
+                    "Size": {
+                      "$type": "UDim2",
+                      "value": [
+                        0.3,
+                        0,
+                        1,
+                        0
+                      ]
+                    },
+                    "Position": {
+                      "$type": "UDim2",
+                      "value": [
+                        0.62,
+                        0,
+                        0,
+                        0
+                      ]
+                    },
+                    "TextXAlignment": {
+                      "$type": "Enum",
+                      "enum": "TextXAlignment",
+                      "value": "Right"
+                    }
+                  }
+                },
+                {
+                  "id": "close-btn",
+                  "className": "ImageButton",
+                  "name": "CloseButton",
+                  "properties": {
+                    "Size": {
+                      "$type": "UDim2",
+                      "value": [
+                        0,
+                        40,
+                        0,
+                        40
+                      ]
+                    },
+                    "Position": {
+                      "$type": "UDim2",
+                      "value": [
+                        1,
+                        0,
+                        0,
+                        0
+                      ]
+                    },
+                    "AnchorPoint": {
+                      "$type": "Vector2",
+                      "value": [
+                        1,
+                        0
+                      ]
+                    },
+                    "Image": {
+                      "$type": "Content",
+                      "asset": "icon-close"
+                    },
+                    "BackgroundTransparency": 1
+                  },
+                  "events": {
+                    "Activated": [
+                      "play-close",
+                      "close-shop"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "item-scroller",
+              "className": "ScrollingFrame",
+              "name": "ItemScroller",
+              "properties": {
+                "LayoutOrder": 2,
+                "BackgroundTransparency": 1,
+                "ScrollBarThickness": 6,
+                "AutomaticCanvasSize": {
+                  "$type": "Enum",
+                  "enum": "AutomaticSize",
+                  "value": "Y"
+                },
+                "CanvasSize": {
+                  "$type": "UDim2",
+                  "value": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                }
+              },
+              "children": [
+                {
+                  "id": "item-grid",
+                  "className": "Frame",
+                  "name": "ItemGrid",
+                  "tags": [
+                    "ItemGrid"
+                  ],
+                  "properties": {
+                    "Size": {
+                      "$type": "UDim2",
+                      "value": [
+                        1,
+                        0,
+                        0,
+                        0
+                      ]
+                    },
+                    "AutomaticSize": {
+                      "$type": "Enum",
+                      "enum": "AutomaticSize",
+                      "value": "Y"
+                    },
+                    "BackgroundTransparency": 1
+                  },
+                  "children": [
+                    {
+                      "id": "grid-layout",
+                      "className": "UIGridLayout",
+                      "name": "UIGridLayout"
+                    },
+                    {
+                      "id": "item-card",
+                      "className": "TextButton",
+                      "name": "ItemCard",
+                      "tags": [
+                        "ItemCard"
+                      ],
+                      "repeat": {
+                        "$state": "items",
+                        "as": "item",
+                        "key": "id"
                       },
-                      {
-                        "id": "item-price",
-                        "className": "TextLabel",
-                        "name": "Price",
-                        "tags": [
-                          "Price"
-                        ],
-                        "properties": {
-                          "Text": {
-                            "$state": "item.price"
-                          },
-                          "Size": {
-                            "$type": "UDim2",
-                            "value": [
-                              1,
-                              0,
-                              0,
-                              28
-                            ]
-                          },
-                          "Position": {
-                            "$type": "UDim2",
-                            "value": [
-                              0,
-                              0,
-                              1,
-                              -36
-                            ]
-                          }
-                        },
-                        "children": [
-                          {
-                            "id": "price-text-limit",
-                            "className": "UITextSizeConstraint",
-                            "name": "TextLimit",
-                            "properties": {
-                              "MinTextSize": 14,
-                              "MaxTextSize": 24
+                      "properties": {
+                        "Text": "",
+                        "AutoButtonColor": false
+                      },
+                      "events": {
+                        "Activated": [
+                          "select-item"
+                        ]
+                      },
+                      "children": [
+                        {
+                          "id": "item-icon",
+                          "className": "ImageLabel",
+                          "name": "Icon",
+                          "properties": {
+                            "Image": {
+                              "$state": "item.icon"
+                            },
+                            "Size": {
+                              "$type": "UDim2",
+                              "value": [
+                                0.7,
+                                0,
+                                0.6,
+                                0
+                              ]
+                            },
+                            "Position": {
+                              "$type": "UDim2",
+                              "value": [
+                                0.5,
+                                0,
+                                0.08,
+                                0
+                              ]
+                            },
+                            "AnchorPoint": {
+                              "$type": "Vector2",
+                              "value": [
+                                0.5,
+                                0
+                              ]
+                            },
+                            "BackgroundTransparency": 1,
+                            "ScaleType": {
+                              "$type": "Enum",
+                              "enum": "ScaleType",
+                              "value": "Fit"
                             }
                           }
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          },
-          {
-            "id": "buy-holder",
-            "className": "Frame",
-            "name": "BuyHolder",
-            "tags": [
-              "BuyHolder"
-            ],
-            "properties": {
-              "LayoutOrder": 3,
-              "BackgroundTransparency": 1
-            },
-            "editor": {
-              "note": "Wrapper, damit UIScale des Buttons um die Mitte skaliert (UIListLayout setzt Position seiner Kinder)."
-            },
-            "children": [
-              {
-                "id": "buy-btn",
-                "className": "TextButton",
-                "name": "BuyButton",
-                "tags": [
-                  "ButtonPrimary"
-                ],
-                "properties": {
-                  "Text": {
-                    "$type": "LocalizedString",
-                    "key": "shop.buy",
-                    "source": "Kaufen",
-                    "translations": {
-                      "en": "Buy"
+                        },
+                        {
+                          "id": "item-price",
+                          "className": "TextLabel",
+                          "name": "Price",
+                          "tags": [
+                            "Price"
+                          ],
+                          "properties": {
+                            "Text": {
+                              "$state": "item.price"
+                            },
+                            "Size": {
+                              "$type": "UDim2",
+                              "value": [
+                                1,
+                                0,
+                                0,
+                                28
+                              ]
+                            },
+                            "Position": {
+                              "$type": "UDim2",
+                              "value": [
+                                0,
+                                0,
+                                1,
+                                -36
+                              ]
+                            }
+                          },
+                          "children": [
+                            {
+                              "id": "price-text-limit",
+                              "className": "UITextSizeConstraint",
+                              "name": "TextLimit",
+                              "properties": {
+                                "MinTextSize": 14,
+                                "MaxTextSize": 24
+                              }
+                            }
+                          ]
+                        }
+                      ]
                     }
-                  },
-                  "Size": {
-                    "$type": "UDim2",
-                    "value": [
-                      1,
-                      0,
-                      1,
-                      0
-                    ]
-                  },
-                  "Position": {
-                    "$type": "UDim2",
-                    "value": [
-                      0.5,
-                      0,
-                      0.5,
-                      0
-                    ]
-                  },
-                  "AnchorPoint": {
-                    "$type": "Vector2",
-                    "value": [
-                      0.5,
-                      0.5
-                    ]
-                  }
-                },
-                "events": {
-                  "Activated": [
-                    "buy-item"
                   ]
-                },
-                "children": [
-                  {
-                    "id": "buy-stroke",
-                    "className": "UIStroke",
-                    "name": "Glow",
-                    "properties": {
-                      "ApplyStrokeMode": {
-                        "$type": "Enum",
-                        "enum": "ApplyStrokeMode",
-                        "value": "Border"
+                }
+              ]
+            },
+            {
+              "id": "buy-holder",
+              "className": "Frame",
+              "name": "BuyHolder",
+              "tags": [
+                "BuyHolder"
+              ],
+              "properties": {
+                "LayoutOrder": 3,
+                "BackgroundTransparency": 1
+              },
+              "editor": {
+                "note": "Wrapper, damit UIScale des Buttons um die Mitte skaliert (UIListLayout setzt Position seiner Kinder)."
+              },
+              "children": [
+                {
+                  "id": "buy-btn",
+                  "className": "TextButton",
+                  "name": "BuyButton",
+                  "tags": [
+                    "ButtonPrimary"
+                  ],
+                  "properties": {
+                    "Text": {
+                      "$type": "LocalizedString",
+                      "key": "shop.buy",
+                      "source": "Kaufen",
+                      "translations": {
+                        "en": "Buy"
                       }
                     },
-                    "children": [
-                      {
-                        "id": "buy-stroke-gradient",
-                        "className": "UIGradient",
-                        "name": "Shine",
-                        "properties": {
-                          "Color": {
-                            "$type": "ColorSequence",
-                            "keypoints": [
-                              {
-                                "time": 0,
-                                "color": "#22C55E"
-                              },
-                              {
-                                "time": 0.5,
-                                "color": "#FFFFFF"
-                              },
-                              {
-                                "time": 1,
-                                "color": "#22C55E"
-                              }
-                            ]
+                    "Size": {
+                      "$type": "UDim2",
+                      "value": [
+                        1,
+                        0,
+                        1,
+                        0
+                      ]
+                    },
+                    "Position": {
+                      "$type": "UDim2",
+                      "value": [
+                        0.5,
+                        0,
+                        0.5,
+                        0
+                      ]
+                    },
+                    "AnchorPoint": {
+                      "$type": "Vector2",
+                      "value": [
+                        0.5,
+                        0.5
+                      ]
+                    }
+                  },
+                  "events": {
+                    "Activated": [
+                      "buy-item"
+                    ]
+                  },
+                  "children": [
+                    {
+                      "id": "buy-stroke",
+                      "className": "UIStroke",
+                      "name": "Glow",
+                      "properties": {
+                        "ApplyStrokeMode": {
+                          "$type": "Enum",
+                          "enum": "ApplyStrokeMode",
+                          "value": "Border"
+                        }
+                      },
+                      "children": [
+                        {
+                          "id": "buy-stroke-gradient",
+                          "className": "UIGradient",
+                          "name": "Shine",
+                          "properties": {
+                            "Color": {
+                              "$type": "ColorSequence",
+                              "keypoints": [
+                                {
+                                  "time": 0,
+                                  "color": "#22C55E"
+                                },
+                                {
+                                  "time": 0.5,
+                                  "color": "#FFFFFF"
+                                },
+                                {
+                                  "time": 1,
+                                  "color": "#22C55E"
+                                }
+                              ]
+                            }
                           }
                         }
-                      }
-                    ]
-                  },
-                  {
-                    "id": "buy-particles",
-                    "className": "ParticleEmitter2D",
-                    "name": "Sparkles",
-                    "editor": {
-                      "note": "Studio Beta: Properties per ReflectionService in Studio 0.749 geprueft."
+                      ]
                     },
-                    "properties": {
-                      "TextureContent": {
-                        "$type": "Content",
-                        "asset": "spark"
+                    {
+                      "id": "buy-particles",
+                      "className": "ParticleEmitter2D",
+                      "name": "Sparkles",
+                      "editor": {
+                        "note": "Studio Beta: Properties per ReflectionService in Studio 0.749 geprueft."
                       },
-                      "Rate": 12,
-                      "Lifetime": {
-                        "$type": "NumberRange",
-                        "value": [
-                          0.4,
-                          0.8
-                        ]
-                      },
-                      "Transparency": {
-                        "$type": "NumberSequence",
-                        "keypoints": [
-                          {
-                            "time": 0,
-                            "value": 0
-                          },
-                          {
-                            "time": 1,
-                            "value": 1
-                          }
-                        ]
+                      "properties": {
+                        "TextureContent": {
+                          "$type": "Content",
+                          "asset": "spark"
+                        },
+                        "Rate": 12,
+                        "Lifetime": {
+                          "$type": "NumberRange",
+                          "value": [
+                            0.4,
+                            0.8
+                          ]
+                        },
+                        "Transparency": {
+                          "$type": "NumberSequence",
+                          "keypoints": [
+                            {
+                              "time": 0,
+                              "value": 0
+                            },
+                            {
+                              "time": 1,
+                              "value": 1
+                            }
+                          ]
+                        }
                       }
                     }
-                  }
-                ]
-              }
-            ]
-          }
-        ]
-      }
-    ]
-  }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
 }
