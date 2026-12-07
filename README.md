@@ -65,7 +65,7 @@ python3 -m pytest
 | V7 | Keypoints 0..1 aufsteigend |
 | V8 | Kein Konflikt zwischen direkt gesetzten Werten oder Tweens und StyleRules |
 | V9 | Tokens in jedem Theme auflösbar, alle Themes mit gleichem Token-Satz |
-| W1–W4 | Warnungen: Regel ohne Treffer, StyleQuery-Kopplung, Textkontrast (WCAG), UIScale-Ursprung |
+| W1–W7 | Warnungen: Regel ohne Treffer, StyleQuery-Kopplung, Textkontrast (WCAG), UIScale-Ursprung, Sperrzonen, Overlay-Reihenfolge, SortOrder Name bei wiederholten oder gleichnamigen Geschwistern |
 
 Wichtigste Designregel: Ein direkt gesetzter Property-Wert gewinnt in Roblox immer gegen StyleRules, Tweens setzen ebenfalls direkt. Themebare und responsive Werte gehören deshalb in Regeln, Animationen laufen über `UIScale` oder `CanvasGroup`.
 

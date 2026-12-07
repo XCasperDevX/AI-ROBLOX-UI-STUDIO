@@ -24,6 +24,7 @@ Regeln
   V10 Interaktives Element in einer gemessenen CoreGui-Sperrzone (Profil safe-areas/*.json, pro Testbildschirm)
   W5  dasselbe fuer Zonen mit vorlaeufigem Mass (status: assumed)
   W6  Overlay-ScreenGui liegt nicht unter interaktiven ScreenGuis oder hat nicht ScreenInsets None
+  W7  Layout sortiert nach Name (SortOrder Standard), aber Geschwister heissen gleich oder werden per repeat wiederholt
 """
 import json
 import os
@@ -589,6 +590,25 @@ def design_checks(ctx, rule_list, themes):
         par = ctx.parent.get(n["id"])
         if par is not None and any(c["className"] in LAYOUTS for c in par.get("children", [])):
             ctx.warn("W4", f"{why}: {n['id']} wird von einem Layout positioniert; Element in einen Wrapper-Frame legen, damit es um die Mitte skaliert.")
+
+
+    # W7: SortOrder Name (Standard) mit gleichnamigen oder wiederholten Geschwistern -> Reihenfolge zufaellig
+    for lay in ctx.nodes.values():
+        if lay["className"] not in LAYOUTS or ctx.parent.get(lay["id"]) is None:
+            continue
+        so = styled(ctx, lay, rule_list, themes[0]).get("SortOrder")
+        order = so.get("value") if isinstance(so, dict) else "Name"
+        if order != "Name":
+            continue
+        sibs = [c for c in ctx.parent[lay["id"]].get("children", [])
+                if c["className"] not in LAYOUTS and c["className"] not in NON_LAYOUT and ctx.is_a(c["className"], "GuiObject")]
+        names = [c["name"] for c in sibs]
+        reps = [c["id"] for c in sibs if "repeat" in c]
+        dups = sorted({n for n in names if names.count(n) > 1})
+        if reps or dups:
+            what = (f"wiederholte Knoten {', '.join(reps)}" if reps else "") + (" und " if reps and dups else "") + \
+                   (f"gleiche Namen {', '.join(dups)}" if dups else "")
+            ctx.warn("W7", f"{lay['id']} sortiert nach Name (SortOrder Standard), aber {what}: Reihenfolge ist nicht festgelegt, LayoutOrder wirkt nicht. SortOrder LayoutOrder setzen.")
 
 
 # ---------------------------------------------------------------- Layout-Naeherung + Sperrzonen (V10, W5, W6)

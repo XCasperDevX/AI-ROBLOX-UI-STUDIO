@@ -47,7 +47,7 @@ handle.update({ coins = 900, items = items, onPurchaseRequested = ... })
 | `styleLink` | Kind `StyleLink` mit `StyleSheet = props.styles.sheets[id]` |
 | StyleQuery-Knoten | `e("StyleQuery")` mit Callback-Ref, der `SetConditions` aufruft |
 | `$state` | `useState` (lokal) oder Prop (extern, mit Default); `format` → `Runtime.format`, `map` → `if … then … else` |
-| `repeat` | `Runtime.list(liste, …)`, Key `<Name>_<key>`, `Name` explizit, `LayoutOrder = index` falls nicht gesetzt |
+| `repeat` | `Runtime.list(liste, …)`, Key `<Name>_<key>`, `Name` explizit, `LayoutOrder = index` falls nicht gesetzt (wirkt nur mit `SortOrder = LayoutOrder`, sonst Warnung W7) |
 | `events` | `[React.Event.X]`; Action-Ketten laufen in Reihenfolge, `playAnimation` vor weiteren Actions wartet auf das Tween-Ende |
 | `fireSignal` | Callback-Prop `on<Signal>(payload)` |
 | `setTheme` | `props.styles.setTheme(id)` (tauscht `StyleDerive.StyleSheet`) |

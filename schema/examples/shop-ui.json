@@ -6,7 +6,7 @@
     "name": "ShopUI",
     "description": "Item-Shop mit Abdunklung (eigene ScreenGui, ScreenInsets None), Item-Grid, Kauf-Button, zwei Themes, Compact- und Touch-Layout ausserhalb der CoreGui-Sperrzonen.",
     "apiVersion": "0.749.0.7491426",
-    "generator": "ai-roblox-ui-studio/0.2.2",
+    "generator": "ai-roblox-ui-studio/0.2.3",
     "defaultLocale": "de-ch",
     "designViewport": {
       "$type": "Vector2",
@@ -1073,7 +1073,14 @@
                     {
                       "id": "grid-layout",
                       "className": "UIGridLayout",
-                      "name": "UIGridLayout"
+                      "name": "UIGridLayout",
+                      "properties": {
+                        "SortOrder": {
+                          "$type": "Enum",
+                          "enum": "SortOrder",
+                          "value": "LayoutOrder"
+                        }
+                      }
                     },
                     {
                       "id": "item-card",
