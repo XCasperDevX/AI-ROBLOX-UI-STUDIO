@@ -33,10 +33,16 @@ Das **Roblox UI Document** ist ein eigenes Format dieses Projekts, kein offiziel
 | `e2e/` | Vergleich Browser gegen Roblox Studio, Schrift-Kalibrierung | teilweise |
 | `docs/e2e-reports/` | Berichte der bisherigen E2E-Läufe | |
 | `export/react-luau/` | Deterministischer React-Luau-Export (jsdotlua/react 17), Snapshot, Studio-Ladeskripte | aktiv |
+| `ai/` | Schnittstelle für jede KI: MCP-Server, Befehlszeile, fester Ablauf (`GUIDE.md`), Vorschaubilder | aktiv |
+| `documents/` | Von KIs erzeugte UI-Dokumente | |
 | `tests/` | pytest-Tests für Schema, Validator und Registry | |
 | `.github/workflows/` | CI und täglicher API-Dump-Sync | |
 
-Geplant: `studio-plugin/`, `ai/`.
+Geplant: `studio-plugin/`.
+
+## Mit deiner KI
+
+Das Studio hat keine fest eingebaute KI: Claude, ChatGPT/Codex, Cursor, Copilot, Gemini und andere bauen die UIs über denselben MCP-Server (`ai/rui_mcp.py`) oder die Befehlszeile (`python ai/rui.py`). Anleitung und Server sind für die gängigen KIs im Repo schon eingetragen (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.mcp.json`, `.cursor/`, `.vscode/`, `.gemini/`, `.codex/`). Einrichtung pro KI: [`ai/README.md`](ai/README.md).
 
 ## Schnellstart
 

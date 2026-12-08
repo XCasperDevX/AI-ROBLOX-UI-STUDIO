@@ -1,0 +1,5 @@
+---
+description: Roblox-UIs mit AI Roblox UI Studio bauen (MCP roblox-ui-studio oder python ai/rui.py)
+alwaysApply: true
+---
+Befolge `AGENTS.md` im Wurzelordner. Für jede Roblox-UI: zuerst `rui_guide` (oder `python ai/rui.py guide`) lesen und genau den dort beschriebenen Ablauf gehen: Dokument in `documents/`, `rui_live`, `rui_patch`/`rui_write`, prüfen bis 0 Fehler, `rui_render` für desktop und phone ansehen, verbessern, Export nur auf Wunsch, am Ende `rui_live` mit done. Kein HTML/CSS, keine erfundenen Properties. Antworte auf Deutsch.

@@ -9,3 +9,7 @@ e2e/out/
 renderer/doc.js
 renderer/font-metrics.js
 export/react-luau/studio/.cache/
+# Vorschaubilder und Exporte der KI-Werkzeuge (ai/)
+/out/
+# Live-Heartbeat der KIs fuer die Web-App
+.rui-live/
