@@ -420,6 +420,9 @@ def _pointer(doc, pointer, create=False):
     return cur, (parts[-1] if parts else None)
 
 
+ATTR_KEYS = {"name", "className", "styleLink", "selector", "priority"}
+
+
 def patch(path, ops):
     """Kleine Aenderungen ohne das ganze Dokument neu zu schreiben, danach automatisch pruefen.
 
@@ -427,6 +430,7 @@ def patch(path, ops):
       {"op":"set",    "id":"<id>", "property":"Text", "value":"Kaufen"}   Property auf Knoten/Regel setzen
                        (Feld "field":"tokens" fuer Tokens eines StyleSheets)
       {"op":"unset",  "id":"<id>", "property":"Size"}
+      {"op":"attr",   "id":"<id>", "key":"name", "value":"Titel"}          Feld des Knotens selbst (name, className, styleLink)
       {"op":"add",    "parent":"<id>", "node":{...}, "index":0}          Kindknoten (oder Regel unter "rules") anfuegen
       {"op":"remove", "id":"<id>"}
       {"op":"replace","id":"<id>", "node":{...}}
@@ -442,7 +446,7 @@ def patch(path, ops):
     for i, op in enumerate(ops):
         kind = op.get("op")
         try:
-            if kind in ("set", "unset", "remove", "replace"):
+            if kind in ("set", "unset", "remove", "replace", "attr"):
                 hit = _find_by_id(doc, op.get("id"))
                 if not hit:
                     raise RuiError(f"id '{op.get('id')}' nicht gefunden")
@@ -451,6 +455,13 @@ def patch(path, ops):
                     obj.setdefault(op.get("field", "properties"), {})[op["property"]] = op["value"]
                 elif kind == "unset":
                     obj.get(op.get("field", "properties"), {}).pop(op["property"], None)
+                elif kind == "attr":
+                    if op["key"] not in ATTR_KEYS:
+                        raise RuiError(f"key '{op['key']}' nicht erlaubt, nur {sorted(ATTR_KEYS)}")
+                    if op.get("value") is None:
+                        obj.pop(op["key"], None)
+                    else:
+                        obj[op["key"]] = op["value"]
                 elif kind == "remove":
                     del container[key]
                 else:

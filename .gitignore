@@ -16,3 +16,5 @@ ref2ui/runs/
 ref2ui-out/
 # Live-Heartbeat der KIs fuer die Web-App
 .rui-live/
+# Studio-Plugin: gebaute Datei (python studio-plugin/build.py)
+studio-plugin/build/

@@ -43,7 +43,7 @@ TOOLS = [
     {"name": "rui_write", "description": "Ganzes Dokument schreiben und pruefen. Antwort enthaelt Fehler/Warnungen.",
      "inputSchema": {"type": "object", "properties": {"path": S, "document": {"type": "object"}}, "required": ["path", "document"]}},
     {"name": "rui_patch", "description": "Gezielte Aenderungen per id, danach pruefen. ops: "
-                                         "{op:'set',id,property,value[,field:'tokens']} | {op:'unset',id,property} | "
+                                         "{op:'set',id,property,value[,field:'tokens']} | {op:'unset',id,property} | {op:'attr',id,key:'name',value} | "
                                          "{op:'add',parent,node[,index]} | {op:'remove',id} | {op:'replace',id,node} | "
                                          "{op:'json',pointer,value}. Bei einem Fehler wird nichts gespeichert.",
      "inputSchema": {"type": "object", "properties": {"path": S, "ops": {"type": "array", "items": {"type": "object"}}},
