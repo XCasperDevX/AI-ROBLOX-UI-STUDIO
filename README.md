@@ -29,7 +29,9 @@ Das **Roblox UI Document** ist ein eigenes Format dieses Projekts, kein offiziel
 | `schema/` | JSON-Schema des UI Documents (v2), Validator `validate.py`, Beispiele | aktiv |
 | `schema/v1/` | Schema v1 mit Beispiel, nur als Archiv | eingefroren |
 | `api-registry/` | UI-Registry aus dem Roblox API Dump, kuratierter Feature-Status, Build- und Sync-Skript | aktiv |
-| `renderer/` | Browser-Renderer für die Live-Preview | folgt |
+| `renderer/` | Browser-Renderer für die Live-Preview (mehrere ScreenGuis über `screens[]`) | aktiv |
+| `app/` | Web-App mit Live-Vorschau, Instance-Baum, Properties, Export und Live-Heartbeat | Version 0.1 |
+| `tools/` | `rui-live.mjs`: Heartbeat ohne Python | |
 | `e2e/` | Vergleich Browser gegen Roblox Studio, Schrift-Kalibrierung | teilweise |
 | `ref2ui/` | Reference-to-UI: baut eine Roblox-UI aus einem Bild nach (CLI und MCP-Tool) | Prototyp |
 | `docs/e2e-reports/` | Berichte der bisherigen E2E-Läufe | |
@@ -44,6 +46,21 @@ Geplant: `studio-plugin/`.
 ## Mit deiner KI
 
 Das Studio hat keine fest eingebaute KI: Claude, ChatGPT/Codex, Cursor, Copilot, Gemini und andere bauen die UIs über denselben MCP-Server (`ai/rui_mcp.py`) oder die Befehlszeile (`python ai/rui.py`). Anleitung und Server sind für die gängigen KIs im Repo schon eingetragen (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.mcp.json`, `.cursor/`, `.vscode/`, `.gemini/`, `.codex/`). Einrichtung pro KI: [`ai/README.md`](ai/README.md).
+
+## Auf einem neuen Rechner (ein Satz an deine KI)
+
+Gib deiner KI (Claude Code, Codex, Cursor, Copilot, Gemini …) diesen Satz:
+
+> Klone https://github.com/XCasperDevX/AI-ROBLOX-UI-STUDIO, lies AGENTS.md und richte das Projekt nach dem Abschnitt „Auf einem neuen Rechner“ im README ein.
+
+Was die KI dann tut (oder du selbst):
+
+1. Voraussetzungen: Git, Python 3.11+, Node.js 20+. Optional Roblox Studio mit Studio-MCP für Vergleiche (nur in einer leeren Test-Place).
+2. `start.cmd` (Windows, Doppelklick) bzw. `./start.sh` (macOS/Linux) ausführen. Beim ersten Start legt das Skript `.venv` an, installiert `requirements.txt` und die Web-App (`app/`), danach öffnet sich http://127.0.0.1:5173.
+3. Prüfen: `python -m pytest` (alle grün) und `python ai/rui.py help`.
+4. Die KI-Anbindung (MCP-Server `roblox-ui-studio` und `ref2ui`) ist in `.mcp.json` und den KI-Ordnern schon eingetragen; beim ersten Start der KI zustimmen. Details pro KI: [`ai/README.md`](ai/README.md).
+
+Weitere Klone oder Arbeitsordner beobachtet die Web-App mit `RUI_WATCH="<ordner1>;<ordner2>"` vor dem Start.
 
 ## Schnellstart
 
