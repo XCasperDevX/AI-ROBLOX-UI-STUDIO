@@ -26,13 +26,15 @@ cd e2e
 npm i
 CHROME_PATH="C:/Program Files/Google/Chrome/Application/chrome.exe" npm test
 ```
+Szenario-Sets (`scenarios.js`): Standard ist `shop`; `RUI_SET=inventory` nimmt `schema/examples/inventory-ui.json`, die Fixtures `fixtures/studio-inventory` und schreibt nach `out/web-inventory` / `out/diff-inventory`.
+
 Ohne `CHROME_PATH` nutzt playwright-core ein von Playwright installiertes Chromium. Einzeln: `node shoot-web.js <dokument> <ausgabe>`, `node compare.js <web> <studio-fixtures> <diff>`, `node compare-coregui.js <dokument> <studio-fixtures> <ausgabe>`.
 
 ## Studio-Seite
 1. Leere Place öffnen. `studio/importer.luau` als ModuleScript `ServerStorage.RUI.Importer`.
 2. `Importer.import(HttpService:JSONDecode(json), StarterGui, ReplicatedStorage)`.
 3. Device Simulator: Custom Devices `RUI_<w>x<h>` (Form Desktop); für Touch ein eingebautes Phone (z. B. „iPhone 6 Plus“), das setzt `PreferredInput = Touch`.
-4. `studio/measure-run.luau` ausführen und als `fixtures/<lauf>/measure.txt` speichern, pro Szenario einen Screenshot `<szenario>.jpg` in Viewport-Grösse.
+4. `studio/measure-run.luau` (Shop) bzw. `studio/measure-doc.luau` (beliebiges Dokument, GUI-Name und Szenarien oben im Script) ausführen und als `fixtures/<lauf>/measure.txt` speichern, pro Szenario einen Screenshot `<szenario>.jpg` in Viewport-Grösse.
 5. Für CoreGui: Gerät wählen, Play starten, `studio/measure-coregui.luau` im Client ausführen.
 
 ## Wichtige Erkenntnisse
@@ -41,3 +43,5 @@ Ohne `CHROME_PATH` nutzt playwright-core ein von Playwright installiertes Chromi
 - StyleQuery misst die AbsoluteSize des Parents; unter der ScreenGui also den Bildschirm (im Spiel ohne Topbar).
 - UIScale skaliert um den AnchorPoint; TextBounds werden mitskaliert und abgerundet.
 - Jede ScreenGui hat standardmässig `ScreenInsets = CoreUISafeInsets`: im Spiel beginnt sie 58 px tiefer als im Edit-Modus.
+- Wiederholte Knoten mit gleicher LayoutOrder sortiert Roblox nicht stabil (beobachtet: umgekehrt). Importer und Renderer setzen deshalb `LayoutOrder = Index` für repeat-Kopien; der Validator warnt (W9) bei gleichen LayoutOrders unter sortierten Layouts.
+- UIGradient: Farben werden in Gamma-2-Raum interpoliert (c = √(lerp(a², b²))), Transparenz linear; Radial = Kreis mit Radius (B+H)/4 um die Mitte. UIGradient auf einem TextButton blendet auch dessen Text aus, darum Hintergrund und Beschriftung trennen.
