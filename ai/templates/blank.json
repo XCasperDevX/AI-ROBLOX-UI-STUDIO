@@ -5,7 +5,7 @@
   "meta": {
     "name": "NewUI",
     "description": "Startvorlage: Vollbild-Menue mit Panel, Titel und Button, zwei Themes, Touch-Layout. Solange es offen ist, ist die Touch-Steuerung aus.",
-    "generator": "ai-roblox-ui-studio/ai",
+    "generator": "swissui-studio/ai",
     "defaultLocale": "de-ch",
     "designViewport": {
       "$type": "Vector2",

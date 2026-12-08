@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Befehlszeile fuer AI Roblox UI Studio, fuer KIs ohne MCP (und fuer Menschen).
+"""Befehlszeile fuer SwissUI-Studio, fuer KIs ohne MCP (und fuer Menschen).
 
 Gleiche Funktionen wie der MCP-Server. Ausgabe als JSON (ausser guide).
 
@@ -49,7 +49,7 @@ def prompt_pack():
     with open(os.path.join(core.TEMPLATES_DIR, "blank.json"), encoding="utf-8") as f:
         example = f.read()
     return "\n".join([
-        "Du baust eine Roblox-UI fuer AI Roblox UI Studio. Antworte NUR mit einem einzigen JSON-Codeblock:",
+        "Du baust eine Roblox-UI fuer SwissUI-Studio. Antworte NUR mit einem einzigen JSON-Codeblock:",
         "einem vollstaendigen Roblox UI Document (schemaVersion 2). Keine Erklaerung ausserhalb des Blocks.",
         "Die Person speichert ihn als documents/<name>.json; die Web-App zeigt ihn sofort an, und",
         "`python ai/rui.py validate` meldet Fehler, die sie dir zurueckgibt. Dann korrigierst du das ganze Dokument.",

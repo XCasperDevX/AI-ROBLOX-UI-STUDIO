@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MCP-Server fuer AI Roblox UI Studio: jede KI mit MCP-Unterstuetzung kann damit Roblox-UIs bauen.
+"""MCP-Server fuer SwissUI-Studio: jede KI mit MCP-Unterstuetzung kann damit Roblox-UIs bauen.
 
 Ohne Zusatzpakete (nur Python 3.10+ und die requirements.txt des Repos).
 
@@ -17,11 +17,11 @@ import traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rui_core as core  # noqa: E402
 
-SERVER = {"name": "roblox-ui-studio", "version": "0.1.0"}
+SERVER = {"name": "swissui-studio", "version": "0.1.0"}
 PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 
 INSTRUCTIONS = (
-    "AI Roblox UI Studio: baut native Roblox-UIs als 'Roblox UI Document' (JSON). "
+    "SwissUI-Studio: baut native Roblox-UIs als 'Roblox UI Document' (JSON). "
     "Fester Ablauf: 1) rui_guide einmal lesen. 2) rui_documents, dann rui_new (Vorlage) oder bestehendes Dokument lesen. "
     "3) rui_live melden, damit die Person in der Web-App zusieht. 4) Aendern mit rui_patch (klein) oder rui_write (ganz); "
     "beide pruefen automatisch. Fehler beheben, bis ok=true. 5) rui_render fuer desktop und phone, Bilder ansehen und verbessern. "

@@ -61,9 +61,9 @@ Das Repository öffnen genügt bei den meisten: Anleitung und MCP-Server sind sc
 ```json
 {
   "mcpServers": {
-    "roblox-ui-studio": {
+    "swissui-studio": {
       "command": "python",
-      "args": ["C:\\Users\\<du>\\...\\AI-ROBLOX-UI-STUDIO\\ai\\rui_mcp.py"]
+      "args": ["C:\\Users\\<du>\\...\\SwissUI-Studio\\ai\\rui_mcp.py"]
     }
   }
 }

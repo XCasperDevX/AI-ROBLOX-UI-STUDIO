@@ -405,7 +405,7 @@ class Exporter:
         meta = self.doc["meta"]
         lines = [
             f"-- {self.module}/{file}: {purpose}",
-            f"-- Erzeugt von ai-roblox-ui-studio React-Luau-Export {EXPORTER_VERSION} (jsdotlua/react 17).",
+            f"-- Erzeugt von swissui-studio React-Luau-Export {EXPORTER_VERSION} (jsdotlua/react 17).",
             f"-- Quelle: Roblox UI Document {lstr(meta['name'])}, sha256 {self.doc_hash[:16]}, Roblox API {meta.get('apiVersion', 'unbekannt')}.",
             "-- Nicht von Hand aendern: das Dokument bearbeiten und neu exportieren.",
         ]

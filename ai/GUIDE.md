@@ -1,4 +1,4 @@
-# Roblox-UIs bauen mit AI Roblox UI Studio – Anleitung für jede KI
+# Roblox-UIs bauen mit SwissUI-Studio – Anleitung für jede KI
 
 Du baust **native Roblox-UIs**, keine Webseiten. Du schreibst dafür ein **Roblox UI Document**: JSON mit echten Roblox-Klassen und -Properties, StyleSheets, Tokens, State, Actions und Animationen. Daraus macht das Tool die Browser-Vorschau, native Instances für Roblox Studio und React Luau. Schreibe nie HTML, CSS oder Luau von Hand für die UI.
 

@@ -1,4 +1,4 @@
--- Laufzeit-Hilfen fuer den React-Luau-Export von ai-roblox-ui-studio.
+-- Laufzeit-Hilfen fuer den React-Luau-Export von swissui-studio.
 -- Wird unveraendert in jeden Export kopiert. Kein React noetig: nur native Instances.
 
 local GuiService = game:GetService("GuiService")

@@ -1,4 +1,4 @@
-# AI Roblox UI Studio
+# SwissUI-Studio
 
 KI-gestützte Webplattform, die aus Prompts professionelle, native Roblox-UIs erzeugt, sie im Browser live zeigt, visuell bearbeiten lässt und als native Instances oder React Luau exportiert.
 
@@ -51,14 +51,14 @@ Das Studio hat keine fest eingebaute KI: Claude, ChatGPT/Codex, Cursor, Copilot,
 
 Gib deiner KI (Claude Code, Codex, Cursor, Copilot, Gemini …) diesen Satz:
 
-> Klone https://github.com/XCasperDevX/AI-ROBLOX-UI-STUDIO, lies AGENTS.md und richte das Projekt nach dem Abschnitt „Auf einem neuen Rechner“ im README ein.
+> Klone https://github.com/XCasperDevX/SwissUI-Studio, lies AGENTS.md und richte das Projekt nach dem Abschnitt „Auf einem neuen Rechner“ im README ein.
 
 Was die KI dann tut (oder du selbst):
 
 1. Voraussetzungen: Git, Python 3.11+, Node.js 20+. Optional Roblox Studio mit Studio-MCP für Vergleiche (nur in einer leeren Test-Place).
 2. `start.cmd` (Windows, Doppelklick) bzw. `./start.sh` (macOS/Linux) ausführen. Beim ersten Start legt das Skript `.venv` an, installiert `requirements.txt` und die Web-App (`app/`), danach öffnet sich http://127.0.0.1:5173.
 3. Prüfen: `python -m pytest` (alle grün) und `python ai/rui.py help`.
-4. Die KI-Anbindung (MCP-Server `roblox-ui-studio` und `ref2ui`) ist in `.mcp.json` und den KI-Ordnern schon eingetragen; beim ersten Start der KI zustimmen. Details pro KI: [`ai/README.md`](ai/README.md).
+4. Die KI-Anbindung (MCP-Server `swissui-studio` und `ref2ui`) ist in `.mcp.json` und den KI-Ordnern schon eingetragen; beim ersten Start der KI zustimmen. Details pro KI: [`ai/README.md`](ai/README.md).
 
 Weitere Klone oder Arbeitsordner beobachtet die Web-App mit `RUI_WATCH="<ordner1>;<ordner2>"` vor dem Start.
 
@@ -130,3 +130,7 @@ Damit der Workflow Pull Requests öffnen darf, muss unter *Settings → Actions 
 ## Status
 
 Stand Dezember 2026, Roblox 0.749.0.7491426. Schema v2 ist in Studio gegen die native Darstellung getestet (StyleQuery, GuiState, Theme-Wechsel). Der React-Luau-Export nutzt jsdotlua/react 17.
+
+## Lizenz
+
+Proprietär, alle Rechte vorbehalten (siehe [`LICENSE`](LICENSE)). SwissUI-Studio darf nur über den offiziellen Weg bezogen werden. Ändern, Weiterentwickeln, Weiterverbreiten und Forken nur mit schriftlicher Zustimmung des Rechteinhabers.

@@ -1,6 +1,6 @@
 ---
 name: roblox-ui
-description: Roblox-UI (Menü, Shop, Inventar, HUD, Popup) mit AI Roblox UI Studio bauen, ändern, prüfen, als Bild ansehen oder nach Roblox exportieren. Nutzen, sobald die Person ein Roblox-Interface will oder ein Bild nachbauen lässt.
+description: Roblox-UI (Menü, Shop, Inventar, HUD, Popup) mit SwissUI-Studio bauen, ändern, prüfen, als Bild ansehen oder nach Roblox exportieren. Nutzen, sobald die Person ein Roblox-Interface will oder ein Bild nachbauen lässt.
 ---
 
 # Roblox-UI bauen

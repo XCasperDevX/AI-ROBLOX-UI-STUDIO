@@ -342,7 +342,7 @@ def instances_script(doc, name):
         eq += "="
     return "\n".join([
         f"-- {name}: native Instances aus dem Roblox UI Document",
-        "-- Erzeugt von AI Roblox UI Studio. In Roblox Studio einmal ausfuehren (Befehlszeile oder Script + Run).",
+        "-- Erzeugt von SwissUI-Studio. In Roblox Studio einmal ausfuehren (Befehlszeile oder Script + Run).",
         "-- Legt die ScreenGui(s) in StarterGui und die StyleSheets in ReplicatedStorage an.",
         'local HttpService = game:GetService("HttpService")',
         "local Importer = (function()",

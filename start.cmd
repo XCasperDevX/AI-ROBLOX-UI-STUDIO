@@ -1,5 +1,5 @@
 @echo off
-rem AI Roblox UI Studio starten (Windows). Erster Start richtet alles ein.
+rem SwissUI-Studio starten (Windows). Erster Start richtet alles ein.
 rem Danach im Browser: http://127.0.0.1:5173
 cd /d "%~dp0"
 if not exist .venv\Scripts\python.exe (

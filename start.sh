@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# AI Roblox UI Studio starten (macOS/Linux). Erster Start richtet alles ein.
+# SwissUI-Studio starten (macOS/Linux). Erster Start richtet alles ein.
 # Danach im Browser: http://127.0.0.1:5173
 set -e
 cd "$(dirname "$0")"
