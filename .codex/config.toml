@@ -1,0 +1,5 @@
+# Codex: MCP-Server dieses Repos. Falls Codex die Projektdatei nicht liest,
+# denselben Block in ~/.codex/config.toml eintragen (args dann mit absolutem Pfad).
+[mcp_servers.roblox-ui-studio]
+command = "python"
+args = ["ai/rui_mcp.py"]

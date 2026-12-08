@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "roblox-ui-studio": {
+      "type": "stdio",
+      "command": "python",
+      "args": ["${workspaceFolder}/ai/rui_mcp.py"]
+    }
+  }
+}

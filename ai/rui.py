@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Befehlszeile fuer AI Roblox UI Studio, fuer KIs ohne MCP (und fuer Menschen).
+
+Gleiche Funktionen wie der MCP-Server. Ausgabe als JSON (ausser guide).
+
+  python ai/rui.py guide                                   Arbeitsablauf und Designregeln
+  python ai/rui.py docs                                    Dokumente und Vorlagen
+  python ai/rui.py new <Name> [--template blank|<pfad>]    neues Dokument in documents/
+  python ai/rui.py validate <dok.json>                     pruefen (Exit-Code 1 bei Fehlern)
+  python ai/rui.py patch <dok.json> '<ops-json>'           gezielte Aenderungen (siehe guide)
+  python ai/rui.py render <dok.json> [--devices desktop,phone] [--theme theme-light] [--play] [--zones] [--press id]
+  python ai/rui.py lookup <Klasse|Enum> [--filter Text]    Roblox API Registry
+  python ai/rui.py export <dok.json> --format react-luau|instances
+  python ai/rui.py live <dok.json> --thread "<KI und Aufgabe>" [--focus id] [--note "..."]
+  python ai/rui.py live --thread "<...>" --done
+  python ai/rui.py prompt                                  Komplett-Prompt zum Einfuegen in Chat-KIs ohne Dateizugriff
+"""
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import rui_core as core  # noqa: E402
+
+FLAGS = {"play", "zones", "done"}
+
+
+def parse(argv):
+    pos, opt = [], {}
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a.startswith("--"):
+            k = a[2:]
+            if k in FLAGS:
+                opt[k] = True
+            else:
+                i += 1
+                opt[k] = argv[i] if i < len(argv) else ""
+        else:
+            pos.append(a)
+        i += 1
+    return pos, opt
+
+
+def prompt_pack():
+    """Alles, was eine Chat-KI ohne Tools braucht, um ein gueltiges Dokument zu schreiben."""
+    g = core.guide()["guide"]
+    with open(os.path.join(core.TEMPLATES_DIR, "blank.json"), encoding="utf-8") as f:
+        example = f.read()
+    return "\n".join([
+        "Du baust eine Roblox-UI fuer AI Roblox UI Studio. Antworte NUR mit einem einzigen JSON-Codeblock:",
+        "einem vollstaendigen Roblox UI Document (schemaVersion 2). Keine Erklaerung ausserhalb des Blocks.",
+        "Die Person speichert ihn als documents/<name>.json; die Web-App zeigt ihn sofort an, und",
+        "`python ai/rui.py validate` meldet Fehler, die sie dir zurueckgibt. Dann korrigierst du das ganze Dokument.",
+        "",
+        g,
+        "",
+        "## Vollstaendiges, gueltiges Beispiel (als Ausgangspunkt nehmen)",
+        "```json",
+        example.strip(),
+        "```",
+    ])
+
+
+def main(argv):
+    if not argv or argv[0] in ("-h", "--help", "help"):
+        print(__doc__)
+        return 0
+    cmd, (pos, opt) = argv[0], parse(argv[1:])
+    try:
+        if cmd == "guide":
+            print(core.guide()["guide"])
+            return 0
+        if cmd == "prompt":
+            print(prompt_pack())
+            return 0
+        if cmd == "docs":
+            r = core.documents()
+        elif cmd == "read":
+            r = core.read(pos[0])
+        elif cmd == "new":
+            r = core.new(pos[0], opt.get("template", "blank"), opt.get("path"))
+        elif cmd == "write":
+            src = pos[1] if len(pos) > 1 else "-"
+            text = sys.stdin.read() if src == "-" else open(src, encoding="utf-8").read()
+            r = core.write(pos[0], text)
+        elif cmd == "validate":
+            r = core.validate(pos[0])
+        elif cmd == "patch":
+            r = core.patch(pos[0], json.loads(pos[1] if len(pos) > 1 else sys.stdin.read()))
+        elif cmd == "render":
+            r = core.render(pos[0], opt.get("devices"), opt.get("theme"), opt.get("play", False),
+                            opt.get("zones", False), opt.get("press"))
+        elif cmd == "lookup":
+            r = core.lookup(pos[0], opt.get("filter"))
+        elif cmd == "export":
+            r = core.export(pos[0], opt.get("format", "react-luau"), opt.get("out"))
+        elif cmd == "live":
+            r = core.live(opt.get("thread"), pos[0] if pos else None, opt.get("focus"), opt.get("note"), opt.get("done", False))
+        else:
+            print(f"Unbekannter Befehl '{cmd}'.\n{__doc__}", file=sys.stderr)
+            return 2
+    except core.RuiError as e:
+        print(json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False, indent=1))
+        return 1
+    except IndexError:
+        print(f"Argument fehlt.\n{__doc__}", file=sys.stderr)
+        return 2
+    print(json.dumps(r, ensure_ascii=False, indent=1))
+    return 1 if isinstance(r, dict) and r.get("ok") is False else 0
+
+
+if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    sys.exit(main(sys.argv[1:]))

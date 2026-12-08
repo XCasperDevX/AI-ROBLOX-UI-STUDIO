@@ -1,0 +1,90 @@
+# Roblox-UIs bauen mit AI Roblox UI Studio – Anleitung für jede KI
+
+Du baust **native Roblox-UIs**, keine Webseiten. Du schreibst dafür ein **Roblox UI Document**: JSON mit echten Roblox-Klassen und -Properties, StyleSheets, Tokens, State, Actions und Animationen. Daraus macht das Tool die Browser-Vorschau, native Instances für Roblox Studio und React Luau. Schreibe nie HTML, CSS oder Luau von Hand für die UI.
+
+## Fester Ablauf (immer gleich, nicht abkürzen)
+
+| Schritt | MCP-Tool | ohne MCP (Terminal, im Repo) |
+|---|---|---|
+| 1. Diese Anleitung lesen | `rui_guide` | `python ai/rui.py guide` |
+| 2. Vorhandenes ansehen | `rui_documents`, `rui_read` | `python ai/rui.py docs` |
+| 3. Anlegen (oder bestehendes Dokument nehmen) | `rui_new` (Vorlage `blank` oder Pfad eines Beispiels) | `python ai/rui.py new <Name>` |
+| 4. Live melden, damit die Person zusieht | `rui_live` (macht `rui_new/write/patch` automatisch) | `python ai/rui.py live <dok> --thread "<deine KI>: <Aufgabe>" --note "..."` |
+| 5. Bauen: kleine Änderungen per id, grosse als ganzes Dokument | `rui_patch` / `rui_write` | `python ai/rui.py patch <dok> '<ops>'` oder Datei direkt bearbeiten |
+| 6. Prüfen, bis **0 Fehler** | Antwort von `rui_patch/write`, sonst `rui_validate` | `python ai/rui.py validate <dok>` |
+| 7. Ansehen: mindestens `desktop` und `phone`, bei Themes auch das zweite Theme | `rui_render` | `python ai/rui.py render <dok> --devices desktop,phone` (PNG unter `out/render/`) |
+| 8. Selbstkritik: Bilder anschauen, Mängel beheben, zurück zu 5 | | |
+| 9. Export nur, wenn die Person es will | `rui_export` | `python ai/rui.py export <dok> --format instances` |
+| 10. Fertig melden | `rui_live` mit `done: true` | `python ai/rui.py live --thread "..." --done` |
+
+- Neue Dokumente gehören nach `documents/<name>.json`. Beispiele unter `schema/examples/` nicht ändern, sondern als Vorlage nehmen.
+- Unsicher, ob es eine Property oder einen Enum-Wert gibt? `rui_lookup` / `python ai/rui.py lookup UIListLayout`. Nichts erfinden.
+- Die Web-App (http://127.0.0.1:5173, falls sie läuft) lädt jede Änderung sofort neu. Melde dich mit `rui_live` spätestens alle 60 s, sonst gilt deine Arbeit als beendet.
+- Roblox Studio: Instances-Export nur in einer leeren Test-Place ausführen, nie in einem echten Spiel der Person, ausser sie sagt es ausdrücklich.
+
+## Aufbau des Dokuments
+
+```text
+{ "schemaVersion": 2, "target": "roblox",
+  "meta": { "name", "description", "designViewport" },
+  "features": [ ... Beta-Features, siehe unten ... ],
+  "themes": { "default": "theme-dark", "available": ["theme-dark", "theme-light"] },
+  "stylesheets": [ tokens, theme-dark, theme-light, design ],
+  "state": { "variables": { ... } }, "actions": [ ... ], "animations": [ ... ],
+  "assets": [ ... ], "services": { ... },
+  "screens": [ ScreenGui, ... ] }        // oder "root": ein ScreenGui
+```
+
+**Knoten:** `{ "id", "className", "name", "tags": [..], "properties": {..}, "children": [..], "events": { "Activated": ["action-id"] }, "repeat": { "$state": "items", "as": "item" } }`. `id` ist eindeutig (kebab-case), `name` ist der Roblox-Name.
+
+**Werte:** Zahlen, Strings und Booleans direkt. Alles andere mit `$type`:
+`{"$type":"UDim2","value":[xScale,xOffset,yScale,yOffset]}`, `UDim [scale,offset]`, `Vector2 [x,y]`, `Color3 "#RRGGBB"`, `{"$type":"Enum","enum":"FillDirection","value":"Vertical"}`, `{"$type":"Font","family":"rbxasset://fonts/families/GothamSSm.json","weight":"Bold"}`, `{"$type":"Content","asset":"<asset-id>"}`, `{"$type":"LocalizedString","key":"shop.title","source":"Shop"}`, `ColorSequence`, `NumberSequence`, `TweenInfo`.
+
+**StyleSheets:** `role` ist `tokens` (Grundwerte), `theme` (semantische Tokens wie `Surface`, `TextPrimary`, die auf Grundtokens zeigen), `design` (Regeln). Das Design-Sheet erbt mit `"derives": [{"stylesheet":"tokens"}, {"activeTheme": true}]`, ScreenGuis verweisen mit `"styleLink": "design"`.
+Regeln: `{ "id", "selector", "properties", "rules": [verschachtelt], "priority" }`. Selektoren: `.Tag`, `Klasse`, `Klasse.Tag`, `#Name`, `A > B` (Kind), `A >> B` (Nachfahre), `:Hover`, `:Press`, `::UICorner` / `::UIPadding` / `::UIStroke` / `::UIScale` (Pseudo-Instances), `@QueryName` (StyleQuery). Ein Leerzeichen allein als Kombinator ist verboten.
+
+**State und Aktionen:** Variablen mit `type`, `default`, `source` (`local`/`external`, externe mit `mock`). Auf Knoten `{"$state":"coins","format":"{value} Coins"}` oder mit `map`. Actions: `setState`, `toggleState`, `playAnimation`, `setTheme`, `fireSignal` (für Spiel-Code, z. B. `PurchaseRequested`).
+
+## Regeln, die der Validator erzwingt (sonst Fehler)
+
+1. **Direkter Wert schlägt Regel.** Ein Property, das direkt auf dem Knoten steht (oder von einem Tween gesetzt wird), schaltet jede StyleRule für dieses Property ab. Themebare und responsive Werte (Farben, Schriften, Grössen, die sich je nach Gerät ändern) gehören **nur in Regeln** (V8).
+2. **`$token` nur in StyleRules und Sheet-Tokens**, nie auf Knoten. **`$state` nur auf Knoten.**
+3. Jedes `@Name` im Selektor braucht einen eigenen `StyleQuery`-Knoten mit diesem Namen und `conditions` (`MinSize`, `MaxSize`, `AspectRatioRange`, `PreferredInput`, ...). Eine Grössen-Query für den Bildschirm direkt unter die ScreenGui hängen, nie an ein Element, dessen Grösse andere Query-Regeln setzen.
+4. Alle Themes haben denselben Token-Satz, jedes Token löst sich in jedem Theme auf (V9).
+5. Klassen, Properties und Enum-Werte müssen in der Roblox API Registry existieren und schreibbar sein (V2, V3).
+6. **CoreGui-Sperrzonen (V10):** Interaktive UI darf nicht unter Roblox-Topbar, Chat, Thumbstick oder Sprungknopf liegen. Interaktive ScreenGuis: `ScreenInsets = CoreUISafeInsets`. Vollflächige Abdunklung: eigene ScreenGui mit `ScreenInsets = None` und tieferem `DisplayOrder`. Vollbild-Menüs schalten auf Touch die Steuerung aus, solange sie offen sind: `"services": {"GuiService": {"TouchControlsEnabled": {"$state":"menuOpen","map":{"cases":[{"when":true,"value":false}],"default":true}}}}` und die ScreenGui mit `"Enabled": {"$state":"menuOpen"}`.
+7. **Beta-Features** (z. B. `particle-emitter-2d`, `animated-images`) nur mit Eintrag in `features[]` (id aus `api-registry/feature-status.json`, mit `status`). Sie gelten nie als produktionsreif; sag das der Person.
+
+Warnungen (W1–W7) auch beheben: Regel ohne Treffer, Textkontrast unter WCAG pro Theme, UIScale ohne AnchorPoint 0.5, `SortOrder Name` bei wiederholten Elementen (immer `LayoutOrder` nehmen).
+
+## Gutes Game-UI-Design (das prüft kein Validator, aber die Person)
+
+- **Kein generisches KI-Design.** Frag nach oder leite aus dem Prompt ab: Genre, Stimmung, Zielgruppe. Ein Simulator-Shop sieht anders aus als ein Horror-Menü. Wähle eine eigene Farbpalette mit einer klaren Akzentfarbe, nicht immer Indigo.
+- **Klare Hierarchie:** ein Haupt-Call-to-Action pro Ansicht, gross und kontrastreich; Nebenaktionen zurückhaltend. Zahlen (Preise, Währung) gut lesbar und mit Icon.
+- **Abstände und Radien aus Tokens** (4/8/12/16/24/32), keine Zufallswerte. Schriften aus Tokens, höchstens zwei Familien.
+- **Responsiv:** Layout mit `UIListLayout`/`UIGridLayout`/`UIFlexItem`, `AutomaticSize`, `UISizeConstraint` und Scale-Werten. Touch-Ziele mindestens 44 px, auf `phone` (844×390) ist die Höhe knapp: dort per `@Touch`/`@Compact`-Regeln verdichten.
+- **Zustände:** Hover und Press über `:Hover`/`:Press`-Regeln, Press-Effekt am besten über `::UIScale` (Wrapper-Frame mit AnchorPoint 0.5, nicht direkt im Layout).
+- **Animationen** nur auf `UIScale.Scale`, `CanvasGroup.GroupTransparency` oder `Position`, nie auf Properties, die Regeln steuern. Immer `reducedMotion` angeben.
+- **Bilder:** Ohne hochgeladene Asset-ID bleiben Bilder leer (wie in Studio). Assets im Dokument mit `source.prompt` beschreiben, damit sie später erzeugt werden können; die Vorschau zeigt dann Platzhalter.
+- Texte in der Sprache der Person, lokalisierbare Texte als `LocalizedString`.
+
+## `rui_patch`: Operationen
+
+```json
+[
+  {"op": "set",    "id": "title",       "property": "Text", "value": "Inventar"},
+  {"op": "set",    "id": "theme-dark",  "field": "tokens", "property": "Surface", "value": {"$token": "Slate800"}},
+  {"op": "set",    "id": "rule-heading","property": "TextSize", "value": 40},
+  {"op": "unset",  "id": "panel",       "property": "Size"},
+  {"op": "add",    "parent": "panel",   "node": {"id": "subtitle", "className": "TextLabel", "name": "Subtitle", "properties": {"LayoutOrder": 2}}},
+  {"op": "add",    "parent": "design",  "node": {"id": "rule-sub", "selector": "TextLabel.Sub", "properties": {"TextSize": 18}}},
+  {"op": "remove", "id": "old-node"},
+  {"op": "json",   "pointer": "/themes/default", "value": "theme-light"}
+]
+```
+
+`id` findet Knoten, StyleSheets, Regeln, Assets, Actions und Animationen. Schlägt eine Operation fehl, wird nichts gespeichert.
+
+## Was du der Person am Ende sagst
+
+Kurz: was gebaut wurde, Pfad des Dokuments, ob es 0 Fehler hat, welche Beta-Features drin sind, und wie sie es nach Roblox bringt (`rui_export` → `instances` für Studio, `react-luau` für Code).
