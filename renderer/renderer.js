@@ -126,7 +126,7 @@
       return typeof val === "number" ? String(val) : val;
     }
     switch (v["$type"]) {
-      case "UDim2": case "UDim": case "Vector2": case "NumberRange": return v.value.slice();
+      case "UDim2": case "UDim": case "Vector2": case "NumberRange": case "Rect": return v.value.slice();
       case "Color3": return v.value;
       case "Enum": return v.value;
       case "Font": return { family: v.family, weight: v.weight || "Regular", style: v.style || "Normal" };
@@ -134,6 +134,8 @@
         if (v.uri) return v.uri;
         const a = v.asset && ctx.assets[v.asset];
         if (!a || !a.source) return "";
+        // Nur Browser-Vorschau (ref2ui): asset.source.preview = Pfad, file:-URL oder data:-URI; Exporter ignorieren es
+        if (a.source.preview) { if (a.size && a.size.value) IMAGE_SIZE.set(a.source.preview, a.size.value); return a.source.preview; }
         if (a.source.uri) return a.source.uri;
         // lokale Datei: nur wenn der Host einen Asset-Pfad anbietet (Web-App); sonst leer wie in Studio ohne Upload
         if (a.source.file && OPTS.assetBase) {
@@ -278,7 +280,7 @@
     if (!txt) return { w: 0, h: p.TextSize };
     const fm = OPTS.useFontMetrics !== false ? fontMetricsFor(p.FontFace) : null;
     if (fm) return { w: robloxTextWidth(fm, p.TextSize, txt), h: p.TextSize };
-    const f = FONT_MAP[p.FontFace.family] || { css: "sans-serif" };
+    const f = fontFor(p.FontFace, { css: "sans-serif" });
     return { w: Math.ceil(canvasWidth(f.css, WEIGHTS[p.FontFace.weight] || 400, p.TextSize, txt)), h: p.TextSize };
   }
   function padOf(n, w, h) {
@@ -455,7 +457,25 @@
     "rbxasset://fonts/families/GothamSSm.json": { css: "'Montserrat', sans-serif", substitute: true }, // Gotham nicht frei verfuegbar
     "rbxasset://fonts/families/LegacyArial.json": { css: "Arial, sans-serif", substitute: true },
     "rbxasset://fonts/families/FredokaOne.json": { css: "'Fredoka', sans-serif", substitute: true }, // Fredoka (variabel) statt Fredoka One
+    // Roblox-Fonts mit identischer Google-Fonts-Quelle (fuer Font-Matching im Referenz-Nachbau)
+    "rbxasset://fonts/families/LuckiestGuy.json": { css: "'Luckiest Guy', sans-serif", substitute: false },
+    "rbxasset://fonts/families/Bangers.json": { css: "'Bangers', sans-serif", substitute: false },
+    "rbxasset://fonts/families/Nunito.json": { css: "'Nunito', sans-serif", substitute: false },
+    "rbxasset://fonts/families/Oswald.json": { css: "'Oswald', sans-serif", substitute: false },
+    "rbxasset://fonts/families/Ubuntu.json": { css: "'Ubuntu', sans-serif", substitute: false },
+    "rbxasset://fonts/families/TitilliumWeb.json": { css: "'Titillium Web', sans-serif", substitute: false },
+    "rbxasset://fonts/families/SourceSansPro.json": { css: "'Source Sans 3', sans-serif", substitute: true },
   };
+  // Lokale Roblox-Schriften (aus der Studio-Installation, vom Render-Server registriert): exakte Glyphen.
+  // Schlüssel "<family json>|<weight>" -> CSS-Familie. Fehlt eine Schnitt-Datei lokal, gilt FONT_MAP.
+  function fontFor(ff, dflt) {
+    const loc = window.RUI_LOCAL_FONTS || {};
+    const w = WEIGHTS[ff.weight] || 400;
+    const css = loc[ff.family + "|" + w];
+    const base = FONT_MAP[ff.family] || dflt;
+    if (css) return { css: `'${css}', ${base ? base.css : "sans-serif"}`, substitute: false, local: true };
+    return base;
+  }
   const WEIGHTS = { Thin: 100, ExtraLight: 200, Light: 300, Regular: 400, Medium: 500, SemiBold: 600, Bold: 700, ExtraBold: 800, Heavy: 900 };
   const hexToRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
   const rgba = (h, transp) => { const [r, g, b] = hexToRgb(h); return `rgba(${r},${g},${b},${1 - (transp || 0)})`; };
@@ -551,7 +571,7 @@
         const tc = n.children.find((c) => c.className === "UITextSizeConstraint");
         if (tc) ts = Math.min(Math.max(ts, tc.props.MinTextSize), tc.props.MaxTextSize);
         const uis = n.uiScale || 1; ts = ts * uis;
-        const f = FONT_MAP[p.FontFace.family] || { css: "sans-serif", substitute: true };
+        const f = fontFor(p.FontFace, { css: "sans-serif", substitute: true });
         if (f.substitute) log(`Font ${p.FontFace.family.split("/").pop()} durch Web-Ersatz dargestellt`);
         // Textbreite aus Studio-Metriken (font-metrics.js), falls vorhanden: Breite wie Roblox,
         // Browser-Glyphen werden per font-size (Glyphgroesse) und letter-spacing (Restbreite) angepasst.
@@ -608,7 +628,7 @@
         el.appendChild(wrap);
       }
       if ((n.className === "ImageLabel" || n.className === "ImageButton") && p.Image) {
-        const loadable = /^(https?:|\/)/.test(p.Image);
+        const loadable = !/^rbxasset/.test(p.Image); // http(s), /pfad, data:, file: oder relativer Vorschau-Pfad
         if (!loadable) log(`Bild ${p.Image} kann im Browser nicht geladen werden (kein Asset-Proxy)`);
         else if (p.ImageTransparency < 1) el.insertBefore(imageLayer(n, p, radius), el.firstChild);
       } else if ((n.className === "ImageLabel" || n.className === "ImageButton") && n.src.properties && n.src.properties.Image && n.src.properties.Image.asset) {
@@ -699,6 +719,7 @@
       host.appendChild(el);
     }
   }
+
 
   // ---------- Pipeline ----------
   // Ein Dokument hat entweder root (eine ScreenGui) oder screens[] (mehrere ScreenGuis, Schema v2.0.2).

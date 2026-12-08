@@ -1206,6 +1206,10 @@
                 "uri": {
                   "type": "string",
                   "pattern": "^(rbxassetid://[0-9]+|rbxasset://.+)$"
+                },
+                "preview": {
+                  "description": "Nur Browser-Vorschau: Pfad, file:-URL oder data:-URI. Exporter ignorieren es.",
+                  "type": "string"
                 }
               }
             },
@@ -1228,6 +1232,10 @@
                   "type": "string"
                 },
                 "prompt": {
+                  "type": "string"
+                },
+                "preview": {
+                  "description": "Nur Browser-Vorschau: Pfad, file:-URL oder data:-URI. Exporter ignorieren es.",
                   "type": "string"
                 }
               }

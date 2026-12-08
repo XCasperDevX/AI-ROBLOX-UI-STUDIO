@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Roblox UI Renderer – Prototyp</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@100..900&family=Fredoka:wght@300..700&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@100..900&family=Fredoka:wght@300..700&family=Luckiest+Guy&family=Bangers&family=Nunito:wght@200..1000&family=Oswald:wght@200..700&family=Ubuntu:wght@400;500;700&family=Titillium+Web:wght@400;600;700;900&family=Source+Sans+3:wght@200..900&display=block" rel="stylesheet">
 <style>
   html, body { margin: 0; padding: 0; background: #2b2d31; overflow: hidden; }
   /* Neutraler Hintergrund statt Studio-Himmel; im Diff maskiert */
@@ -28,6 +28,7 @@
 <body>
 <div id="viewport"></div>
 <script src="doc.js"></script>
+<script>if (new URLSearchParams(location.search).get("bg") === "none") document.write('<style>#viewport{background:transparent!important}html,body{background:transparent!important}</style>');</script>
 <script src="font-metrics.js"></script>
 <script src="../e2e/calibration/render-cal.js"></script>
 <script src="renderer.js"></script>

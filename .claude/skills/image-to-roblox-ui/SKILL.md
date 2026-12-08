@@ -1,0 +1,61 @@
+---
+name: image-to-roblox-ui
+description: Baut eine Roblox-UI aus einem Bild (Screenshot, Mockup, Referenz) so exakt wie möglich nach – immer mit dem Werkzeug image_to_roblox_ui bzw. `python -m ref2ui run`, fester Ablauf, Diff-Schleife und Qualitäts-Gate. Verwenden, sobald jemand ein Bild gibt und eine Roblox-UI, ein UI-Dokument, eine Kopie, einen Nachbau oder „genau so“ möchte.
+---
+
+# Bild → Roblox-UI (verbindlicher Ablauf)
+
+Du baust nie von Hand nach. Der Ablauf steckt im Code (`ref2ui/pipeline.py`), Schwellen in `ref2ui/config.py`.
+Deine Aufgabe: Werkzeug aufrufen, Gate prüfen, ehrlich berichten.
+
+## Schritte (immer in dieser Reihenfolge)
+1. **Rechte klären (eine Frage, nur wenn unklar):** Gehört die Grafik im Bild der Person? Nur dann `own_assets: true`.
+   Fremde Spiele/Screenshots: Standard `false`. Bekannte Figuren, Logos, Marken nie übernehmen.
+2. **Werkzeug aufrufen:** MCP `image_to_roblox_ui {image, out?, own_assets?, thread?}` oder
+   `python -m ref2ui run <bild> --out <ordner> [--own-assets] --thread "<Titel deines Threads>"`.
+   Die Pipeline schreibt dabei selbst den Live-Heartbeat (`.rui-live/`) für die Web-App mit `<out>/ui.json`
+   als Dokument, damit die Person live folgen kann.
+3. **Kein Cache und keine Claude-API?** (Meldung „Keine Szene im Cache“): `python -m ref2ui prompt <bild>` ausgeben,
+   die drei Durchgänge selbst ausführen (Bild ansehen, Szene nach Schema schreiben), Datei speichern,
+   `python -m ref2ui validate <szene>` und dann `run … --vision <szene>`. Boxen nur grob (±10 px) –
+   alles Genaue misst das Werkzeug. Danach liegt die Szene im Cache: gleiche Eingabe = gleiche Ausgabe.
+4. **Gate prüfen:** Exit-Code 0 / `gate_passed: true` = fertig.
+   Nicht bestanden → `report.md` lesen. Nur die **Szene** korrigieren (fehlender Baustein, falscher Text,
+   falsche Gruppe, Slot-Art, Störfläche vergessen) und erneut laufen lassen. Nie Messwerte, Farben oder
+   Positionen im Dokument von Hand ändern. Höchstens 3 Korrektur-Läufe; danach ehrlich berichten.
+5. **Berichten:** Treue je Bereich aus `report.md` (Tabelle), Heatmap/Vergleich (`compare.png`) zeigen,
+   Platzhalter-Slots nennen (`assets/slots.json`) und welche Skills sie füllen:
+   `roblox-ui-image-slots` (Icons, Hintergrund, Generator, Upload), `roblox-figure-render` (Figuren/Porträts),
+   `roblox-ui-baked-effects` (Glows, Schatten, Unschärfe).
+6. **Studio-Gegenprobe (wenn Studio verbunden):** nur in Place1. `ui.json` mit `e2e/studio/importer.luau`
+   importieren, Screenshot in Designgrösse, gegen `preview.png` vergleichen (`e2e/compare.js`-Methode).
+
+## Was das Werkzeug tut (zur Erklärung, nicht nachbauen)
+normalize (Breite 1920) → vision (3 Durchgänge, Cache pro SHA-256) → measure (Kanten-Snap, Füllfarbe+Transparenz
+gegen Hintergrund-Platte, Verläufe per Regression, Ausblenden, Eckradius per IoU, Ränder, Text-Tinte/Farbe/
+Verlauf senkrecht oder waagrecht/Kontur, Balken) → build (Komponenten-Bibliothek, Schema v2, ganzzahlige Offsets
+wie Roblox) → fit (Font-Matching, Overlay-Messung, Render-Diff-Schleife mit gleichzeitiger Störung, Ergebnis
+gecacht) → effects (Glows backen) → slots (Ersatzbilder) → hybrid (nur eigene Grafik) → score (dE<8 je Bereich,
+Heatmap) → critic (feste Prüfliste) → report + Gate.
+
+## Tricks, die eingebaut sind (Hintergrund für Befunde im Bericht)
+- **Exakte Roblox-Glyphen:** Der Render-Server registriert die Schriftdateien der lokalen Studio-Installation
+  (`%LOCALAPPDATA%/Roblox/Versions/*/content/fonts`, oder `ROBLOX_FONTS_DIR`) je Schnitt. Fehlt ein Schnitt lokal
+  (Cloud-Schnitte wie Montserrat ExtraBold), gilt die gleiche Schrift von Google Fonts. Gewicht 900 heisst in
+  Roblox `Heavy`. Die Schriftdateien werden nie ins Repo kopiert.
+- **Durchscheinende Overlays (Tooltips, Popups):** T wird aus Pixelpaaren quer zur Overlay-Kante gelöst
+  (aussen = darunter, innen = Mischung), nicht gegen die Hintergrund-Platte. Blendet ein Overlay nach unten aus
+  (keine Unterkante), wird T je Zeile gemessen, als Rampe (konstant, dann linear bis unsichtbar) in einen
+  UIGradient-Transparency übersetzt und die Box verlängert. Alles darunter wird entmischt neu gemessen,
+  sonst wäre es doppelt abgedunkelt.
+- **Hybrid (nur `own_assets`):** Bausteine, die nativ unter `HYBRID_MIN` (90 %) bleiben, werden zum Bild-Stück
+  aus der eigenen Grafik (ImageLabel, Kinder bleiben nativ darüber, Text als Attribut `RuiText`).
+  Der Hintergrund ist dann die Referenz ohne UI. Bei fremder Grafik ist Hybrid immer aus.
+- **Browser-Cache:** Bild-URLs tragen einen Inhalts-Hash (`?v=`), sonst zeigt der Renderer alte Ausschnitte.
+
+## Grenzen, die du ehrlich nennst
+- Schrift: nur Roblox-Schriften (kein Font-Upload). Exakt nur, wenn das Original eine Roblox-Schrift nutzt;
+  sonst die ähnlichste. Mit eigener Grafik übernimmt die Hybrid-Stufe Texte, die nativ nicht reichen, als Bild.
+- Gemalte Grafik bei fremden Bildern: Ersatzbilder im Stil, nicht 1:1. Mit eigener Grafik (`own_assets`) 1:1.
+- Video-/JPEG-Kompression im Referenzbild begrenzt die messbare Treue.
+- Responsive Verhalten lässt sich aus einem Bild nicht ablesen: Ergebnis ist für die Design-Auflösung exakt.
