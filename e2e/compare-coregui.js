@@ -56,11 +56,14 @@ const diff = (a, b) => ["x", "y", "w", "h"].map((k) => +(a[k] - b[k]).toFixed(2)
     const rui = await page.evaluate(() => window.__rui);
     const res = { insets: [], zones: [], shop: [], log: rui.log.filter((l) => l.includes("CoreGui-Zone")) };
     for (const [k, r] of Object.entries(st.insets)) if (diff(rui.screenInsets[k], r)) res.insets.push({ k, web: rui.screenInsets[k], studio: r });
-    for (const [k, r] of Object.entries(st.zones)) { const z = rui.zones.find((z) => z.id === k); if (!z || diff(z, r)) res.zones.push({ k, web: z, studio: r }); }
+    for (const [k, r] of Object.entries(st.zones)) {
+      // Dokument schaltet die Touch-Steuerung ab (GuiService.TouchControlsEnabled = false, in Studio geprueft): Zone entfaellt
+      if (rui.touchControls === false && k.startsWith("touch-")) { res.skipped = (res.skipped || []).concat(k); continue; }
+      const z = rui.zones.find((z) => z.id === k); if (!z || diff(z, r)) res.zones.push({ k, web: z, studio: r }); }
     for (const [k, r] of Object.entries(st.shop)) { const e = rui.layout.find((e) => e.id === k); if (!e || diff(e, r)) res.shop.push({ k, web: e && { x: e.x, y: e.y, w: e.w, h: e.h }, studio: r }); }
     res.counts = { insets: Object.keys(st.insets).length, zones: Object.keys(st.zones).length, shop: Object.keys(st.shop).length };
     report[d.key] = res;
-    console.log(`${d.key}: ScreenInsets ${res.insets.length}/${res.counts.insets} abweichend, Zonen ${res.zones.length}/${res.counts.zones}, Shop ${res.shop.length}/${res.counts.shop}`);
+    console.log(`${d.key}: ScreenInsets ${res.insets.length}/${res.counts.insets} abweichend, Zonen ${res.zones.length}/${res.counts.zones - (res.skipped || []).length}, Shop ${res.shop.length}/${res.counts.shop}` + (res.skipped ? ` (Touch-Steuerung im Dokument aus: ${res.skipped.join(", ")} entfallen)` : ""));
     res.log.forEach((l) => console.log("   " + l));
     if (d.img) {
       const shot = await page.screenshot({ type: "png" });

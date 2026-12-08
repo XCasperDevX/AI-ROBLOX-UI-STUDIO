@@ -19,12 +19,14 @@ Regeln
   V9  Tokens in jedem Theme aufloesbar, alle Themes mit gleichem Token-Satz
   W1  Regel matcht kein Element (Warnung)
   W2  Groessen-StyleQuery misst ein Element, dessen Groesse eine andere @Query-Regel aendert (Kopplung)
-  W3  Textkontrast im Basiszustand pro Theme unter WCAG (4.5:1, grosse Schrift 3.0:1)
+  W3  Textkontrast im Basiszustand pro Theme unter WCAG (4.5:1, grosse Schrift 3.0:1); Text mit Kontur wird gegen die Konturfarbe gemessen
   W4  UIScale skaliert nicht um die Mitte (AnchorPoint) oder Element haengt direkt in einem Layout
   V10 Interaktives Element in einer gemessenen CoreGui-Sperrzone (Profil safe-areas/*.json, pro Testbildschirm)
   W5  dasselbe fuer Zonen mit vorlaeufigem Mass (status: assumed)
   W6  Overlay-ScreenGui liegt nicht unter interaktiven ScreenGuis oder hat nicht ScreenInsets None
   W7  Layout sortiert nach Name (SortOrder Standard), aber Geschwister heissen gleich oder werden per repeat wiederholt
+  W8  StyleSheet mit Regeln ist weder per styleLink noch per Derive erreichbar (Regeln wirken nie)
+  W9  Geschwister unter einem Layout (SortOrder LayoutOrder) mit gleicher LayoutOrder: Reihenfolge in Roblox nicht festgelegt
 """
 import json
 import os
@@ -154,6 +156,33 @@ class Ctx:
                 self.nodes[n["id"]] = n
                 self.parent[n["id"]] = p
         self.sheets = {s["id"]: s for s in doc.get("stylesheets", [])}
+        self.repeat_of = {}  # Name der repeat-Variable -> Liste der Mock-Eintraege
+        variables = doc.get("state", {}).get("variables", {})
+        for n in self.nodes.values():
+            r = n.get("repeat")
+            if r:
+                v = variables.get(r["$state"].split(".")[0], {})
+                self.repeat_of[r["as"]] = v.get("mock", v.get("default")) or []
+
+    def tags_of(self, node):
+        """Feste Tags plus alle Werte, die eine Tag-Bindung laut Mock-Daten annehmen kann."""
+        out = set()
+        for t in node.get("tags", []):
+            if isinstance(t, str):
+                out.add(t)
+                continue
+            head, *rest = t["$state"].split(".")
+            items = self.repeat_of.get(head)
+            if items is None:
+                v = self.doc.get("state", {}).get("variables", {}).get(head, {})
+                items = [v.get("mock", v.get("default"))]
+            for it in items:
+                for k in rest:
+                    it = it.get(k) if isinstance(it, dict) else None
+                for x in it if isinstance(it, list) else [it]:
+                    if isinstance(x, str) and x:
+                        out.add(x)
+        return out
 
     def err(self, rule, msg):
         self.errors.append(f"{rule} {msg}")
@@ -231,7 +260,7 @@ def check_enums(ctx, obj, where):
 def compound_matches(ctx, c, node):
     if c["cls"] and not ctx.is_a(node["className"], c["cls"]):
         return False
-    tags = set(node.get("tags", []))
+    tags = ctx.tags_of(node)
     if any(t not in tags for t in c["tags"]):
         return False
     if any(n != node["name"] for n in c["names"]):
@@ -473,6 +502,28 @@ def semantic(ctx):
             rs = targets.get((a["target"], k))
             if rs:
                 ctx.err("V8", f"Animation {a['id']} tweent {a['target']}.{k}, das Regel(n) {sorted(rs)} steuern. Der Tween setzt den Wert direkt und schaltet die Regel ab; besser UIScale oder CanvasGroup animieren.")
+    for n in ctx.nodes.values():
+        lay = [c for c in n.get("children", []) if c["className"] in ("UIListLayout", "UIGridLayout")]
+        if not lay:
+            continue
+        so = lay[0].get("properties", {}).get("SortOrder", {})
+        default = "LayoutOrder" if lay[0]["className"] == "UIGridLayout" else "Name"
+        if (so.get("value") if isinstance(so, dict) else default) != "LayoutOrder":
+            continue
+        orders = {}
+        for c in n.get("children", []):
+            if c["className"] in LAYOUTS or c["className"] in ("UIPadding", "UIStroke", "UIGradient", "UICorner", "UIScale", "UISizeConstraint", "StyleQuery", "UIShadow", "UIAspectRatioConstraint"):
+                continue
+            if "repeat" in c and "LayoutOrder" not in c.get("properties", {}):
+                continue  # Export setzt LayoutOrder = Index
+            lo = c.get("properties", {}).get("LayoutOrder", 0)
+            orders.setdefault(lo if isinstance(lo, (int, float)) else str(lo), []).append(c["id"])
+        for lo, ids in orders.items():
+            if len(ids) > 1:
+                ctx.warn("W9", f"{n['id']}: {', '.join(ids)} haben dieselbe LayoutOrder {lo}; Reihenfolge in Roblox nicht festgelegt")
+    for s in ctx.sheets.values():
+        if s.get("rules") and s["id"] not in active:
+            ctx.warn("W8", f"StyleSheet '{s['id']}' hat Regeln, ist aber nicht verlinkt (styleLink fehlt?): keine Regel wirkt")
     rule_list = [(s, r, rule_complex.get(r["id"], [])) for s, r, _ in all_rules if s["id"] in active]
     design_checks(ctx, rule_list, themes)
     if ctx.profile:
@@ -556,6 +607,17 @@ def design_checks(ctx, rule_list, themes):
             if not fg:
                 continue
             bg, cur, cst = None, n, st
+            # Kontur (UIStroke Contextual, >= 2 px, deckend) liegt direkt um die Glyphen: dann zaehlt sie als Hintergrund
+            for ch in n.get("children", []):
+                if ch["className"] != "UIStroke":
+                    continue
+                sst = styled(ctx, ch, rule_list, theme)
+                mode = sst.get("ApplyStrokeMode", {})
+                if (mode.get("value") if isinstance(mode, dict) else mode) == "Border":
+                    continue
+                th, tr = sst.get("Thickness", 1), sst.get("Transparency", 0)
+                if isinstance(th, (int, float)) and th >= 2 and isinstance(tr, (int, float)) and tr <= 0.5 and color_of(sst.get("Color")):
+                    bg, cur = color_of(sst["Color"]), None
             while cur is not None:
                 if cst.get("BackgroundTransparency", 0) < 1 and color_of(cst.get("BackgroundColor3")):
                     bg = color_of(cst["BackgroundColor3"])
@@ -828,6 +890,12 @@ def safe_area_checks(ctx, rule_list, theme):
                 hides_touch.add(sg["id"])
     if tce is False:
         hides_touch = {sg["id"] for sg in ctx.screens}
+    # Erweiterung rui.coregui (Vollbild-Menue, wie im Renderer): Touch-Steuerung und Chat sind aus, solange die UI offen ist
+    cg = ctx.doc.get("extensions", {}).get("rui.coregui", {})
+    if cg.get("touchControls") is False:
+        hides_touch = {sg["id"] for sg in ctx.screens}
+    if "Chat" in cg.get("disableCoreGui", []):
+        zones = [z for z in zones if z["id"] != "chat"]
 
     def screen_of(n):
         while ctx.parent.get(n["id"]) is not None:

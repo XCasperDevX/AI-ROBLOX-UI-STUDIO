@@ -1,0 +1,1 @@
+Lies und befolge `AGENTS.md` im Wurzelordner. Für Roblox-UIs gilt immer der Ablauf aus `ai/GUIDE.md` mit den Tools des MCP-Servers `roblox-ui-studio` (in `.vscode/mcp.json` eingetragen) oder, ohne MCP, `python ai/rui.py <befehl>` im Terminal. Antworte auf Deutsch.

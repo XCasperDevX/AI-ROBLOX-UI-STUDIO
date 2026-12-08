@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <title>Roblox UI Renderer – Prototyp</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@100..900&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@100..900&family=Fredoka:wght@300..700&family=Luckiest+Guy&family=Bangers&family=Nunito:wght@200..1000&family=Oswald:wght@200..700&family=Ubuntu:wght@400;500;700&family=Titillium+Web:wght@400;600;700;900&family=Source+Sans+3:wght@200..900&display=block" rel="stylesheet">
 <style>
   html, body { margin: 0; padding: 0; background: #2b2d31; overflow: hidden; }
   /* Neutraler Hintergrund statt Studio-Himmel; im Diff maskiert */
   #viewport { position: relative; overflow: hidden; background: #7d8aa0; }
   .rui { position: absolute; box-sizing: border-box; display: flex; }
   .rui > span { display: block; flex: none; }
+  .rui > span.txt { display: grid; }
   .txLeft { justify-content: flex-start; } .txCenter { justify-content: center; } .txRight { justify-content: flex-end; }
   .tyTop { align-items: flex-start; } .tyCenter { align-items: center; } .tyBottom { align-items: flex-end; }
   .stroke { -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); pointer-events: none; }
@@ -27,6 +28,7 @@
 <body>
 <div id="viewport"></div>
 <script src="doc.js"></script>
+<script>if (new URLSearchParams(location.search).get("bg") === "none") document.write('<style>#viewport{background:transparent!important}html,body{background:transparent!important}</style>');</script>
 <script src="font-metrics.js"></script>
 <script src="../e2e/calibration/render-cal.js"></script>
 <script src="renderer.js"></script>
@@ -40,7 +42,7 @@
     // Textmessung nach dem Zeichnen nochmal, sobald Fonts sicher geladen sind
     const weights = new Set([400, 500, 800]);
     Object.values(window.RUI_RENDER_CAL || {}).forEach((c) => c.weight && weights.add(c.weight));
-    Promise.all([...weights].map((w) => document.fonts.load(`${w} 36px Montserrat`))).then(() => {
+    Promise.all([...weights].flatMap((w) => [document.fonts.load(`${w} 36px Montserrat`), document.fonts.load(`${Math.min(w, 700)} 36px Fredoka`)])).then(() => {
       RobloxUIRenderer.render(window.RUI_DOC, vp, { width: W, height: H, insetTop: +(q.get("inset") || 0), useFontMetrics: q.get("metrics") !== "0", theme: q.get("theme") || null, preferredInput: q.get("input") || "KeyboardAndMouse", pressIds: q.get("press") ? q.get("press").split(",") : null, play: q.get("play") === "1", notch: +(q.get("notch") || 0), touch: q.get("input") === "Touch", zones: q.get("zones") === "1" });
       window.__ready = true;
     });

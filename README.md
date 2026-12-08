@@ -29,14 +29,38 @@ Das **Roblox UI Document** ist ein eigenes Format dieses Projekts, kein offiziel
 | `schema/` | JSON-Schema des UI Documents (v2), Validator `validate.py`, Beispiele | aktiv |
 | `schema/v1/` | Schema v1 mit Beispiel, nur als Archiv | eingefroren |
 | `api-registry/` | UI-Registry aus dem Roblox API Dump, kuratierter Feature-Status, Build- und Sync-Skript | aktiv |
-| `renderer/` | Browser-Renderer für die Live-Preview | folgt |
+| `renderer/` | Browser-Renderer für die Live-Preview (mehrere ScreenGuis über `screens[]`) | aktiv |
+| `app/` | Web-App mit Live-Vorschau, Instance-Baum, Properties, Export und Live-Heartbeat | Version 0.1 |
+| `tools/` | `rui-live.mjs`: Heartbeat ohne Python | |
 | `e2e/` | Vergleich Browser gegen Roblox Studio, Schrift-Kalibrierung | teilweise |
+| `ref2ui/` | Reference-to-UI: baut eine Roblox-UI aus einem Bild nach (CLI und MCP-Tool) | Prototyp |
 | `docs/e2e-reports/` | Berichte der bisherigen E2E-Läufe | |
 | `export/react-luau/` | Deterministischer React-Luau-Export (jsdotlua/react 17), Snapshot, Studio-Ladeskripte | aktiv |
+| `ai/` | Schnittstelle für jede KI: MCP-Server, Befehlszeile, fester Ablauf (`GUIDE.md`), Vorschaubilder | aktiv |
+| `documents/` | Von KIs erzeugte UI-Dokumente | |
 | `tests/` | pytest-Tests für Schema, Validator und Registry | |
 | `.github/workflows/` | CI und täglicher API-Dump-Sync | |
 
-Geplant: `studio-plugin/`, `ai/`.
+Geplant: `studio-plugin/`.
+
+## Mit deiner KI
+
+Das Studio hat keine fest eingebaute KI: Claude, ChatGPT/Codex, Cursor, Copilot, Gemini und andere bauen die UIs über denselben MCP-Server (`ai/rui_mcp.py`) oder die Befehlszeile (`python ai/rui.py`). Anleitung und Server sind für die gängigen KIs im Repo schon eingetragen (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.mcp.json`, `.cursor/`, `.vscode/`, `.gemini/`, `.codex/`). Einrichtung pro KI: [`ai/README.md`](ai/README.md).
+
+## Auf einem neuen Rechner (ein Satz an deine KI)
+
+Gib deiner KI (Claude Code, Codex, Cursor, Copilot, Gemini …) diesen Satz:
+
+> Klone https://github.com/XCasperDevX/AI-ROBLOX-UI-STUDIO, lies AGENTS.md und richte das Projekt nach dem Abschnitt „Auf einem neuen Rechner“ im README ein.
+
+Was die KI dann tut (oder du selbst):
+
+1. Voraussetzungen: Git, Python 3.11+, Node.js 20+. Optional Roblox Studio mit Studio-MCP für Vergleiche (nur in einer leeren Test-Place).
+2. `start.cmd` (Windows, Doppelklick) bzw. `./start.sh` (macOS/Linux) ausführen. Beim ersten Start legt das Skript `.venv` an, installiert `requirements.txt` und die Web-App (`app/`), danach öffnet sich http://127.0.0.1:5173.
+3. Prüfen: `python -m pytest` (alle grün) und `python ai/rui.py help`.
+4. Die KI-Anbindung (MCP-Server `roblox-ui-studio` und `ref2ui`) ist in `.mcp.json` und den KI-Ordnern schon eingetragen; beim ersten Start der KI zustimmen. Details pro KI: [`ai/README.md`](ai/README.md).
+
+Weitere Klone oder Arbeitsordner beobachtet die Web-App mit `RUI_WATCH="<ordner1>;<ordner2>"` vor dem Start.
 
 ## Schnellstart
 
@@ -68,6 +92,25 @@ python3 -m pytest
 | W1–W7 | Warnungen: Regel ohne Treffer, StyleQuery-Kopplung, Textkontrast (WCAG), UIScale-Ursprung, Sperrzonen, Overlay-Reihenfolge, SortOrder Name bei wiederholten oder gleichnamigen Geschwistern |
 
 Wichtigste Designregel: Ein direkt gesetzter Property-Wert gewinnt in Roblox immer gegen StyleRules, Tweens setzen ebenfalls direkt. Themebare und responsive Werte gehören deshalb in Regeln, Animationen laufen über `UIScale` oder `CanvasGroup`.
+
+## Reference-to-UI (`ref2ui/`)
+
+Baut eine Game-UI aus einem Screenshot als UI Document (Schema v2) nach und misst die Treue per Pixel-Diff.
+Der Ablauf ist fest im Code, damit jede Claude-Instanz dasselbe Ergebnis liefert (siehe `CLAUDE.md` und
+`.claude/skills/image-to-roblox-ui/`):
+
+normalisieren → Vision-Szene (gecacht pro Bild-Hash) → Messung → Komponenten-Bibliothek → Render-Diff-Schleife
+→ gebackene Glows → Bild-Slots → Score + Heatmap → Prüfliste → Qualitäts-Gate.
+
+```
+pip install numpy opencv-python pillow
+python -m ref2ui run bild.png --out ref2ui-out/bild      # Exit 0 = Gate bestanden
+python -m ref2ui prompt bild.png                         # Vision-Prompts ohne API ausgeben
+```
+
+Als MCP-Tool `image_to_roblox_ui` ist es in `.mcp.json` eingetragen. Gate: UI-Treue ≥ 0,90 und Geometrie-Median ≤ 2 px.
+Bildbereiche fremder Screenshots werden nie übernommen, sondern als markierte Slots mit eigenen Ersatzbildern ausgegeben.
+Benötigt Node mit Playwright und Chrome für den Browser-Renderer.
 
 ## API Registry
 

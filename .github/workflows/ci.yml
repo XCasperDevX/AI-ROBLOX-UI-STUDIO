@@ -33,3 +33,19 @@ jobs:
         run: |
           python -I export/react-luau/export_react_luau.py schema/examples/shop-ui.json --out export/react-luau/snapshots/shop-ui
           git diff --exit-code export/react-luau/snapshots
+
+  app:
+    name: Web-App (Typecheck und Build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
