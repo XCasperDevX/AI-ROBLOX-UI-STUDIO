@@ -5,3 +5,6 @@ __pycache__/
 node_modules/
 # E2E-Ausgaben (Screenshots, Layout-JSON, Diffs) werden lokal erzeugt
 e2e/out/
+# Browser-Eingaben, von e2e/prepare.js erzeugt
+renderer/doc.js
+renderer/font-metrics.js

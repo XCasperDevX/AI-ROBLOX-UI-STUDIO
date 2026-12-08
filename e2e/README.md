@@ -1,14 +1,43 @@
 # E2E: Browser-Renderer gegen Roblox Studio
 
-Vergleicht die Browser-Preview mit der nativen Darstellung in Roblox Studio.
+Vergleicht die Browser-Preview (`renderer/`) mit der nativen Darstellung in Roblox Studio. Studio-Messungen laufen nur in einer leeren Testplace, nie in einem produktiven Spiel.
 
-| Teil | Zielort | Stand |
-|---|---|---|
-| Studio-Importer (`importer.luau`) | `e2e/studio/` | folgt vom Rechner |
-| Browser-Screenshots (`shoot-web.js`) | `e2e/` | folgt vom Rechner |
-| Vergleich (`compare.js`) | `e2e/` | folgt vom Rechner |
-| Schrift-Kalibrierung (`render-cal.js`, Messskript) | `e2e/calibration/` | folgt vom Rechner |
-| Gemessene Schriftmetriken | `e2e/calibration/font-metrics.json` | übernommen |
-| Berichte | `docs/e2e-reports/` | übernommen |
+| Datei | Zweck |
+|---|---|
+| `scenarios.js` | Szenarien: 1920×1080, 1280×720, 1024×768, 844×390, Touch (736×414), helles Theme, Kaufen gedrückt |
+| `prepare.js` | Erzeugt `renderer/doc.js` und `renderer/font-metrics.js` (nicht eingecheckt) |
+| `shoot-web.js` | Rendert ein Dokument headless, PNG + Layout-JSON nach `out/web/` |
+| `compare.js` | Geometrie (±0,5 px), TextBounds (±1 px) und Pixel-Diff mit Textmaske gegen `fixtures/studio-v2b/`, Ausgabe `out/diff/` |
+| `compare-coregui.js` | Play-Vorschau mit ScreenInsets und CoreGui-Sperrzonen gegen Studio-Play-Messung (`fixtures/studio-coregui/`) |
+| `inkcheck.py` | Strichstärke und Glyphhöhe pro Textfeld (Pillow) |
+| `studio/importer.luau` | Dokument → native Instances (StyleSheet, StyleRule, StyleDerive, StyleLink, StyleQuery, Tokens als Attribute) |
+| `studio/measure-run.luau` | Misst alle Szenarien im Edit-Modus im Format von `measure.txt` |
+| `studio/measure-coregui.luau` | Misst im Play-Modus GetGuiInset, ScreenInsets, Topbar, Chatfenster, Touch-Steuerung und das UI |
+| `calibration/font-metrics.json` | In Studio gemessene Schriftmetriken (Montserrat ExtraBold, GothamSSm Medium) |
+| `calibration/measure-fonts.luau` | Messskript dazu; neue Fonts brauchen einen Lauf |
+| `calibration/render-cal.js` | Darstellungs-Kalibrierung je Font (Glyphgrösse, Gewicht, Grundlinie) |
+| `fixtures/` | Studio-Referenzen (Studio 0.749) für `schema/examples/shop-ui.json` |
 
-Ablauf: Dokument in Studio importieren (leere Place, nie ein produktives Spiel), Geometrie (`AbsolutePosition`/`AbsoluteSize`) und Screenshots messen, Browser-Renderer mit denselben Grössen rendern, dann Geometrie-Diff (Toleranz 0,5 px), TextBounds-Diff (1 px) und Pixel-Diff mit Textmaske. Ausgaben landen in `e2e/out/` und werden nicht eingecheckt.
+Berichte liegen in `docs/e2e-reports/`.
+
+## Ausführen
+```
+cd e2e
+npm i
+CHROME_PATH="C:/Program Files/Google/Chrome/Application/chrome.exe" npm test
+```
+Ohne `CHROME_PATH` nutzt playwright-core ein von Playwright installiertes Chromium. Einzeln: `node shoot-web.js <dokument> <ausgabe>`, `node compare.js <web> <studio-fixtures> <diff>`, `node compare-coregui.js <dokument> <studio-fixtures> <ausgabe>`.
+
+## Studio-Seite
+1. Leere Place öffnen. `studio/importer.luau` als ModuleScript `ServerStorage.RUI.Importer`.
+2. `Importer.import(HttpService:JSONDecode(json), StarterGui, ReplicatedStorage)`.
+3. Device Simulator: Custom Devices `RUI_<w>x<h>` (Form Desktop); für Touch ein eingebautes Phone (z. B. „iPhone 6 Plus“), das setzt `PreferredInput = Touch`.
+4. `studio/measure-run.luau` ausführen und als `fixtures/<lauf>/measure.txt` speichern, pro Szenario einen Screenshot `<szenario>.jpg` in Viewport-Grösse.
+5. Für CoreGui: Gerät wählen, Play starten, `studio/measure-coregui.luau` im Client ausführen.
+
+## Wichtige Erkenntnisse
+- Explizit gesetzte Instance-Properties schlagen StyleRules immer: responsive Werte nur in Regeln.
+- Unaufgelöste `@Query`-Selektoren scheitern in Studio still (kein SelectorError).
+- StyleQuery misst die AbsoluteSize des Parents; unter der ScreenGui also den Bildschirm (im Spiel ohne Topbar).
+- UIScale skaliert um den AnchorPoint; TextBounds werden mitskaliert und abgerundet.
+- Jede ScreenGui hat standardmässig `ScreenInsets = CoreUISafeInsets`: im Spiel beginnt sie 58 px tiefer als im Edit-Modus.
