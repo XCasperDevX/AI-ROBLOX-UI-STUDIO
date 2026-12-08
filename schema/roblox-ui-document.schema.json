@@ -8,8 +8,7 @@
   "required": [
     "schemaVersion",
     "target",
-    "meta",
-    "root"
+    "meta"
   ],
   "properties": {
     "$schema": {
@@ -33,6 +32,7 @@
       "uniqueItems": true
     },
     "root": {
+      "description": "Kurzform fuer genau eine ScreenGui. Entweder root oder screens.",
       "$ref": "#/$defs/Node"
     },
     "stylesheets": {
@@ -70,6 +70,31 @@
       "type": "object",
       "propertyNames": {
         "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)+$"
+      }
+    },
+    "screens": {
+      "description": "Mehrere ScreenGuis, z. B. Overlay mit ScreenInsets None und interaktives HUD mit CoreUISafeInsets. Reihenfolge = Exportreihenfolge; Ueberlagerung ueber DisplayOrder.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/Node"
+      }
+    },
+    "safeAreas": {
+      "$ref": "#/$defs/SafeAreas"
+    },
+    "services": {
+      "description": "Properties von Roblox-Services, die die UI setzt, z. B. GuiService.TouchControlsEnabled an einen State gebunden. Export: Script bzw. useEffect setzt den Wert bei State-Aenderung und stellt ihn beim Schliessen zurueck.",
+      "type": "object",
+      "propertyNames": {
+        "enum": [
+          "GuiService",
+          "StarterGui",
+          "UserInputService"
+        ]
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/PropertyMap"
       }
     }
   },
@@ -1571,6 +1596,181 @@
           "$ref": "#/$defs/TokenRef"
         }
       ]
+    },
+    "SafeAreas": {
+      "description": "Welche CoreGui-Sperrzonen der Validator prueft. Zonen und Testbildschirme kommen aus einem Profil (schema/safe-areas/*.json).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "profile": {
+          "type": "string",
+          "default": "roblox-coregui-2026-12"
+        },
+        "enable": {
+          "description": "Optionale Zonen einschalten, z. B. chat.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        },
+        "disable": {
+          "description": "Zonen bewusst ausschalten, jeweils mit Begruendung.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "zone",
+              "reason"
+            ],
+            "properties": {
+              "zone": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 3
+              }
+            }
+          }
+        },
+        "extraZones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/SafeZone"
+          }
+        }
+      }
+    },
+    "SafeZone": {
+      "description": "Rechteck in Bildschirm-Pixeln (ohne Inset), an einer Ecke oder Kante verankert.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "anchor",
+        "size"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+        },
+        "label": {
+          "type": "string"
+        },
+        "anchor": {
+          "enum": [
+            "top",
+            "bottom",
+            "left",
+            "right",
+            "topLeft",
+            "topRight",
+            "bottomLeft",
+            "bottomRight"
+          ]
+        },
+        "offset": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "size": {
+          "description": "[Breite, Hoehe]: px, null = volle Laenge, oder {scale, offset, max} relativ zum Bildschirm.",
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "scale": {
+                    "type": "number"
+                  },
+                  "offset": {
+                    "type": "number"
+                  },
+                  "max": {
+                    "type": "number"
+                  }
+                }
+              }
+            ]
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "inputs": {
+          "description": "Nur fuer diese PreferredInput-Werte pruefen; fehlt = immer.",
+          "type": "array",
+          "items": {
+            "enum": [
+              "KeyboardAndMouse",
+              "Gamepad",
+              "Touch",
+              "MicroGamepad"
+            ]
+          }
+        },
+        "optional": {
+          "type": "boolean"
+        },
+        "status": {
+          "enum": [
+            "assumed",
+            "measured"
+          ]
+        },
+        "note": {
+          "type": "string"
+        },
+        "devices": {
+          "description": "Nur fuer Bildschirme, deren kuerzere Seite in diesem Bereich liegt (Phone vs. Tablet).",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "minAxisMax": {
+              "type": "number"
+            },
+            "minAxisMin": {
+              "type": "number"
+            }
+          }
+        }
+      }
     }
-  }
+  },
+  "oneOf": [
+    {
+      "required": [
+        "root"
+      ],
+      "not": {
+        "required": [
+          "screens"
+        ]
+      }
+    },
+    {
+      "required": [
+        "screens"
+      ],
+      "not": {
+        "required": [
+          "root"
+        ]
+      }
+    }
+  ]
 }

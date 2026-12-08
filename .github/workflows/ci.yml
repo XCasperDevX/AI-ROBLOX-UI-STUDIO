@@ -29,3 +29,7 @@ jobs:
             python -I schema/validate.py "$f"
             echo "::endgroup::"
           done
+      - name: React-Luau-Export (Snapshot muss aktuell sein)
+        run: |
+          python -I export/react-luau/export_react_luau.py schema/examples/shop-ui.json --out export/react-luau/snapshots/shop-ui
+          git diff --exit-code export/react-luau/snapshots

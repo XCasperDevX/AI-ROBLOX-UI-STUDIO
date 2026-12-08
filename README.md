@@ -32,10 +32,11 @@ Das **Roblox UI Document** ist ein eigenes Format dieses Projekts, kein offiziel
 | `renderer/` | Browser-Renderer für die Live-Preview | folgt |
 | `e2e/` | Vergleich Browser gegen Roblox Studio, Schrift-Kalibrierung | teilweise |
 | `docs/e2e-reports/` | Berichte der bisherigen E2E-Läufe | |
+| `export/react-luau/` | Deterministischer React-Luau-Export (jsdotlua/react 17), Snapshot, Studio-Ladeskripte | aktiv |
 | `tests/` | pytest-Tests für Schema, Validator und Registry | |
 | `.github/workflows/` | CI und täglicher API-Dump-Sync | |
 
-Geplant: `export/react-luau/`, `studio-plugin/`, `ai/`.
+Geplant: `studio-plugin/`, `ai/`.
 
 ## Schnellstart
 
@@ -64,7 +65,7 @@ python3 -m pytest
 | V7 | Keypoints 0..1 aufsteigend |
 | V8 | Kein Konflikt zwischen direkt gesetzten Werten oder Tweens und StyleRules |
 | V9 | Tokens in jedem Theme auflösbar, alle Themes mit gleichem Token-Satz |
-| W1–W4 | Warnungen: Regel ohne Treffer, StyleQuery-Kopplung, Textkontrast (WCAG), UIScale-Ursprung |
+| W1–W7 | Warnungen: Regel ohne Treffer, StyleQuery-Kopplung, Textkontrast (WCAG), UIScale-Ursprung, Sperrzonen, Overlay-Reihenfolge, SortOrder Name bei wiederholten oder gleichnamigen Geschwistern |
 
 Wichtigste Designregel: Ein direkt gesetzter Property-Wert gewinnt in Roblox immer gegen StyleRules, Tweens setzen ebenfalls direkt. Themebare und responsive Werte gehören deshalb in Regeln, Animationen laufen über `UIScale` oder `CanvasGroup`.
 
@@ -85,4 +86,4 @@ Damit der Workflow Pull Requests öffnen darf, muss unter *Settings → Actions 
 
 ## Status
 
-Stand Dezember 2026, Roblox 0.749.0.7491426. Schema v2 ist in Studio gegen die native Darstellung getestet (StyleQuery, GuiState, Theme-Wechsel). Offen sind unter anderem die Wahl der React-Bibliothek für den Luau-Export und mehrere ScreenGuis pro Dokument.
+Stand Dezember 2026, Roblox 0.749.0.7491426. Schema v2 ist in Studio gegen die native Darstellung getestet (StyleQuery, GuiState, Theme-Wechsel). Der React-Luau-Export nutzt jsdotlua/react 17.

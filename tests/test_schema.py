@@ -61,7 +61,7 @@ def _mutated(tmp_path, mutate):
 
 def test_duplicate_id_is_v1_error(tmp_path):
     def m(doc):
-        kids = doc["root"]["children"]
+        kids = doc["screens"][1]["children"]
         kids[1]["id"] = kids[0]["id"]
     code, out = _mutated(tmp_path, m)
     assert code == 1 and "V1 " in out, out
@@ -69,7 +69,7 @@ def test_duplicate_id_is_v1_error(tmp_path):
 
 def test_unknown_class_is_v2_error(tmp_path):
     def m(doc):
-        doc["root"]["children"][1]["className"] = "NoSuchGuiClass"
+        doc["screens"][1]["children"][1]["className"] = "NoSuchGuiClass"
     code, out = _mutated(tmp_path, m)
     assert code == 1 and "V2 " in out, out
 
