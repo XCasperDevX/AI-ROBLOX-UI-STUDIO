@@ -1,0 +1,77 @@
+name: API-Dump-Sync
+
+# Prüft täglich, ob Roblox eine neue Client-Version mit neuem API Dump veröffentlicht hat.
+# Bei einer neuen Version wird ui-registry.json neu gebaut und ein Pull Request geöffnet.
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Registry auch ohne neue Version neu bauen"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: api-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+
+      - name: Dump holen und Registry bauen
+        id: sync
+        run: python -I api-registry/sync.py ${{ inputs.force && '--force' || '' }} --summary "$RUNNER_TEMP/summary.md"
+
+      - name: Tests gegen neue Registry
+        id: tests
+        if: steps.sync.outputs.changed == 'true'
+        continue-on-error: true
+        run: python -m pytest -q
+
+      - name: Pull Request öffnen oder aktualisieren
+        if: steps.sync.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.sync.outputs.version }}
+          TESTS: ${{ steps.tests.outcome }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet; then echo "Keine Dateiänderung."; exit 0; fi
+          BRANCH="registry-sync/$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add api-registry/ui-registry.json api-registry/source-version.txt
+          git commit -m "API Registry: Roblox $VERSION"
+          git push --force origin "$BRANCH"
+
+          BODY="$RUNNER_TEMP/summary.md"
+          if [ "$TESTS" = "success" ]; then
+            printf '\n**Tests:** bestanden.\n' >> "$BODY"
+          else
+            printf '\n**Tests:** fehlgeschlagen. Details im Workflow-Lauf %s/%s/actions/runs/%s\n' \
+              "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> "$BODY"
+          fi
+
+          OPEN=$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=${GITHUB_REPOSITORY_OWNER}:$BRANCH" --jq 'length')
+          if [ "$OPEN" = "0" ]; then
+            gh api "repos/$GITHUB_REPOSITORY/pulls" \
+              -f title="API Registry: Roblox $VERSION" \
+              -f head="$BRANCH" -f base="${{ github.event.repository.default_branch }}" \
+              -F body=@"$BODY"
+          else
+            echo "PR für $BRANCH existiert bereits, Branch wurde aktualisiert."
+          fi
