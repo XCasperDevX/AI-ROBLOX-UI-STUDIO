@@ -51,7 +51,7 @@ Das Studio hat keine fest eingebaute KI: Claude, ChatGPT/Codex, Cursor, Copilot,
 
 Gib deiner KI (Claude Code, Codex, Cursor, Copilot, Gemini …) diesen Satz:
 
-> Klone https://github.com/XCasperDevX/SwissUI-Studio, lies AGENTS.md und richte das Projekt nach dem Abschnitt „Auf einem neuen Rechner“ im README ein.
+> Klone https://github.com/roswiss/SwissUI-Studio, lies AGENTS.md und richte das Projekt nach dem Abschnitt „Auf einem neuen Rechner“ im README ein.
 
 Was die KI dann tut (oder du selbst):
 
