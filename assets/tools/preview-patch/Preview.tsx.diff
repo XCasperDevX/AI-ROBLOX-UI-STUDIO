@@ -1,0 +1,11 @@
+--- "/mnt/user-data/uploads/AI ROBLOX UI/repo-app/app/src/components/Preview.tsx"	2026-12-07 20:49:06.440405623 +0000
++++ Preview.tsx	2026-12-07 20:51:22.671510587 +0000
+@@ -62,7 +62,7 @@
+         const res = R.render(structuredClone(doc), host, {
+           width: device.w, height: device.h, useFontMetrics: true, theme,
+           preferredInput: device.touch ? "Touch" : "KeyboardAndMouse", touch: device.touch,
+-          play, zones, notch: 0,
++          play, zones, notch: 0, assetBase: "/rui/asset?file=",
+         });
+         setError(null);
+         onResult(res);
