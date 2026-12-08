@@ -3,7 +3,7 @@
 // Studio-Seite: Device Simulator Custom Devices RUI_<w>x<h> (Desktop), "iPhone 6 Plus" fuer Touch.
 const SETS = {
   shop: {
-    doc: "../schema/examples/shop-ui.json", fixtures: "fixtures/studio-v2b", roi: "shop-container",
+    doc: "../schema/examples/shop-ui.json", fixtures: "fixtures/studio-react-pr3", roi: "shop-container",
     scenarios: [
       { name: "1920x1080", w: 1920, h: 1080 },
       { name: "1280x720", w: 1280, h: 720 },

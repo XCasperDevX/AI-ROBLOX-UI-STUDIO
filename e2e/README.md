@@ -7,7 +7,7 @@ Vergleicht die Browser-Preview (`renderer/`) mit der nativen Darstellung in Robl
 | `scenarios.js` | Szenarien: 1920×1080, 1280×720, 1024×768, 844×390, Touch (736×414), helles Theme, Kaufen gedrückt |
 | `prepare.js` | Erzeugt `renderer/doc.js` und `renderer/font-metrics.js` (nicht eingecheckt) |
 | `shoot-web.js` | Rendert ein Dokument headless, PNG + Layout-JSON nach `out/web/` |
-| `compare.js` | Geometrie (±0,5 px), TextBounds (±1 px) und Pixel-Diff mit Textmaske gegen `fixtures/studio-v2b/`, Ausgabe `out/diff/` |
+| `compare.js` | Geometrie (±0,5 px), Farben, TextBounds (±1 px) gegen `fixtures/studio-react-pr3/`; mit Studio-Screenshots (`<szenario>.jpg`) zusätzlich Pixel-Diff mit Textmaske. Ausgabe `out/diff/` |
 | `compare-coregui.js` | Play-Vorschau mit ScreenInsets und CoreGui-Sperrzonen gegen Studio-Play-Messung (`fixtures/studio-coregui/`) |
 | `inkcheck.py` | Strichstärke und Glyphhöhe pro Textfeld (Pillow) |
 | `studio/importer.luau` | Dokument → native Instances (StyleSheet, StyleRule, StyleDerive, StyleLink, StyleQuery, Tokens als Attribute) |
@@ -16,7 +16,9 @@ Vergleicht die Browser-Preview (`renderer/`) mit der nativen Darstellung in Robl
 | `calibration/font-metrics.json` | In Studio gemessene Schriftmetriken (Montserrat ExtraBold, GothamSSm Medium) |
 | `calibration/measure-fonts.luau` | Messskript dazu; neue Fonts brauchen einen Lauf |
 | `calibration/render-cal.js` | Darstellungs-Kalibrierung je Font (Glyphgrösse, Gewicht, Grundlinie) |
-| `fixtures/` | Studio-Referenzen (Studio 0.749) für `schema/examples/shop-ui.json` |
+| `fixtures/studio-react-pr3/` | Studio-Messung des React-Luau-Exports von `schema/examples/shop-ui.json` (Schema v2.0.2 mit `screens[]`), nur Geometrie/Farben/Text |
+| `fixtures/studio-v2b/` | Ältere Referenz mit Screenshots (Dokument mit `root`, Stand v2.1 vor dem Scrim) |
+| `fixtures/studio-coregui/` | CoreGui-Zonen im Play-Modus |
 
 Berichte liegen in `docs/e2e-reports/`.
 
@@ -43,5 +45,7 @@ Ohne `CHROME_PATH` nutzt playwright-core ein von Playwright installiertes Chromi
 - StyleQuery misst die AbsoluteSize des Parents; unter der ScreenGui also den Bildschirm (im Spiel ohne Topbar).
 - UIScale skaliert um den AnchorPoint; TextBounds werden mitskaliert und abgerundet.
 - Jede ScreenGui hat standardmässig `ScreenInsets = CoreUISafeInsets`: im Spiel beginnt sie 58 px tiefer als im Edit-Modus.
+- `UIGridLayout`/`UIListLayout` haben bei `Instance.new` `SortOrder = Name`. Gleich benannte Geschwister (z. B. per `repeat`) stehen dann in keiner festen Reihenfolge: im React-Export waren Pet und Sword vertauscht. Der Renderer meldet solche Gleichstände.
+- `GuiService.TouchControlsEnabled = false` schaltet `TouchGui` samt Thumbstick und Sprung-Button ab (im Play-Modus geprüft); der Renderer lässt dann die Touch-Zonen weg.
 - Wiederholte Knoten mit gleicher LayoutOrder sortiert Roblox nicht stabil (beobachtet: umgekehrt). Importer und Renderer setzen deshalb `LayoutOrder = Index` für repeat-Kopien; der Validator warnt (W9) bei gleichen LayoutOrders unter sortierten Layouts.
 - UIGradient: Farben werden in Gamma-2-Raum interpoliert (c = √(lerp(a², b²))), Transparenz linear; Radial = Kreis mit Radius (B+H)/4 um die Mitte. UIGradient auf einem TextButton blendet auch dessen Text aus, darum Hintergrund und Beschriftung trennen.

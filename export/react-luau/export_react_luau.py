@@ -959,7 +959,13 @@ class Exporter:
         props.sort(key=lambda kv: kv[0])
         special = []
         if node.get("tags"):
-            special.append(("[React.Tag]", lstr(" ".join(node["tags"]))))
+            tags = node["tags"]
+            if all(isinstance(t, str) for t in tags):
+                special.append(("[React.Tag]", lstr(" ".join(tags))))
+            else:
+                # Tag-Bindungen ({"$state": ...}): String oder Liste aus dem State, zur Laufzeit zusammengesetzt
+                parts = [lstr(t) if isinstance(t, str) else self.node_value(t, None, scope, f"{node['id']}.tags") for t in tags]
+                special.append(("[React.Tag]", "Runtime.tags({ " + ", ".join(parts) + " })"))
         events = {}
         for ev, ids in (node.get("events") or {}).items():
             events[ev] = (list(ids), [])

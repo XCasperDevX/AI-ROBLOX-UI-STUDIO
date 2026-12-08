@@ -1,0 +1,277 @@
+// Vite-Plugin: Dokumente finden, beobachten und an die Vorschau melden; Renderer und Export bereitstellen.
+//
+// Beobachtete Ordner: schema/examples und documents/ im Repo, dazu alles aus RUI_WATCH
+// (mehrere Pfade mit ";" getrennt). Ein Dokument ist jede .json-Datei mit "target": "roblox"
+// und schemaVersion. Bei jeder Aenderung geht ein HMR-Ereignis "rui:docs" an den Browser.
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import type { Plugin, ViteDevServer } from "vite";
+import type { IncomingMessage, ServerResponse } from "node:http";
+
+const IGNORE_DIRS = new Set(["node_modules", ".git", "out", "dist", "fixtures", "snapshots", "__pycache__", "calibration", ".cache", ".venv", "assets-raw"]);
+const MAX_BYTES = 8 * 1024 * 1024;
+const IMAGE_TYPES: Record<string, string> = { ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif" };
+
+// Heartbeat aus <repo>/.rui-live/<thread>.json (geschrieben von tools/rui-live.mjs oder einer Pipeline)
+export interface LiveEntry {
+  key: string; // Pfad der Heartbeat-Datei
+  thread: string;
+  doc: string | null; // absoluter Dokumentpfad = DocEntry.id
+  focus: string | null;
+  note: string | null;
+  status: "working" | "done";
+  updatedAt: string;
+}
+
+export interface DocEntry {
+  id: string; // absoluter Pfad, URL-kodiert vom Client
+  label: string; // Pfad relativ zum Beobachtungsordner
+  root: string; // Gruppe: Repo-Ordner bzw. erster Unterordner eines RUI_WATCH-Ordners
+  own: boolean; // liegt im Repo dieser App
+  name: string; // meta.name oder Dateiname
+  mtime: number;
+}
+
+function isDocText(text: string): boolean {
+  // billig vorfiltern, dann sicher parsen
+  if (!/"target"\s*:\s*"roblox"/.test(text) || !/"schemaVersion"/.test(text)) return false;
+  return true;
+}
+
+export function ruiPlugin(): Plugin {
+  const appDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+  const repo = path.resolve(appDir, "..");
+  const roots = [path.join(repo, "schema", "examples"), path.join(repo, "documents")];
+  for (const p of (process.env.RUI_WATCH || "").split(";").map((s) => s.trim()).filter(Boolean)) roots.push(path.resolve(p));
+  const uniqRoots = [...new Set(roots)].filter((r) => fs.existsSync(r));
+  // Ordner, die in einem anderen Beobachtungsordner liegen, nicht doppelt beobachten
+  const watchRoots = uniqRoots.filter((r) => !uniqRoots.some((o) => o !== r && r.startsWith(o + path.sep)));
+
+  const docs = new Map<string, DocEntry>();
+  const rootLabel = (r: string) => path.basename(r) || r;
+  const live = new Map<string, LiveEntry>();
+  const pinned = new Set<string>(); // Dokumente aus Heartbeats: auch in sonst uebersprungenen Ordnern beobachten
+  const rootOf = (file: string) => watchRoots.find((r) => file.startsWith(r + path.sep)) ?? path.dirname(file);
+  const isHeartbeat = (rel: string) => /(^|[\\/])\.rui-live[\\/][^\\/]+\.json$/.test(rel);
+
+  function readHeartbeat(file: string): boolean {
+    let j: Record<string, unknown>;
+    try { j = JSON.parse(fs.readFileSync(file, "utf8")); } catch { return live.delete(file); }
+    if (!j || typeof j.thread !== "string") return live.delete(file);
+    const base = path.dirname(path.dirname(file)); // Repo-Ordner, in dem .rui-live liegt
+    const doc = typeof j.doc === "string" && j.doc ? path.resolve(base, j.doc) : null;
+    if (doc && fs.existsSync(doc)) { pinned.add(doc); consider(doc, rootOf(doc)); }
+    live.set(file, {
+      key: file, thread: j.thread, doc: doc && docs.has(doc) ? doc : null,
+      focus: typeof j.focus === "string" ? j.focus : null, note: typeof j.note === "string" ? j.note : null,
+      status: j.status === "done" ? "done" : "working", updatedAt: typeof j.updatedAt === "string" ? j.updatedAt : new Date().toISOString(),
+    });
+    return true;
+  }
+
+  function consider(file: string, root: string): boolean {
+    if (!file.endsWith(".json")) return false;
+    let st: fs.Stats;
+    try { st = fs.statSync(file); } catch { return docs.delete(file); }
+    if (!st.isFile() || st.size > MAX_BYTES) return docs.delete(file);
+    let text: string;
+    try { text = fs.readFileSync(file, "utf8"); } catch { return false; }
+    if (!isDocText(text)) return docs.delete(file);
+    let name = path.basename(file, ".json");
+    try { const j = JSON.parse(text); if (j.meta && j.meta.name) name = j.meta.name; } catch { /* halb geschrieben: trotzdem listen */ }
+    const prev = docs.get(file);
+    const rel = path.relative(root, file).split(path.sep).join("/");
+    const own = file.startsWith(repo + path.sep);
+    const parts = rel.split("/");
+    // Ordner aus RUI_WATCH (z. B. mehrere Repo-Klone): nach erstem Unterordner gruppieren
+    const grouped = !own && parts.length > 1;
+    const group = own ? path.basename(repo) : grouped ? parts[0] : rootLabel(root);
+    const label = own ? path.relative(repo, file).split(path.sep).join("/") : grouped ? parts.slice(1).join("/") : rel;
+    docs.set(file, { id: file, label, root: group, own, name, mtime: st.mtimeMs });
+    return !prev || prev.mtime !== st.mtimeMs;
+  }
+
+  function scan(dir: string, root: string, depth = 0) {
+    if (depth > 8) return;
+    let entries: fs.Dirent[];
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory() && e.name === ".rui-live") {
+        for (const h of fs.readdirSync(p)) if (h.endsWith(".json")) readHeartbeat(path.join(p, h));
+      } else if (e.isDirectory()) { if (!IGNORE_DIRS.has(e.name) && !e.name.startsWith(".")) scan(p, root, depth + 1); }
+      else if (e.isFile()) consider(p, root);
+    }
+  }
+
+  const ignored = (rel: string) => rel.split(/[\\/]/).some((seg) => IGNORE_DIRS.has(seg) || (seg.startsWith(".") && seg.length > 1));
+
+  function sendJSON(res: ServerResponse, code: number, body: unknown) {
+    res.statusCode = code;
+    res.setHeader("Content-Type", "application/json; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    res.end(JSON.stringify(body));
+  }
+  function sendText(res: ServerResponse, type: string, text: string) {
+    res.setHeader("Content-Type", type + "; charset=utf-8");
+    res.setHeader("Cache-Control", "no-store");
+    res.end(text);
+  }
+  const query = (req: IncomingMessage) => new URL(req.url || "/", "http://x").searchParams;
+  // Lokale Bild-Assets (doc.assets[].source.file, relativ zum Repo des Dokuments) fuer die Vorschau.
+  // Nur Bilddateien, nur innerhalb des App-Repos oder eines Repos/Ordners mit bekannten Dokumenten.
+  function assetFromQuery(req: IncomingMessage): string | null {
+    const rel = query(req).get("file");
+    if (!rel || path.isAbsolute(rel) || rel.split(/[\\/]/).includes("..")) return null;
+    if (!IMAGE_TYPES[path.extname(rel).toLowerCase()]) return null;
+    const bases = new Set<string>([repo]);
+    for (const id of docs.keys()) {
+      let d = path.dirname(id);
+      while (!fs.existsSync(path.join(d, ".git")) && path.dirname(d) !== d) d = path.dirname(d);
+      bases.add(fs.existsSync(path.join(d, ".git")) ? d : path.dirname(id));
+    }
+    for (const b of bases) {
+      const f = path.resolve(b, rel);
+      if (f.startsWith(b + path.sep) && fs.existsSync(f) && fs.statSync(f).isFile()) return f;
+    }
+    return null;
+  }
+
+  function docFromQuery(req: IncomingMessage): string | null {
+    const id = query(req).get("id");
+    return id && docs.has(id) ? id : null; // nur bekannte Dokumente ausliefern
+  }
+
+  function runExportReactLuau(file: string): Promise<{ ok: boolean; module?: string; files?: Record<string, string>; log: string }> {
+    return new Promise((resolve) => {
+      const out = fs.mkdtempSync(path.join(os.tmpdir(), "rui-export-"));
+      // Interpreter: PYTHON, sonst .venv im Repo, sonst python/python3 aus dem PATH
+      const venv = path.join(repo, ".venv", process.platform === "win32" ? "Scripts/python.exe" : "bin/python");
+      const py = process.env.PYTHON?.trim().replace(/^"|"$/g, "") || (fs.existsSync(venv) ? venv : process.platform === "win32" ? "python" : "python3");
+      const script = path.join(repo, "export", "react-luau", "export_react_luau.py");
+      const p = spawn(py, [script, file, "--out", out], { cwd: repo });
+      let log = "";
+      p.stdout.on("data", (d) => (log += d));
+      p.stderr.on("data", (d) => (log += d));
+      p.on("error", (e) => resolve({ ok: false, log: "Python nicht gefunden: " + e.message }));
+      p.on("close", (code) => {
+        const files: Record<string, string> = {};
+        let module: string | undefined;
+        try {
+          for (const m of fs.readdirSync(out)) {
+            module = m;
+            for (const f of fs.readdirSync(path.join(out, m)).sort()) files[f] = fs.readFileSync(path.join(out, m, f), "utf8");
+          }
+        } catch { /* nichts erzeugt */ }
+        fs.rmSync(out, { recursive: true, force: true });
+        const ok = code === 0 && !!module;
+        resolve({ ok, module, files, log: log.trim() || (ok ? "" : `Export beendet mit Code ${code} (${py})`) });
+      });
+    });
+  }
+
+  function instancesScript(file: string): string {
+    const importer = fs.readFileSync(path.join(repo, "e2e", "studio", "importer.luau"), "utf8").replace(/^--!strict\s*/, "");
+    const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+    const json = JSON.stringify(doc);
+    let eq = "=";
+    while (json.includes("]" + eq + "]")) eq += "=";
+    const name = (doc.meta && doc.meta.name) || path.basename(file, ".json");
+    return [
+      `-- ${name}: native Instances aus dem Roblox UI Document`,
+      "-- Erzeugt von AI Roblox UI Studio. In Roblox Studio als Script in ServerScriptService einfuegen",
+      "-- und einmal per Run (F8) oder ueber die Befehlszeile ausfuehren. Legt die ScreenGui(s) in StarterGui",
+      "-- und die StyleSheets in ReplicatedStorage an. Danach kann das Script geloescht werden.",
+      "local HttpService = game:GetService(\"HttpService\")",
+      "local Importer = (function()",
+      importer,
+      "end)()",
+      `local doc = HttpService:JSONDecode([${eq}[${json}]${eq}])`,
+      "local log = Importer.import(doc, game:GetService(\"StarterGui\"), game:GetService(\"ReplicatedStorage\"))",
+      "for _, line in log do print(\"[RUI]\", line) end",
+      `print("[RUI] ${name} importiert")`,
+      "",
+    ].join("\n");
+  }
+
+  return {
+    name: "rui-documents",
+    configureServer(server: ViteDevServer) {
+      for (const r of watchRoots) scan(r, r);
+      server.config.logger.info(`  RUI: ${docs.size} Dokumente in ${watchRoots.length} Ordnern beobachtet`);
+      watchRoots.forEach((r) => server.config.logger.info("    " + r));
+
+      const notify = (payload: Record<string, unknown>) => server.ws.send({ type: "custom", event: "rui:docs", data: payload });
+      const pending = new Map<string, NodeJS.Timeout>();
+      for (const r of watchRoots) {
+        try {
+          const w = fs.watch(r, { recursive: true }, (_ev, rel) => {
+            if (!rel || !String(rel).endsWith(".json")) return;
+            const file = path.join(r, String(rel));
+            if (isHeartbeat(String(rel))) {
+              clearTimeout(pending.get(file));
+              pending.set(file, setTimeout(() => { pending.delete(file); readHeartbeat(file); server.ws.send({ type: "custom", event: "rui:live", data: live.get(file) ?? { key: file, removed: true } }); }, 60));
+              return;
+            }
+            if (ignored(String(rel)) && !pinned.has(file)) return;
+            clearTimeout(pending.get(file));
+            pending.set(file, setTimeout(() => {
+              pending.delete(file);
+              const known = docs.has(file);
+              const changed = consider(file, r);
+              if (changed || (known && !docs.has(file))) notify({ changed: file, removed: !docs.has(file) });
+            }, 120));
+          });
+          server.httpServer?.once("close", () => w.close());
+        } catch (e) {
+          server.config.logger.warn(`RUI: ${r} nicht beobachtbar: ${(e as Error).message}`);
+        }
+      }
+      // Renderer und Kalibrierung: bei Aenderung neu laden
+      const rendererFiles = [path.join(repo, "renderer", "renderer.js"), path.join(repo, "e2e", "calibration", "render-cal.js"), path.join(repo, "e2e", "calibration", "font-metrics.json")];
+      for (const f of rendererFiles) {
+        try { fs.watchFile(f, { interval: 400 }, () => server.ws.send({ type: "custom", event: "rui:renderer", data: { file: f } })); } catch { /* fehlt */ }
+      }
+
+      server.middlewares.use((req, res, next) => {
+        const url = (req.url || "").split("?")[0];
+        try {
+          if (url === "/rui/renderer.js") return sendText(res, "text/javascript", fs.readFileSync(rendererFiles[0], "utf8"));
+          if (url === "/rui/render-cal.js") return sendText(res, "text/javascript", fs.readFileSync(rendererFiles[1], "utf8"));
+          if (url === "/rui/font-metrics.js") return sendText(res, "text/javascript", "window.RUI_FONT_METRICS = " + fs.readFileSync(rendererFiles[2], "utf8") + ";\n");
+          if (url === "/rui/asset") {
+            const f = assetFromQuery(req);
+            if (!f) return sendJSON(res, 404, { error: "Bild nicht gefunden" });
+            res.setHeader("Content-Type", IMAGE_TYPES[path.extname(f).toLowerCase()]);
+            res.setHeader("Cache-Control", "no-cache");
+            return res.end(fs.readFileSync(f));
+          }
+          if (url === "/api/docs") return sendJSON(res, 200, [...docs.values()].sort((a, b) => Number(b.own) - Number(a.own) || a.root.localeCompare(b.root) || a.label.localeCompare(b.label)));
+          if (url === "/api/live") return sendJSON(res, 200, [...live.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
+          if (url === "/api/doc") {
+            const f = docFromQuery(req);
+            if (!f) return sendJSON(res, 404, { error: "Dokument unbekannt" });
+            return sendText(res, "application/json", fs.readFileSync(f, "utf8"));
+          }
+          if (url === "/api/export/react-luau") {
+            const f = docFromQuery(req);
+            if (!f) return sendJSON(res, 404, { error: "Dokument unbekannt" });
+            runExportReactLuau(f).then((r) => sendJSON(res, 200, r));
+            return;
+          }
+          if (url === "/api/export/instances") {
+            const f = docFromQuery(req);
+            if (!f) return sendJSON(res, 404, { error: "Dokument unbekannt" });
+            return sendJSON(res, 200, { ok: true, script: instancesScript(f) });
+          }
+        } catch (e) {
+          return sendJSON(res, 500, { error: (e as Error).message });
+        }
+        next();
+      });
+    },
+  };
+}

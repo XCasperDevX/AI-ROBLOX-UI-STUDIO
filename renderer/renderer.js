@@ -39,6 +39,7 @@
     return METRIC_CACHE[k];
   }
   let OPTS = {};
+  const IMAGE_SIZE = new Map(); // Bild-URL -> [Breite, Hoehe] aus doc.assets[].size (fuer ScaleType Slice)
   const log = (m) => { if (!LOG.includes(m)) LOG.push(m); };
 
   // ---------- Roblox-Defaults (Studio 0.749, nur was wir brauchen) ----------
@@ -59,7 +60,8 @@
     TextBox: { Text: "TextBox", PlaceholderText: "", PlaceholderColor3: "#B3B3B3" },
     ScrollingFrame: { ClipsDescendants: true, ScrollBarThickness: 12, CanvasSize: [0, 0, 2, 0], AutomaticCanvasSize: "None", ScrollBarImageColor3: "#FFFFFF", ScrollBarImageTransparency: 0 },
     UIListLayout: { FillDirection: "Vertical", Padding: [0, 0], SortOrder: "Name", HorizontalAlignment: "Left", VerticalAlignment: "Top" },
-    UIGridLayout: { CellSize: [0, 100, 0, 100], CellPadding: [0, 5, 0, 5], FillDirection: "Horizontal", SortOrder: "LayoutOrder", StartCorner: "TopLeft", HorizontalAlignment: "Left", VerticalAlignment: "Top", FillDirectionMaxCells: 0 },
+    UIGridLayout: { CellSize: [0, 100, 0, 100], CellPadding: [0, 5, 0, 5], FillDirection: "Horizontal", SortOrder: "Name", // Instance.new-Default in Studio 0.749 gemessen
+      StartCorner: "TopLeft", HorizontalAlignment: "Left", VerticalAlignment: "Top", FillDirectionMaxCells: 0 },
     UIPadding: { PaddingTop: [0, 0], PaddingBottom: [0, 0], PaddingLeft: [0, 0], PaddingRight: [0, 0] },
     UICorner: { CornerRadius: [0, 8] },
     UIStroke: { Thickness: 1, Color: "#000000", Transparency: 0, ApplyStrokeMode: "Contextual", BorderStrokePosition: "Outer", Enabled: true },
@@ -69,12 +71,13 @@
     UITextSizeConstraint: { MinTextSize: 1, MaxTextSize: 100 },
     UIScale: { Scale: 1 },
     UIAspectRatioConstraint: { AspectRatio: 1, AspectType: "FitWithinMaxSize", DominantAxis: "Width" },
-    ImageLabel: { Image: "" }, ImageButton: { Image: "" },
+    _image: { Image: "", ImageColor3: "#FFFFFF", ImageTransparency: 0, ScaleType: "Stretch", SliceCenter: [0, 0, 0, 0], SliceScale: 1, TileSize: [1, 0, 1, 0] },
   };
   function defaultsFor(cls) {
     let d = {};
     if (GUI_CLASSES.has(cls)) Object.assign(d, DEFAULTS._gui);
     if (TEXT_CLASSES.has(cls)) Object.assign(d, DEFAULTS._text);
+    if (cls === "ImageLabel" || cls === "ImageButton") Object.assign(d, DEFAULTS._image);
     Object.assign(d, DEFAULTS[cls] || {});
     return d;
   }
@@ -117,7 +120,8 @@
     if (v === null || typeof v !== "object" || Array.isArray(v)) return v;
     if (v["$token"]) { const t = resolveToken(ctx, v["$token"]); return t === undefined ? undefined : decode(ctx, t, scope); }
     if (v["$state"]) {
-      const val = readState(ctx, scope || {}, v["$state"]);
+      let val = readState(ctx, scope || {}, v["$state"]);
+      if (v.map) { const c = (v.map.cases || []).find((c) => c.when === val); val = c ? c.value : v.map.default; }
       if (v.format && val !== undefined) return v.format.replace("{value}", String(val));
       return typeof val === "number" ? String(val) : val;
     }
@@ -126,7 +130,20 @@
       case "Color3": return v.value;
       case "Enum": return v.value;
       case "Font": return { family: v.family, weight: v.weight || "Regular", style: v.style || "Normal" };
-      case "Content": if (v.uri) return v.uri; if (v.asset) { const a = ctx.assets[v.asset]; return (a && a.source && a.source.uri) || ""; } return "";
+      case "Content": {
+        if (v.uri) return v.uri;
+        const a = v.asset && ctx.assets[v.asset];
+        if (!a || !a.source) return "";
+        if (a.source.uri) return a.source.uri;
+        // lokale Datei: nur wenn der Host einen Asset-Pfad anbietet (Web-App); sonst leer wie in Studio ohne Upload
+        if (a.source.file && OPTS.assetBase) {
+          const url = OPTS.assetBase + encodeURIComponent(a.source.file);
+          if (a.size && a.size.value) IMAGE_SIZE.set(url, a.size.value);
+          return url;
+        }
+        return "";
+      }
+      case "Rect": return v.value.slice();
       case "LocalizedString": return v.source;
       case "ColorSequence": return v.keypoints.map((k) => ({ t: k.time, c: k.color }));
       case "NumberSequence": return v.keypoints.map((k) => ({ t: k.time, v: k.value }));
@@ -319,10 +336,10 @@
   }
   function sortLayout(kids, order) {
     const k = kids.slice();
-    if (order === "LayoutOrder") {
-      const seen = new Set();
-      for (const c of k) { if (seen.has(c.props.LayoutOrder)) log(`Gleiche LayoutOrder ${c.props.LayoutOrder} unter ${c.parent.id}: Reihenfolge in Roblox nicht festgelegt`); seen.add(c.props.LayoutOrder); }
-    }
+    // Gleichstand: Roblox legt die Reihenfolge nicht fest (in Studio je nach Erzeugungsreihenfolge verschieden gemessen)
+    const key = (c) => (order === "LayoutOrder" ? c.props.LayoutOrder + "|" : "") + c.name;
+    const seen = new Map();
+    for (const c of k) { const kk = key(c); if (seen.has(kk)) log(`${seen.get(kk)} und ${c.id}: gleicher Sortierschluessel (SortOrder ${order}), Reihenfolge in Roblox nicht festgelegt`); else seen.set(kk, c.id); }
     if (order === "LayoutOrder") k.sort((a, b) => a.props.LayoutOrder - b.props.LayoutOrder || a.name.localeCompare(b.name));
     else k.sort((a, b) => a.name.localeCompare(b.name));
     return k;
@@ -416,8 +433,9 @@
     walk(k);
   }
   function evalQueries(nodes, env) {
-    const before = [...env.activeQueries].sort().join(",");
-    env.activeQueries = new Set();
+    const mine = nodes.filter((n) => n.className === "StyleQuery").map((n) => n.id);
+    const before = mine.filter((id) => env.activeQueries.has(id)).sort().join(",");
+    mine.forEach((id) => env.activeQueries.delete(id));
     for (const n of nodes) {
       if (n.className !== "StyleQuery" || !n.parent || !n.parent.abs) continue;
       const c = {}; for (const [k, v] of Object.entries(n.conditions || {})) c[k] = v.value || v;
@@ -428,7 +446,7 @@
       if (c.PreferredInput) ok = ok && c.PreferredInput === (env.preferredInput || "KeyboardAndMouse");
       if (ok) env.activeQueries.add(n.id);
     }
-    return before !== [...env.activeQueries].sort().join(",");
+    return before !== mine.filter((id) => env.activeQueries.has(id)).sort().join(",");
   }
 
   // ---------- Zeichnen ----------
@@ -476,8 +494,31 @@
     return out.join(", ");
   }
 
+  // Bildebene fuer ImageLabel/ImageButton: liegt ueber dem Hintergrund, unter Text und Kindern
+  function imageLayer(n, p, radius) {
+    const img = document.createElement("div");
+    img.className = "img"; img.dataset.layer = "image";
+    const url = `url("${p.Image.replace(/"/g, '\\"')}")`;
+    Object.assign(img.style, { position: "absolute", inset: "0", pointerEvents: "none", opacity: String(1 - p.ImageTransparency), boxSizing: "border-box" });
+    if (radius) { img.style.borderRadius = radius + "px"; img.style.overflow = "hidden"; }
+    if (String(p.ImageColor3).toUpperCase() !== "#FFFFFF") log(`ImageColor3 ${p.ImageColor3} auf ${n.id}: Einfaerbung im Preview nicht dargestellt`);
+    if (p.ImageRectSize && (p.ImageRectSize[0] || p.ImageRectSize[1])) log(`ImageRectOffset/ImageRectSize auf ${n.id} im Preview nicht dargestellt`);
+    const st = p.ScaleType || "Stretch";
+    if (st === "Slice") {
+      const size = IMAGE_SIZE.get(p.Image);
+      const c = p.SliceCenter || [0, 0, 0, 0];
+      if (!size) { log(`ScaleType Slice auf ${n.id}: Bildgroesse unbekannt (assets[].size fehlt), gestreckt`); img.style.background = `${url} center / 100% 100% no-repeat`; return img; }
+      const sl = [c[1], size[0] - c[2], size[1] - c[3], c[0]].map((v) => Math.max(0, v)); // oben, rechts, unten, links
+      const k = (p.SliceScale || 1) * (n.uiScale || 1);
+      Object.assign(img.style, { borderStyle: "solid", borderColor: "transparent", borderWidth: sl.map((v) => v * k + "px").join(" "), borderImage: `${url} ${sl.join(" ")} fill / ${sl.map((v) => v * k + "px").join(" ")} / 0 stretch` });
+    } else if (st === "Fit") img.style.background = `${url} center / contain no-repeat`;
+    else if (st === "Crop") img.style.background = `${url} center / cover no-repeat`;
+    else if (st === "Tile") { const t = p.TileSize || [1, 0, 1, 0]; img.style.background = `${url} 0 0 / ${t[0] * 100}% ${t[2] * 100}% repeat`; if (t[1] || t[3]) log(`TileSize-Offset auf ${n.id} nicht dargestellt`); }
+    else img.style.background = `${url} center / 100% 100% no-repeat`;
+    return img;
+  }
+
   function draw(root, nodes, host, env) {
-    host.innerHTML = "";
     const paint = (n, clip) => {
       if (!isGui(n) || n.props.Visible === false) return;
       const p = n.props, a = n.abs;
@@ -566,10 +607,12 @@
         wrap.appendChild(fill);
         el.appendChild(wrap);
       }
-      if ((n.className === "ImageLabel" || n.className === "ImageButton") && n.src.properties && n.src.properties.Image) {
-        const im = n.src.properties.Image;
-        if (im.asset && !p.Image) log(`Bild-Asset ${im.asset} ist nur lokal (kein Upload, keine URI): leer wie in Studio`);
-        else if (p.Image && !/^https?:/.test(p.Image)) log(`Bild ${p.Image} kann im Browser nicht geladen werden (kein Asset-Proxy)`);
+      if ((n.className === "ImageLabel" || n.className === "ImageButton") && p.Image) {
+        const loadable = /^(https?:|\/)/.test(p.Image);
+        if (!loadable) log(`Bild ${p.Image} kann im Browser nicht geladen werden (kein Asset-Proxy)`);
+        else if (p.ImageTransparency < 1) el.insertBefore(imageLayer(n, p, radius), el.firstChild);
+      } else if ((n.className === "ImageLabel" || n.className === "ImageButton") && n.src.properties && n.src.properties.Image && n.src.properties.Image.asset) {
+        log(`Bild-Asset ${n.src.properties.Image.asset} ist nur lokal (kein Upload, keine URI): leer wie in Studio`);
       }
       if (n.className === "ViewportFrame") log("ViewportFrame: 3D-Inhalt (WorldModel/Camera) im Preview nicht dargestellt");
       // Hover/Press fuer GuiState-Selektoren
@@ -658,43 +701,66 @@
   }
 
   // ---------- Pipeline ----------
+  // Ein Dokument hat entweder root (eine ScreenGui) oder screens[] (mehrere ScreenGuis, Schema v2.0.2).
+  // Jede ScreenGui wird fuer sich gestylt und gelayoutet (eigener StyleLink, eigene ScreenInsets),
+  // gezeichnet wird nach DisplayOrder (bei Gleichstand in Dokumentreihenfolge).
+  const SUPPORTED = ["StyleQuery", "UISizeConstraint", "UIListLayout", "UIGridLayout", "UIPadding", "UICorner", "UIStroke", "UIGradient", "UITextSizeConstraint", "UIScale", "ParticleEmitter2D", "ScreenGui", "UIShadow", "LocalScript", "UIAspectRatioConstraint"];
   function render(doc, host, opts) {
     OPTS = opts; LOG.length = 0; TEXT_BOUNDS.clear();
     const ctx = makeCtx(doc);
-    ctx.linkedSheet = doc.root.styleLink;
-    const nodes = []; const root = buildTree(ctx, doc.root, null, {}, "", nodes);
-    const rules = []; collectRules(ctx, ctx.linkedSheet, rules);
+    const screenDocs = doc.screens || (doc.root ? [doc.root] : []);
+    if (!screenDocs.length) log("Dokument hat weder root noch screens");
+    // services: nur GuiService.TouchControlsEnabled wirkt auf die Vorschau (blendet die Touch-Zonen aus)
+    const gs = (doc.services && doc.services.GuiService) || {};
+    const touchControls = gs.TouchControlsEnabled === undefined ? true : decode(ctx, gs.TouchControlsEnabled, {}) !== false;
+    for (const [svc, props] of Object.entries(doc.services || {})) for (const k of Object.keys(props)) {
+      if (!(svc === "GuiService" && k === "TouchControlsEnabled")) log(`services.${svc}.${k} wird in der Vorschau nicht nachgebildet`);
+    }
     const env = opts.env || { hover: new Set(), press: new Set(), activeQueries: new Set(), missingQueries: new Set(), preferredInput: opts.preferredInput || "KeyboardAndMouse" };
     if (opts.pressIds) opts.pressIds.forEach((id) => env.press.add(id));
     env.missingQueries = new Set();
-    // Style <-> Layout im Wechsel bis stabil, max. 3 Runden (StyleQuery)
-    // Play-Vorschau: ScreenInsets der ScreenGui wie in Studio; Edit-Vorschau: ganzer Viewport
+    // Play-Vorschau: ScreenInsets je ScreenGui wie in Studio; Edit-Vorschau: ganzer Viewport
     const notch = opts.play ? opts.notch || 0 : 0;
     const W = opts.width - 2 * notch, H = opts.height;
-    const sgInsets = (root.explicit && root.explicit.ScreenInsets) || "CoreUISafeInsets";
-    const rootRect = opts.play ? screenInsetsRect(sgInsets, W, H, notch) : { x: 0, y: opts.insetTop || 0, w: opts.width, h: opts.height - (opts.insetTop || 0) };
-    if (notch) rootRect.x += notch;
-    let rounds = 0;
-    do {
-      applyStyles(ctx, nodes, rules, env);
-      nodes.forEach((n) => { if (isGui(n) && n.props.Visible === undefined) n.props.Visible = true; });
-      root.abs = rootRect;
-      layoutNode(root);
-      rounds++;
-    } while (evalQueries(nodes, env) && rounds < 3);
-    if (rounds >= 3) log("StyleQuery schwingt");
+    const screens = []; const nodes = []; let rounds = 0;
+    screenDocs.forEach((sd, index) => {
+      const sNodes = [];
+      ctx.linkedSheet = sd.styleLink;
+      const root = buildTree(ctx, sd, null, {}, "", sNodes);
+      const rules = []; collectRules(ctx, ctx.linkedSheet, rules);
+      const sgInsets = root.explicit.ScreenInsets || "CoreUISafeInsets";
+      const rootRect = opts.play ? screenInsetsRect(sgInsets, W, H, notch) : { x: 0, y: opts.insetTop || 0, w: opts.width, h: opts.height - (opts.insetTop || 0) };
+      if (notch) rootRect.x += notch;
+      // Style <-> Layout im Wechsel bis stabil, max. 3 Runden (StyleQuery)
+      let r = 0;
+      do {
+        applyStyles(ctx, sNodes, rules, env);
+        sNodes.forEach((n) => { if (isGui(n) && n.props.Visible === undefined) n.props.Visible = true; });
+        root.abs = rootRect;
+        layoutNode(root);
+        r++;
+      } while (evalQueries(sNodes, env) && r < 3);
+      if (r >= 3) log(`StyleQuery schwingt (${sd.name || sd.id})`);
+      rounds = Math.max(rounds, r);
+      const enabled = root.explicit.Enabled !== false;
+      screens.push({ root, nodes: sNodes, index, enabled, displayOrder: root.explicit.DisplayOrder || 0, insets: sgInsets, linkedSheet: ctx.linkedSheet });
+      nodes.push(...sNodes);
+    });
     const allQ = new Set(nodes.filter((n) => n.className === "StyleQuery").map((n) => n.name));
     env.missingQueries.forEach((q) => !allQ.has(q) && log(`Selektor verweist auf StyleQuery @${q}, die im Baum fehlt (Regel greift nie)`));
-    for (const n of nodes) {
-      if (["StyleQuery", "UISizeConstraint", "UIListLayout", "UIGridLayout", "UIPadding", "UICorner", "UIStroke", "UIGradient", "UITextSizeConstraint", "UIScale", "ParticleEmitter2D", "ScreenGui", "UIShadow", "LocalScript", "UIAspectRatioConstraint"].includes(n.className) || isGui(n)) continue;
-      log(`Klasse ${n.className} nicht unterstuetzt`);
-    }
-    if (doc.root.properties && doc.root.properties.Enabled && decode(ctx, doc.root.properties.Enabled, {}) === false) host.style.display = "none";
+    for (const n of nodes) if (!SUPPORTED.includes(n.className) && !isGui(n)) log(`Klasse ${n.className} nicht unterstuetzt`);
+    const seenIds = new Set();
+    for (const n of nodes) { if (seenIds.has(n.id)) log(`id ${n.id} kommt mehrfach vor`); seenIds.add(n.id); }
     env.rerender = () => render(doc, host, Object.assign({}, opts, { env }));
-    draw(root, nodes, host, env);
+    host.innerHTML = "";
+    const order = screens.slice().sort((a, b) => a.displayOrder - b.displayOrder || a.index - b.index);
+    for (const s of order) if (s.enabled) draw(s.root, s.nodes, host, env);
     let zones = [];
+    const visibleNodes = screens.filter((s) => s.enabled).flatMap((s) => s.nodes);
     if (opts.play) {
-      zones = coreGuiZones(W, H, opts.touch || env.preferredInput === "Touch");
+      const touch = opts.touch || env.preferredInput === "Touch";
+      if (touch && !touchControls) log("Touch-Steuerung per GuiService.TouchControlsEnabled = false ausgeblendet, keine Thumbstick-/Sprung-Zonen");
+      zones = coreGuiZones(W, H, touch && touchControls);
       // Vollbild-Menue: Erweiterung rui.coregui blendet Chat / Touch-Steuerung aus, solange die UI offen ist
       const cg = (doc.extensions && doc.extensions["rui.coregui"]) || {};
       const off = new Set(cg.disableCoreGui || []);
@@ -703,7 +769,7 @@
       zones = zones.filter((z) => !hidden(z));
       if (opts.zones) drawZones(host, zones, notch);
       // Interaktive Elemente in Sperrzonen melden
-      for (const n of nodes) {
+      for (const n of visibleNodes) {
         if (!["TextButton", "ImageButton", "TextBox"].includes(n.className) || !n.abs || n.props.Visible === false) continue;
         // sichtbarer Teil: mit allen clippenden Vorfahren schneiden (z. B. ScrollingFrame)
         let vis = { x: n.abs.x, y: n.abs.y, w: n.abs.w, h: n.abs.h };
@@ -714,9 +780,11 @@
       }
     }
     // Layout-JSON fuer die Verification Engine (gleiche Felder wie Studio-Messung)
-    const layout = nodes.filter(isGui).map((n) => {
+    const layout = [];
+    for (const s of screens) for (const n of s.nodes.filter(isGui)) {
       const p = n.props;
-      const e = { id: n.id, class: n.className, x: n.abs.x - notch, y: n.abs.y, w: n.abs.w, h: n.abs.h, bg: p.BackgroundColor3.slice(1).toLowerCase(), bgT: p.BackgroundTransparency };
+      const e = { id: n.id, class: n.className, screen: s.root.id, x: n.abs.x - notch, y: n.abs.y, w: n.abs.w, h: n.abs.h, bg: p.BackgroundColor3.slice(1).toLowerCase(), bgT: p.BackgroundTransparency };
+      if (!s.enabled) e.screenEnabled = false;
       if (TEXT_CLASSES.has(n.className)) {
         const span = host.querySelector(`[data-rui-id="${CSS.escape(n.id)}"] span`);
         e.text = p.Text; e.textSize = p.TextSize; e.textColor = p.TextColor3.slice(1).toLowerCase(); e.font = p.FontFace.family; e.weight = p.FontFace.weight;
@@ -726,10 +794,14 @@
       }
       if (n.className === "ScrollingFrame") e.canvasH = n.canvas.h;
       const corner = childrenOf(n, "UICorner"); if (corner) e.corner = corner.CornerRadius.join(", ");
-      return e;
-    });
+      layout.push(e);
+    }
     const activeQ = [...env.activeQueries];
-    window.__rui = { layout, log: LOG.slice(), activeQueries: activeQ, rounds, zones, screenInsets: opts.play ? Object.fromEntries(["None", "DeviceSafeInsets", "CoreUISafeInsets", "TopbarSafeInsets"].map((k) => [k, screenInsetsRect(k, W, H, notch)])) : null };
+    window.__rui = {
+      layout, log: LOG.slice(), activeQueries: activeQ, rounds, zones, touchControls,
+      screens: screens.map((s) => ({ id: s.root.id, name: s.root.name, displayOrder: s.displayOrder, screenInsets: s.insets, enabled: s.enabled, styleLink: s.linkedSheet })),
+      screenInsets: opts.play ? Object.fromEntries(["None", "DeviceSafeInsets", "CoreUISafeInsets", "TopbarSafeInsets"].map((k) => [k, screenInsetsRect(k, W, H, notch)])) : null,
+    };
     return window.__rui;
   }
   window.RobloxUIRenderer = { render };
