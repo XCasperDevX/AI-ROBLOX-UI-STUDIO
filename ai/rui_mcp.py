@@ -25,7 +25,7 @@ INSTRUCTIONS = (
     "Fester Ablauf: 1) rui_guide einmal lesen. 2) rui_documents, dann rui_new (Vorlage) oder bestehendes Dokument lesen. "
     "3) rui_live melden, damit die Person in der Web-App zusieht. 4) Aendern mit rui_patch (klein) oder rui_write (ganz); "
     "beide pruefen automatisch. Fehler beheben, bis ok=true. 5) rui_render fuer desktop und phone, Bilder ansehen und verbessern. "
-    "6) Export nur auf Wunsch (rui_export). 7) rui_live done. Nie HTML/CSS bauen, nie Properties erfinden: rui_lookup fragen."
+    "6) Export nur auf Wunsch (rui_export); in Roblox Studio direkt mit rui_studio (status, import, measure, push). 7) rui_live done. Nie HTML/CSS bauen, nie Properties erfinden: rui_lookup fragen."
 )
 
 S = {"type": "string"}
@@ -66,6 +66,15 @@ TOOLS = [
     {"name": "rui_export", "description": "Export: 'react-luau' (ModuleScripts, jsdotlua/react) oder 'instances' (Luau-Script, das in Studio native Instances anlegt). Nur wenn die Person es will.",
      "inputSchema": {"type": "object", "properties": {"path": S, "format": {"type": "string", "enum": ["react-luau", "instances"]}},
                      "required": ["path", "format"]}},
+    {"name": "rui_studio", "description": "Roblox Studio ueber das Studio-Plugin steuern. action: status (verbunden? Place? freigegeben?), "
+                                          "import (Dokument als native Instances in Studio, bleibt per Live-Sync aktuell), push (Aenderungen der Person "
+                                          "aus Studio ins Dokument zurueckschreiben), measure (Geometrie/Farben/TextBounds in Studio je rui_id), "
+                                          "select (Objekt target auswaehlen), remove. import/remove nur in Places, die die Person im Plugin freigegeben hat.",
+     "inputSchema": {"type": "object", "properties": {
+         "action": {"type": "string", "enum": ["status", "import", "push", "measure", "select", "remove"]},
+         "path": {"type": "string", "description": "Dokument, nur fuer import"},
+         "target": {"type": "string", "description": "rui_id, nur fuer select"}},
+         "required": ["action"]}},
     {"name": "rui_live", "description": "Der Person in der Web-App (127.0.0.1:5173) zeigen, woran du arbeitest. Beim Start, nach jeder Aenderung (spaetestens alle 60 s) und am Ende mit done=true.",
      "inputSchema": {"type": "object", "properties": {
          "path": S, "focus": {"type": "string", "description": "id des Elements, das du gerade bearbeitest"},
@@ -120,6 +129,11 @@ class Session:
             return core.lookup(a["name"], a.get("filter")), []
         if name == "rui_export":
             return core.export(a["path"], a.get("format") or "react-luau"), []
+        if name == "rui_studio":
+            r = core.studio(a["action"], a.get("path"), a.get("target"))
+            if a["action"] == "import":
+                core.live(self.thread(a), a["path"], note="In Roblox Studio importiert")
+            return r, []
         if name == "rui_live":
             return core.live(self.thread(a), a.get("path"), a.get("focus"), a.get("note"), bool(a.get("done"))), []
         raise core.RuiError(f"Unbekanntes Tool {name}")

@@ -45,6 +45,13 @@ local function save()
 	plugin:SetSetting(settingsKey, { url = S.url, liveSync = S.liveSync, follow = S.follow, selected = S.selected })
 end
 
+-- Darf eine KI diese Place ueber rui_studio veraendern? Ungespeicherte Places (PlaceId 0) immer,
+-- veroeffentlichte nur, wenn die Person es hier im Fenster erlaubt (pro Place gespeichert).
+local function allowKey(): string return "rui-allow-" .. tostring(game.PlaceId) end
+local function aiAllowed(): boolean
+	return game.PlaceId == 0 or plugin:GetSetting(allowKey()) == true
+end
+
 -- ---------------------------------------------------------------- UI
 
 local toolbar = plugin:CreateToolbar("AI Roblox UI Studio")
@@ -133,6 +140,10 @@ onTheme(function() list.BackgroundColor3 = color(C.ViewPortBackground) end)
 local toggles = row(26)
 local liveBtn = btn(toggles, "", UDim2.new(0.5, -3, 1, 0))
 local followBtn = btn(toggles, "", UDim2.new(0.5, -3, 1, 0), UDim2.new(0.5, 3, 0, 0))
+
+-- KI-Steuerung (MCP-Werkzeug rui_studio): Import/Entfernen nur in freigegebenen Places
+local allowRow = row(26)
+local allowBtn = btn(allowRow, "", UDim2.fromScale(1, 1))
 
 -- Aktionen
 local actions1 = row(28)
@@ -230,15 +241,15 @@ end
 
 local refreshList: () -> ()
 
-local function importDoc(id: string, reason: string?)
-	if S.busy then return end
+local function importDoc(id: string, reason: string?): (boolean, string, any)
+	if S.busy then return false, "Plugin ist gerade beschaeftigt", nil end
 	S.busy = true
 	local entry = docEntry(id)
 	local ok, doc = Http.get("/api/doc", { id = id })
 	if not ok then
 		log("Laden fehlgeschlagen: " .. tostring(doc))
 		S.busy = false
-		return
+		return false, "Laden fehlgeschlagen: " .. tostring(doc), nil
 	end
 	-- Auswahl merken (per rui_id), damit sie nach dem Neuaufbau wieder steht
 	local keep = {}
@@ -259,7 +270,7 @@ local function importDoc(id: string, reason: string?)
 	if not okI then
 		log("Import fehlgeschlagen: " .. tostring(err))
 		S.busy = false
-		return
+		return false, "Import fehlgeschlagen: " .. tostring(err), nil
 	end
 	local roots = rootsOf(id)
 	S.imported = {
@@ -281,35 +292,38 @@ local function importDoc(id: string, reason: string?)
 	for _, l in importLog do log("  " .. l) end
 	S.busy = false
 	refreshList()
+	local guis = {}
+	for _, r in roots do table.insert(guis, r:GetFullName()) end
+	return true, name .. " importiert", { screens = guis, log = importLog }
 end
 
 -- ---------------------------------------------------------------- Zurueckschreiben
 
-local function pushChanges()
+local function pushChanges(): any
 	local imp = S.imported
 	if not imp then
 		log("Erst ein Dokument importieren.")
-		return
+		return { ok = false, error = "Kein Dokument importiert" }
 	end
 	local roots = rootsOf(imp.id)
 	if #roots == 0 then
 		log("Die importierte UI ist nicht mehr in StarterGui.")
-		return
+		return { ok = false, error = "Importierte UI nicht mehr in StarterGui" }
 	end
 	local ops, notes = Serializer.diff(imp.doc, imp.snapshot, roots, sheetsOf(imp.doc, imp.id))
 	for _, n in notes do log("  " .. n) end
 	if #ops == 0 then
 		log("Keine Änderungen gegenüber dem Dokument.")
-		return
+		return { ok = true, ops = {}, notes = notes, message = "Keine Aenderungen" }
 	end
 	local ok, res = Http.post("/api/studio/patch", { id = imp.id }, { ops = ops })
 	if not ok then
 		log("Zurückschreiben fehlgeschlagen: " .. tostring(res))
-		return
+		return { ok = false, error = tostring(res), ops = ops, notes = notes }
 	end
 	if res.ok == false and res.error then
 		log("Nicht gespeichert: " .. tostring(res.error))
-		return
+		return { ok = false, error = res.error, ops = ops, notes = notes }
 	end
 	log(string.format("%d Änderung(en) ins Dokument geschrieben (%s)", #ops, tostring(res.path)))
 	for _, e in res.errors or {} do log("  Fehler: " .. (if type(e) == "table" then (e.message or e.rule or "?") else tostring(e))) end
@@ -318,6 +332,7 @@ local function pushChanges()
 	task.wait(0.3)
 	refreshList()
 	importDoc(imp.id, "neu aufgebaut")
+	return { ok = res.ok ~= false, ops = ops, notes = notes, path = res.path, errors = res.errors, warnings = res.warnings }
 end
 
 local function saveSelectionAsNew()
@@ -376,6 +391,7 @@ refreshList = function()
 	end
 	liveBtn.Text = (if S.liveSync then "☑ " else "☐ ") .. "Live-Sync"
 	followBtn.Text = (if S.follow then "☑ " else "☐ ") .. "KI folgen"
+	allowBtn.Text = (if aiAllowed() then "☑ " else "☐ ") .. "KI darf diese Place ändern" .. (if game.PlaceId == 0 then " (ungespeichert)" else "")
 	status.Text = if S.connected then "verbunden" else "keine Verbindung"
 	status.TextColor3 = if S.connected then Color3.fromRGB(34, 197, 94) else Color3.fromRGB(239, 68, 68)
 end
@@ -404,7 +420,7 @@ removeBtn.Activated:Connect(function()
 	refreshList()
 end)
 
-pushBtn.Activated:Connect(pushChanges)
+pushBtn.Activated:Connect(function() pushChanges() end)
 newBtn.Activated:Connect(saveSelectionAsNew)
 
 liveBtn.Activated:Connect(function()
@@ -418,6 +434,13 @@ followBtn.Activated:Connect(function()
 	refreshList()
 end)
 
+allowBtn.Activated:Connect(function()
+	if game.PlaceId == 0 then return end
+	plugin:SetSetting(allowKey(), not aiAllowed())
+	log(if aiAllowed() then "KI darf diese Place jetzt ändern." else "KI darf diese Place nicht mehr ändern.")
+	refreshList()
+end)
+
 urlBox.FocusLost:Connect(function()
 	local u = string.gsub(urlBox.Text, "/+$", "")
 	S.url = u
@@ -427,6 +450,81 @@ urlBox.FocusLost:Connect(function()
 	S.connected = false
 	refreshList()
 end)
+
+-- ---------------------------------------------------------------- KI-Befehle (rui_studio)
+
+local function statusInfo(): any
+	local imp = S.imported
+	return {
+		version = VERSION,
+		placeId = game.PlaceId,
+		placeName = game.Name,
+		aiAllowed = aiAllowed(),
+		playing = RunService:IsRunning(),
+		imported = if imp then { id = imp.id, name = imp.doc.meta and imp.doc.meta.name, screens = #rootsOf(imp.id) } else nil,
+		liveSync = S.liveSync,
+		follow = S.follow,
+		window = widget.Enabled,
+	}
+end
+
+local MODIFIES = { import = true, remove = true }
+
+local function runCommand(cmd: any): any
+	local action = cmd.action
+	if MODIFIES[action] and not aiAllowed() then
+		return { ok = false, error = string.format("Die Place '%s' (PlaceId %d) ist fuer KIs nicht freigegeben. Die Person muss im Plugin-Fenster 'KI darf diese Place ändern' ankreuzen oder eine ungespeicherte Place oeffnen.", game.Name, game.PlaceId) }
+	end
+	if MODIFIES[action] and RunService:IsRunning() then
+		return { ok = false, error = "Studio ist im Play-Modus" }
+	end
+	if action == "import" then
+		if S.imported and S.imported.id ~= cmd.doc then
+			local prev = S.imported.id
+			recorded("RUI: entfernen", function() removeImport(prev) end)
+		end
+		S.selected = cmd.doc
+		local ok, msg, info = importDoc(cmd.doc, "importiert (KI)")
+		return { ok = ok, message = msg, screens = info and info.screens, log = info and info.log }
+	elseif action == "push" then
+		return pushChanges()
+	elseif action == "remove" then
+		local id = S.imported and S.imported.id
+		if not id then return { ok = true, message = "Nichts importiert" } end
+		recorded("RUI: entfernen", function() removeImport(id :: string) end)
+		S.imported = nil
+		refreshList()
+		return { ok = true, message = "entfernt" }
+	elseif action == "measure" then
+		local imp = S.imported
+		if not imp then return { ok = false, error = "Kein Dokument importiert" } end
+		local out = {}
+		for _, r in rootsOf(imp.id) do
+			for _, e in Importer.measure(r) do table.insert(out, e) end
+		end
+		local cam = workspace.CurrentCamera
+		return { ok = true, viewport = cam and { math.floor(cam.ViewportSize.X), math.floor(cam.ViewportSize.Y) }, elements = out }
+	elseif action == "select" then
+		local imp = S.imported
+		local inst = imp and findByRuiId(cmd.target, rootsOf(imp.id))
+		if not inst then return { ok = false, error = "Objekt " .. tostring(cmd.target) .. " nicht gefunden" } end
+		Selection:Set({ inst })
+		return { ok = true, selected = inst:GetFullName() }
+	end
+	return { ok = false, error = "Unbekannte Aktion " .. tostring(action) }
+end
+
+local function pollCommands()
+	local ok, res = Http.post("/api/studio/poll", nil, { status = statusInfo() })
+	if not ok or type(res) ~= "table" then return end
+	for _, cmd in res.commands or {} do
+		log("KI-Befehl: " .. tostring(cmd.action) .. (if cmd.label then " " .. cmd.label else ""))
+		local okR, result = pcall(runCommand, cmd)
+		if not okR then result = { ok = false, error = tostring(result) } end
+		if result.ok == false then log("  " .. tostring(result.error)) end
+		Http.post("/api/studio/result", nil, { id = cmd.id, result = result })
+	end
+end
 
 -- ---------------------------------------------------------------- Abfrage
 
@@ -455,6 +553,7 @@ local function poll()
 		if Serializer.stable(live) ~= before then changed = true end
 	end
 	if changed then refreshList() end
+	pollCommands()
 
 	if RunService:IsRunning() then return true end -- waehrend Play nichts umbauen
 
@@ -502,8 +601,9 @@ log("Bereit (" .. VERSION .. "). Web-App starten: start.cmd bzw. ./start.sh")
 task.spawn(function()
 	while alive do
 		-- nur abfragen, wenn das Fenster offen ist oder ein Import live gehalten wird
-		-- (sonst fragt Studio in jeder geoeffneten Place nach der HTTP-Erlaubnis)
-		local active = widget.Enabled or (S.imported ~= nil and S.liveSync)
+		-- (sonst fragt Studio in jeder geoeffneten Place nach der HTTP-Erlaubnis).
+		-- Fuer KI-Befehle wird auch bei geschlossenem Fenster abgefragt, sobald die Place freigegeben ist.
+		local active = widget.Enabled or (S.imported ~= nil and S.liveSync) or aiAllowed()
 		local ok = true
 		if active and not S.busy then ok = poll() end
 		task.wait(if not active then 2 elseif ok then 1 else 5)

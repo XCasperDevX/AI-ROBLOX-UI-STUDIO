@@ -207,6 +207,50 @@ export function ruiPlugin(): Plugin {
     return [200, { ...r, id: file }];
   }
 
+  // KI -> Studio: Befehle von rui_studio (ai/rui_core.py) liegen als Dateien in <repo>/.rui-studio/,
+  // das Plugin holt sie hier ab und liefert die Ergebnisse zurueck.
+  const bridge = path.join(repo, ".rui-studio");
+  const bdir = (sub: string) => { const d = path.join(bridge, sub); fs.mkdirSync(d, { recursive: true }); return d; };
+  const writeJSON = (file: string, data: unknown) => { const tmp = file + ".tmp"; fs.writeFileSync(tmp, JSON.stringify(data, null, 1)); fs.renameSync(tmp, file); };
+
+  function knownDoc(file: string): string | null {
+    const abs = path.resolve(file);
+    const same = (a: string, b: string) => (process.platform === "win32" ? a.toLowerCase() === b.toLowerCase() : a === b);
+    for (const id of docs.keys()) if (same(id, abs)) return id;
+    if (fs.existsSync(abs)) { consider(abs, rootOf(abs)); if (docs.has(abs)) return abs; }
+    return null;
+  }
+
+  async function studioPoll(req: IncomingMessage): Promise<[number, unknown]> {
+    const body = (await readBody(req)) as { status?: Record<string, unknown> };
+    fs.mkdirSync(bridge, { recursive: true });
+    writeJSON(path.join(bridge, "status.json"), { ...(body.status || {}), seenAtMs: Date.now() });
+    const cmdDir = bdir("commands");
+    const takenDir = bdir("taken");
+    const commands: Record<string, unknown>[] = [];
+    for (const f of fs.readdirSync(cmdDir).filter((n) => n.endsWith(".json")).sort()) {
+      const src = path.join(cmdDir, f);
+      let cmd: Record<string, unknown>;
+      try { cmd = JSON.parse(fs.readFileSync(src, "utf8")); } catch { continue; } // halb geschrieben
+      fs.renameSync(src, path.join(takenDir, f));
+      if (typeof cmd.doc === "string") {
+        const id = knownDoc(cmd.doc);
+        if (!id) { writeJSON(path.join(bdir("results"), f), { ok: false, error: "Dokument der Web-App unbekannt: " + cmd.doc }); continue; }
+        cmd.doc = id;
+      }
+      commands.push(cmd);
+    }
+    return [200, { commands }];
+  }
+
+  async function studioResult(req: IncomingMessage): Promise<[number, unknown]> {
+    const body = (await readBody(req)) as { id?: string; result?: unknown };
+    if (!body.id || !/^[A-Za-z0-9_-]+$/.test(body.id)) return [400, { ok: false, error: "id fehlt" }];
+    writeJSON(path.join(bdir("results"), body.id + ".json"), body.result ?? { ok: false, error: "kein Ergebnis" });
+    fs.rmSync(path.join(bdir("taken"), body.id + ".json"), { force: true });
+    return [200, { ok: true }];
+  }
+
   function runExportReactLuau(file: string): Promise<{ ok: boolean; module?: string; files?: Record<string, string>; log: string }> {
     return new Promise((resolve) => {
       const out = fs.mkdtempSync(path.join(os.tmpdir(), "rui-export-"));
@@ -323,13 +367,16 @@ export function ruiPlugin(): Plugin {
             return;
           }
           if (url === "/api/studio/info") return sendJSON(res, 200, { app: "ai-roblox-ui-studio", repo: path.basename(repo), docs: docs.size });
-          if ((url === "/api/studio/patch" || url === "/api/studio/new") && req.method === "POST") {
+          const studioPost: Record<string, (r: IncomingMessage) => Promise<[number, unknown]>> = {
+            "/api/studio/patch": studioPatch, "/api/studio/new": studioNew, "/api/studio/poll": studioPoll, "/api/studio/result": studioResult,
+          };
+          if (studioPost[url] && req.method === "POST") {
             // Nur das Studio-Plugin (eigener Header, kein Browser-Origin): Webseiten duerfen hier nichts schreiben
             const origin = req.headers.origin;
             if (req.headers["x-rui-client"] !== "studio-plugin" || (origin && !/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(origin))) {
               return sendJSON(res, 403, { ok: false, error: "Nur fuer das Studio-Plugin" });
             }
-            (url === "/api/studio/patch" ? studioPatch(req) : studioNew(req))
+            studioPost[url](req)
               .then(([code, body]) => sendJSON(res, code, body))
               .catch((e: Error) => sendJSON(res, 400, { ok: false, error: e.message }));
             return;

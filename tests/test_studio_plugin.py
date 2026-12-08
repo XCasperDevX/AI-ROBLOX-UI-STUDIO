@@ -109,3 +109,73 @@ def test_cli_write_from_stdin_like_plugin(tmp_path):
         f = os.path.join(ROOT, rel)
         if os.path.exists(f):
             os.remove(f)
+
+
+@pytest.fixture
+def bridge(tmp_path, monkeypatch):
+    monkeypatch.setattr(core, "STUDIO_DIR", str(tmp_path / ".rui-studio"))
+    return tmp_path / ".rui-studio"
+
+
+def test_studio_offline(bridge):
+    assert core.studio("status")["online"] is False
+    with pytest.raises(core.RuiError):
+        core.studio("push")
+
+
+def test_studio_roundtrip_with_fake_plugin(bridge):
+    """Spielt Web-App + Plugin nach: Befehl abholen, Ergebnis schreiben."""
+    import threading
+    import time
+    bridge.mkdir()
+    (bridge / "status.json").write_text(json.dumps({"placeId": 0, "aiAllowed": True, "seenAtMs": time.time() * 1000}))
+    seen = {}
+
+    def plugin():
+        cmds = bridge / "commands"
+        for _ in range(100):
+            if cmds.exists() and list(cmds.glob("*.json")):
+                f = next(cmds.glob("*.json"))
+                cmd = json.loads(f.read_text())
+                f.unlink()
+                seen.update(cmd)
+                (bridge / "results").mkdir(exist_ok=True)
+                (bridge / "results" / f.name).write_text(json.dumps({"ok": True, "message": "ShopUI importiert"}))
+                return
+            time.sleep(0.05)
+
+    t = threading.Thread(target=plugin)
+    t.start()
+    r = core.studio("import", "schema/examples/shop-ui.json", timeout=10)
+    t.join()
+    assert r["ok"] and r["action"] == "import"
+    assert seen["doc"] == os.path.realpath(os.path.join(ROOT, "schema", "examples", "shop-ui.json"))
+
+
+def test_studio_error_from_plugin_raises(bridge):
+    import threading
+    import time
+    bridge.mkdir()
+    (bridge / "status.json").write_text(json.dumps({"seenAtMs": time.time() * 1000}))
+
+    def plugin():
+        for _ in range(100):
+            fs = list((bridge / "commands").glob("*.json")) if (bridge / "commands").exists() else []
+            if fs:
+                fs[0].unlink()
+                (bridge / "results").mkdir(exist_ok=True)
+                (bridge / "results" / fs[0].name).write_text(json.dumps({"ok": False, "error": "nicht freigegeben"}))
+                return
+            time.sleep(0.05)
+
+    t = threading.Thread(target=plugin)
+    t.start()
+    with pytest.raises(core.RuiError, match="nicht freigegeben"):
+        core.studio("remove", timeout=10)
+    t.join()
+
+
+def test_mcp_lists_rui_studio():
+    import rui_mcp
+    names = [t["name"] for t in rui_mcp.TOOLS]
+    assert "rui_studio" in names

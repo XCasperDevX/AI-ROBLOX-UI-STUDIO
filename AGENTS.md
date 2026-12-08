@@ -6,7 +6,7 @@ Gilt für Claude, ChatGPT/Codex, Cursor, GitHub Copilot, Gemini, Windsurf und al
 
 Wenn die Person eine Roblox-UI will (Menü, Shop, Inventar, HUD, Popup, „mach mir ein UI für …“, ein Bild nachbauen), arbeite **immer** über die Werkzeuge in `ai/` und nach dem festen Ablauf in [`ai/GUIDE.md`](ai/GUIDE.md). Lies die Anleitung zuerst ganz.
 
-- **Mit MCP** (Server `roblox-ui-studio`, in diesem Repo schon eingetragen): Tools `rui_guide`, `rui_documents`, `rui_new`, `rui_patch`, `rui_write`, `rui_validate`, `rui_render`, `rui_lookup`, `rui_export`, `rui_live`.
+- **Mit MCP** (Server `roblox-ui-studio`, in diesem Repo schon eingetragen): Tools `rui_guide`, `rui_documents`, `rui_new`, `rui_patch`, `rui_write`, `rui_validate`, `rui_render`, `rui_lookup`, `rui_export`, `rui_live`, `rui_studio` (Roblox Studio über das Studio-Plugin: importieren, messen, Änderungen zurückholen).
 - **Ohne MCP**: dieselben Befehle im Terminal, `python ai/rui.py <befehl>` (Hilfe: `python ai/rui.py help`).
 
 Kurzfassung des Ablaufs: Anleitung lesen → Dokument in `documents/` anlegen → live melden → bauen → prüfen bis 0 Fehler → Vorschau `desktop` und `phone` rendern und selbst kritisch ansehen → verbessern → Export nur auf Wunsch → fertig melden.

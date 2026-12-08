@@ -26,6 +26,23 @@ Toolbar „AI Roblox UI Studio“ → **RUI** öffnet das Fenster.
 | **Auswahl als neues Dokument speichern** | Ausgewählte ScreenGui(s) oder GuiObjects samt verlinkter StyleSheets als neues Dokument in `documents/` |
 | **Entfernen** | Löscht nur, was das Plugin angelegt hat (Attribut `rui_doc`) |
 
+## KI steuert Studio (MCP)
+
+Jede KI mit dem MCP-Server `roblox-ui-studio` hat das Werkzeug `rui_studio` (ohne MCP: `python ai/rui.py studio <aktion>`):
+
+| Aktion | Wirkung |
+|---|---|
+| `status` | Plugin verbunden? Welche Place, ist sie für KIs freigegeben, was ist importiert? |
+| `import` + `path` | Dokument in Studio aufbauen; danach hält Live-Sync es aktuell |
+| `measure` | Geometrie, Farben, TextBounds der importierten UI in Studio, je `rui_id` |
+| `push` | Änderungen der Person aus Studio als Patch ins Dokument |
+| `select` + `target` | Objekt im Explorer auswählen |
+| `remove` | Importierte UI entfernen |
+
+Weg: `ai/rui_core.py` legt den Befehl in `.rui-studio/commands/` ab, die Web-App gibt ihn beim nächsten Abfragen (`POST /api/studio/poll`) ans Plugin, das Ergebnis kommt über `POST /api/studio/result` zurück. `import` und `remove` gehen nur in ungespeicherten Places (PlaceId 0) oder wenn die Person im Fenster „KI darf diese Place ändern“ ankreuzt (pro Place gespeichert). So kann keine KI ungefragt ein echtes Spiel umbauen.
+
+Das offizielle Roblox Studio MCP (Screenshots, `execute_luau`, Playtest) bleibt daneben nutzbar: `rui_studio` ist der Weg für Dokumente, das Studio MCP für alles andere.
+
 ## Grenzen
 
 - Zurückschreiben geht nur für Dokumente in diesem Repository (`documents/`, `schema/examples/`), nicht für Ordner aus `RUI_WATCH`.

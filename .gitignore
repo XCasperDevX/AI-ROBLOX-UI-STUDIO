@@ -18,3 +18,5 @@ ref2ui-out/
 .rui-live/
 # Studio-Plugin: gebaute Datei (python studio-plugin/build.py)
 studio-plugin/build/
+# Befehle KI -> Studio-Plugin (rui_studio)
+.rui-studio/

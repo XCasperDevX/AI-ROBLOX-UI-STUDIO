@@ -13,6 +13,7 @@ Gleiche Funktionen wie der MCP-Server. Ausgabe als JSON (ausser guide).
   python ai/rui.py export <dok.json> --format react-luau|instances
   python ai/rui.py live <dok.json> --thread "<KI und Aufgabe>" [--focus id] [--note "..."]
   python ai/rui.py live --thread "<...>" --done
+  python ai/rui.py studio status|import|push|measure|select|remove [<dok.json>] [--target id]   Roblox Studio ueber das Plugin
   python ai/rui.py prompt                                  Komplett-Prompt zum Einfuegen in Chat-KIs ohne Dateizugriff
 """
 import json
@@ -96,6 +97,8 @@ def main(argv):
             r = core.lookup(pos[0], opt.get("filter"))
         elif cmd == "export":
             r = core.export(pos[0], opt.get("format", "react-luau"), opt.get("out"))
+        elif cmd == "studio":
+            r = core.studio(pos[0], pos[1] if len(pos) > 1 else None, opt.get("target"))
         elif cmd == "live":
             r = core.live(opt.get("thread"), pos[0] if pos else None, opt.get("focus"), opt.get("note"), opt.get("done", False))
         else:
