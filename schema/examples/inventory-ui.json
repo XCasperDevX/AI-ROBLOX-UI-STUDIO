@@ -2987,6 +2987,22 @@
       "signal": "SearchChanged"
     }
   ],
+  "services": {
+    "GuiService": {
+      "TouchControlsEnabled": {
+        "$state": "inventoryOpen",
+        "map": {
+          "cases": [
+            {
+              "when": true,
+              "value": false
+            }
+          ],
+          "default": true
+        }
+      }
+    }
+  },
   "root": {
     "id": "inventory-gui",
     "className": "ScreenGui",
