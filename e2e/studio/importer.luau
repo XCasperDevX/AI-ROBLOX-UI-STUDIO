@@ -297,8 +297,21 @@ function Importer.import(doc: any, guiParent: Instance, styleParent: Instance): 
 end
 
 -- Misst Geometrie und einige aufgeloeste Style-Werte aller Objekte mit rui_id
+-- top = rui_id des obersten Objekts am Mittelpunkt (GetGuiObjectsAtPosition, oberstes zuerst; Issue #9 Schritt 4)
+local function topAt(container: Instance?, x: number, y: number): string?
+	if not container then return nil end
+	local ok, objs = pcall(function() return (container :: any):GetGuiObjectsAtPosition(x, y) end)
+	if not ok then return nil end
+	for _, o in objs do
+		local id = o:GetAttribute("rui_id")
+		if id then return id end
+	end
+	return nil
+end
+
 function Importer.measure(root: Instance): { any }
 	local out = {}
+	local container = if root:IsA("BasePlayerGui") then root else root:FindFirstAncestorWhichIsA("BasePlayerGui")
 	for _, d in root:GetDescendants() do
 		local id = d:GetAttribute("rui_id")
 		if id and d:IsA("GuiObject") then
@@ -315,6 +328,9 @@ function Importer.measure(root: Instance): { any }
 				e.fits = d.TextFits
 			end
 			if d:IsA("ScrollingFrame") then e.canvasH = d.AbsoluteCanvasSize.Y end
+			if d.AbsoluteSize.X > 0 and d.AbsoluteSize.Y > 0 then
+				e.top = topAt(container, d.AbsolutePosition.X + d.AbsoluteSize.X / 2, d.AbsolutePosition.Y + d.AbsoluteSize.Y / 2)
+			end
 			local okC, cr = pcall(function() return d:GetStyled("CornerRadius", "::UICorner") end)
 			if okC and cr then e.corner = tostring(cr) end
 			table.insert(out, e)

@@ -817,6 +817,21 @@
       const corner = childrenOf(n, "UICorner"); if (corner) e.corner = corner.CornerRadius.join(", ");
       layout.push(e);
     }
+    // Oberstes Element am Mittelpunkt (wie GetGuiObjectsAtPosition in Studio, Issue #9 Schritt 4)
+    if (host.isConnected && typeof document.elementsFromPoint === "function") {
+      const known = new Set(layout.map((e) => e.id));
+      const hr = host.getBoundingClientRect();
+      const sc = host.offsetWidth ? hr.width / host.offsetWidth : 1;
+      for (const e of layout) {
+        if (e.w <= 0 || e.h <= 0 || e.screenEnabled === false) continue;
+        const cx = hr.left + (e.x + notch + e.w / 2) * sc, cy = hr.top + (e.y + e.h / 2) * sc;
+        for (const el of document.elementsFromPoint(cx, cy)) {
+          let a = el.closest ? el.closest("[data-rui-id]") : null;
+          while (a && !known.has(a.dataset.ruiId)) a = a.parentElement && a.parentElement.closest("[data-rui-id]");
+          if (a) { e.top = a.dataset.ruiId; break; }
+        }
+      }
+    }
     const activeQ = [...env.activeQueries];
     window.__rui = {
       layout, log: LOG.slice(), activeQueries: activeQ, rounds, zones, touchControls,
