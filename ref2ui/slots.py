@@ -226,7 +226,7 @@ def export_assets(ref_rgb, plate_rgb, scene, meas, params, outdir: Path, own_ass
         p = outdir / f"{sid}.png"
         method = None
         if own_assets and not n.get("protected"):
-            _cutout(u8, (x0, y0, x1, y1), p)
+            _cutout(u8, (x0, y0, x1, y1), p, kind=sk)
             method = "cutout"
         elif sk == "icon":
             sw = icons.stroke_width(ref_rgb, plate_rgb, (x0, y0, w, h))
@@ -339,17 +339,34 @@ def fit_sprite(src, size, out, pad=0):
     return {"crop": list(bb), "scale": round(f, 4), "size": [nw, nh]}
 
 
-def _cutout(u8, box, path):
+CUT_RING = 3          # Pixel um die Box, aus denen die Hintergrundfarbe geschätzt wird
+CUT_T0, CUT_T1 = 0.04, 0.16   # Farbabstand zum Hintergrund: darunter durchsichtig, darüber deckend
+
+
+def _cutout(u8, box, path, kind="icon"):
+    """Eigene Grafik 1:1 ausschneiden.
+
+    Flächen (decor, background, ...) bleiben deckend: die Box enthält genau die Pixel des Originals.
+    Icons werden vom Hintergrund freigestellt: Hintergrundfarbe aus einem Ring um die Box, Deckung aus dem
+    Farbabstand (weiche Kante), Farbe entmischt (pix = a*fg + (1-a)*bg), damit kein Hintergrund-Saum bleibt."""
     x0, y0, x1, y1 = box
     sub = u8[y0:y1, x0:x1].copy()
-    mask = np.zeros(sub.shape[:2], np.uint8)
-    h, w = mask.shape
-    if w > 8 and h > 8:
-        bgd, fgd = np.zeros((1, 65), np.float64), np.zeros((1, 65), np.float64)
-        cv2.setRNGSeed(config.FIT_SEED)
-        cv2.grabCut(sub, mask, (2, 2, w - 4, h - 4), bgd, fgd, 4, cv2.GC_INIT_WITH_RECT)
-        alpha = np.where((mask == cv2.GC_FGD) | (mask == cv2.GC_PR_FGD), 255, 0).astype(np.uint8)
-        alpha = cv2.GaussianBlur(alpha, (0, 0), 0.7)
-    else:
-        alpha = np.full(sub.shape[:2], 255, np.uint8)
-    Image.fromarray(np.dstack([sub, alpha])).save(path)
+    h, w = sub.shape[:2]
+    if kind != "icon" or w < 4 or h < 4:
+        alpha = np.full((h, w), 255, np.uint8)
+        Image.fromarray(np.dstack([sub, alpha])).save(path)
+        return
+    H, W = u8.shape[:2]
+    X0, Y0, X1, Y1 = max(0, x0 - CUT_RING), max(0, y0 - CUT_RING), min(W, x1 + CUT_RING), min(H, y1 + CUT_RING)
+    big = u8[Y0:Y1, X0:X1].astype(np.float32) / 255
+    ring = np.ones(big.shape[:2], bool)
+    ring[y0 - Y0:y1 - Y0, x0 - X0:x1 - X0] = False
+    edge = np.concatenate([sub[:1].reshape(-1, 3), sub[-1:].reshape(-1, 3), sub[:, :1].reshape(-1, 3), sub[:, -1:].reshape(-1, 3)]).astype(np.float32) / 255
+    samples = np.concatenate([big[ring], edge]) if ring.any() else edge
+    bg = np.median(samples, axis=0)
+    f = sub.astype(np.float32) / 255
+    dist = np.sqrt(((f - bg) ** 2).sum(axis=2))
+    a = np.clip((dist - CUT_T0) / (CUT_T1 - CUT_T0), 0, 1)
+    fg = np.where(a[..., None] > 0.02, (f - (1 - a[..., None]) * bg) / np.maximum(a[..., None], 0.02), f)
+    out = np.dstack([np.clip(fg, 0, 1) * 255, a * 255]).round().astype(np.uint8)
+    Image.fromarray(out, "RGBA").save(path)

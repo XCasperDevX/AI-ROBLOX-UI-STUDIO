@@ -211,3 +211,18 @@ def test_prompts_silhouette_finds_notch():
     poly = prompts.silhouette(g, [40, 30, 120, 60])
     assert poly and len(poly) >= 6
     assert prompts.silhouette(np.full((120, 200), 0.1, np.float32), [40, 30, 120, 60]) is None
+
+
+def test_cutout_icon_mattes_background(tmp_path):
+    import pytest
+    pytest.importorskip("cv2")
+    import numpy as np
+    from PIL import Image
+    from ref2ui.slots import _cutout
+    u8 = np.full((40, 40, 3), 30, np.uint8)
+    u8[15:25, 15:25] = (230, 150, 40)
+    _cutout(u8, (10, 10, 30, 30), tmp_path / "i.png", kind="icon")
+    a = np.asarray(Image.open(tmp_path / "i.png"))
+    assert a[10, 10, 3] == 255 and a[0, 0, 3] == 0
+    _cutout(u8, (10, 10, 30, 30), tmp_path / "d.png", kind="decor")
+    assert np.asarray(Image.open(tmp_path / "d.png"))[..., 3].min() == 255

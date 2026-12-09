@@ -118,6 +118,76 @@ def heat(gray, box):
     return im.resize(HEAT, Image.BOX)
 
 
+FLOW_CELLS = (6, 2)   # Zellen für Strichrichtungs-Pfeile
+FLOW_MIN = 0.25       # Mindest-Kohärenz, sonst kein Pfeil (keine klare Richtung)
+SPOTS_MAX = 10        # höchstens so viele Licht-Punkte je Teil
+SPOT_Z = 4.0          # Licht-Punkt: Hochpass > SPOT_Z * MAD
+FLOW_COL = (255, 230, 0)
+SPOT_COL = (255, 120, 0)
+
+
+def texture_map(gray, box, ink_boxes=()):
+    """Gemessene Textur als Zeichnung: Strichrichtung je Zelle (Strukturtensor) und die hellsten Lichtpunkte.
+
+    Nur Richtungen und Lagen, keine Pixel aus dem Original. Koordinaten relativ zur Box (0..1)."""
+    import numpy as np
+    try:
+        import cv2
+    except ImportError:
+        return {"flow": [], "spots": [], "angle": None}
+    x, y, w, h = box
+    a = gray[max(0, y):y + h, max(0, x):x + w].astype(np.float32)
+    if a.shape[0] < 16 or a.shape[1] < 16:
+        return {"flow": [], "spots": [], "angle": None}
+    hp = a - cv2.GaussianBlur(a, (0, 0), 3)
+    keep = np.ones_like(hp, bool)
+    B = 5
+    keep[:B], keep[-B:], keep[:, :B], keep[:, -B:] = False, False, False, False
+    for ix, iy, iw, ih in ink_boxes:  # Schrift zählt nicht zur Textur
+        if ix + iw < x or iy + ih < y or ix > x + w or iy > y + h:
+            continue
+        keep[max(0, iy - y - 6):max(0, iy - y + ih + 6), max(0, ix - x - 6):max(0, ix - x + iw + 6)] = False
+    hp = np.where(keep, hp, 0).astype(np.float32)
+    gx = cv2.Sobel(hp, cv2.CV_32F, 1, 0, ksize=3)
+    gy = cv2.Sobel(hp, cv2.CV_32F, 0, 1, ksize=3)
+    flow, angles = [], []
+    cx_n, cy_n = FLOW_CELLS
+    for j in range(cy_n):
+        for i in range(cx_n):
+            ys, xs = slice(j * h // cy_n, (j + 1) * h // cy_n), slice(i * w // cx_n, (i + 1) * w // cx_n)
+            if keep[ys, xs].mean() < 0.5:
+                continue
+            jxx, jyy, jxy = (gx[ys, xs] ** 2).sum(), (gy[ys, xs] ** 2).sum(), (gx[ys, xs] * gy[ys, xs]).sum()
+            coh = np.sqrt((jxx - jyy) ** 2 + 4 * jxy ** 2) / max(jxx + jyy, 1e-9)
+            if coh < FLOW_MIN:
+                continue
+            # Gradient-Hauptrichtung + 90° = Strichrichtung; Bildkoordinaten (y nach unten)
+            ang = 0.5 * np.arctan2(2 * jxy, jxx - jyy) + np.pi / 2
+            angles.append((ang, coh))
+            flow.append([(i + 0.5) / cx_n, (j + 0.5) / cy_n, float(ang), float(coh)])
+    angle = None
+    if len(angles) >= 3:  # Gesamtrichtung nur, wenn mehrere Zellen übereinstimmend messbar sind
+        c = sum(np.cos(2 * t) * k for t, k in angles); s_ = sum(np.sin(2 * t) * k for t, k in angles)
+        angle = float(np.degrees(-0.5 * np.arctan2(s_, c))) % 180  # 0 = waagrecht, 45 = nach rechts oben
+    v = hp[keep]
+    mad = float(np.median(np.abs(v - np.median(v)))) * 1.4826 + 1e-6 if v.size else 1.0
+    loc = (hp == cv2.dilate(hp, np.ones((9, 9), np.uint8))) & (hp > SPOT_Z * mad)
+    ys, xs = np.nonzero(loc)
+    order = np.argsort(-hp[ys, xs])[:SPOTS_MAX]
+    spots = [[float(xs[k]) / w, float(ys[k]) / h] for k in order]
+    return {"flow": flow, "spots": spots, "angle": angle}
+
+
+def _angle_words(a):
+    if a is None:
+        return ""
+    if a < 15 or a > 165:
+        return "texture strokes run horizontally"
+    if 75 < a < 105:
+        return "texture strokes run vertically"
+    return f"texture strokes run diagonally at about {round(a / 5) * 5:.0f} degrees, " + ("rising to the right" if a < 90 else "falling to the right")
+
+
 def collect(run: Path, only=None):
     slots = json.loads((run / "assets" / "slots.json").read_text(encoding="utf8"))
     meas = json.loads((run / "work" / "measure.json").read_text(encoding="utf8"))
@@ -137,6 +207,7 @@ def collect(run: Path, only=None):
         items.append({"id": s["id"], "box": s["box"], "desc": s.get("prompt", ""), "palette": s.get("palette") or m.get("palette") or [],
                       "material": material.grain(ref, material._region(ref.shape, s["box"])), "edge": edge_words(gray, s["box"]),
                       "shape": silhouette(gray, s["box"], inks), "heat": heat(gray, s["box"]),
+                      "texture": texture_map(gray, s["box"], inks),
                       "placeholder": run / s["file"]})
     return items
 
@@ -200,12 +271,29 @@ def write(run, out=None, only=None):
         d.rectangle([x - 1, y - 1, x + w, y + h], outline=(255, 255, 255))
         if pts:
             d.line(pts + pts[:1], fill=OUTLINE, width=3)
+        tex = it.get("texture") or {}
+        import math
+        for fx, fy, ang, coh in tex.get("flow", []):
+            cx, cy = x + fx * w, y + fy * h
+            L = min(w / FLOW_CELLS[0], h / FLOW_CELLS[1]) * 0.35 * (0.6 + 0.4 * coh)
+            dx, dy = math.cos(ang) * L, math.sin(ang) * L
+            if dx < 0:
+                dx, dy = -dx, -dy
+            d.line([(cx - dx, cy - dy), (cx + dx, cy + dy)], fill=FLOW_COL, width=2)
+            hx, hy = cx + dx, cy + dy
+            for t in (2.6, -2.6):
+                d.line([(hx, hy), (hx + math.cos(math.atan2(dy, dx) + t) * 8, hy + math.sin(math.atan2(dy, dx) + t) * 8)], fill=FLOW_COL, width=2)
+        for fx, fy in tex.get("spots", []):
+            cx, cy = x + fx * w, y + fy * h
+            d.ellipse([cx - 5, cy - 5, cx + 5, cy + 5], outline=SPOT_COL, width=2)
         d.text((x + 4, y + 4), str(i), fill=(255, 255, 0))
-        layout["items"].append({"id": it["id"], "rect": r, "slice": None, "desc": it["desc"]})
+        layout["items"].append({"id": it["id"], "rect": r, "slice": None, "desc": it["desc"], "shape": it.get("shape")})
         pal = ", ".join(it["palette"][:4]) or "as in the placeholder"
         lines.append(f"{i}. {it['desc']}. Size on the sheet {w}x{h} px (aspect {it['box'][2] / max(1, it['box'][3]):.2f}:1, "
                      f"final in game {it['box'][2]}x{it['box'][3]} px). Colours {pal}. Surface: {_surface_words(it['material'])}."
-                     + (f" Edge: {it['edge']['words']}." if it.get("edge", {}).get("words") else ""))
+                     + (f" Edge: {it['edge']['words']}." if it.get("edge", {}).get("words") else "")
+                     + (f" Texture: {_angle_words((it.get('texture') or {}).get('angle'))}." if (it.get("texture") or {}).get("angle") is not None else "")
+                     + ("" if it.get("shape") else " Shape: plain rectangle filling the white box unless the description names notches."))
     ref.save(out / "sheet.ref.png")
     (out / "sheet.layout.json").write_text(json.dumps(layout, indent=1, ensure_ascii=False), encoding="utf8")
     prompt = (
@@ -218,6 +306,8 @@ def write(run, out=None, only=None):
         " Cyan outlines mark the exact silhouette of an asset (notches, cut corners, frayed or torn sides): follow them"
         " precisely, but do not draw the cyan line itself; the white rectangle is only the bounding box. Inside each"
         " placeholder the brightness distribution is measured: keep the bright and dark zones where they are."
+        " Yellow arrows show the measured direction of the texture strokes, orange circles the brightest scratches and"
+        " highlights: paint the texture following them, but do not draw the arrows or circles."
         " Keep the style restrained, flat and matte like the placeholders: do NOT add frames, borders, bevels, chamfered"
         " corners, rivets, gems, ornaments or emblems unless an asset below asks for them, and keep any listed emblem as"
         " faint as described.\n\nAssets:\n" + "\n".join(lines))
@@ -244,6 +334,24 @@ def place(run, sheet, layout=None):
         if not src.exists() or it["id"] not in slots:
             continue
         _, _, w, h = slots[it["id"]]["box"]
-        fit_sprite(src, (w * 2, h * 2), run / "assets" / f"{it['id']}.png")
+        dst = run / "assets" / f"{it['id']}.png"
+        fit_sprite(src, (w * 2, h * 2), dst)
+        if it.get("shape"):
+            clip(dst, it["shape"])
         done.append(it["id"])
     return done
+
+
+def clip(path, shape):
+    """Gemessenen Umriss erzwingen: alles ausserhalb des Polygons wird durchsichtig (Kante 1 px weich)."""
+    from PIL import ImageFilter
+    with Image.open(path) as im:
+        im = im.convert("RGBA")
+    w, h = im.size
+    m = Image.new("L", (w * 4, h * 4), 0)
+    ImageDraw.Draw(m).polygon([(px * w * 4, py * h * 4) for px, py in shape], fill=255)
+    m = m.resize((w, h), Image.LANCZOS).filter(ImageFilter.GaussianBlur(0.5))
+    from PIL import ImageChops
+    im.putalpha(ImageChops.multiply(im.getchannel("A"), m))
+    im.save(path)
+    return path
