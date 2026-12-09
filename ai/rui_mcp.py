@@ -48,8 +48,11 @@ TOOLS = [
                                          "{op:'json',pointer,value}. Bei einem Fehler wird nichts gespeichert.",
      "inputSchema": {"type": "object", "properties": {"path": S, "ops": {"type": "array", "items": {"type": "object"}}},
                      "required": ["path", "ops"]}},
-    {"name": "rui_validate", "description": "Dokument gegen Schema, Roblox API Registry und Designregeln pruefen.",
-     "inputSchema": {"type": "object", "properties": {"path": S}, "required": ["path"]}},
+    {"name": "rui_validate", "description": "Dokument gegen Schema, Roblox API Registry und Designregeln pruefen. policy=true: zusaetzlich Regel-Hinweise P1-P7 "
+                                            "(Zufallskaeufe, Preis, Schliessen, Countdown, externe Verweise, Handel, Freitext; Elemente brauchen dafuer role).",
+     "inputSchema": {"type": "object", "properties": {"path": S, "policy": {"type": "boolean"},
+                                                      "into": {"type": "string", "description": "Spielprojekt (Abschaltungen aus rui.project.json policy.disable)"}},
+                     "required": ["path"]}},
     {"name": "rui_render", "description": "Vorschau-Bilder wie in Roblox (eigener, gegen Studio vermessener Renderer). "
                                           "devices: desktop, laptop, tablet, phone, phone-small, iphone16pro oder 'WxH[-touch]'. "
                                           "play=true zeigt Topbar/Insets, zones=true die CoreGui-Sperrzonen.",
@@ -211,7 +214,7 @@ class Session:
             core.live(self.thread(a), r["path"], focus=next((i for i in ids if i), None), note=f"{len(r['applied'])} Aenderung(en)")
             return r, []
         if name == "rui_validate":
-            return core.validate(a["path"]), []
+            return core.validate(a["path"], bool(a.get("policy")), a.get("into")), []
         if name == "rui_render":
             r = core.render(a["path"], a.get("devices"), a.get("theme"), bool(a.get("play")), bool(a.get("zones")), a.get("press"))
             imgs = [{"type": "image", "data": core.image_b64(i["out"]), "mimeType": "image/png"} for i in r["images"]]

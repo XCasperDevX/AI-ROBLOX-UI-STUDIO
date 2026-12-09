@@ -173,3 +173,19 @@ Farben, Schriften, Abstände und Themes eines Spiels stehen in einer Datei `desi
 - W12 schlägt ein Token vor, wenn ein fester Wert (Farbe, Schrift, UDim) genau einem Token entspricht.
 - **Komponenten** (`components` in der Design-Datei): typisierte Eingaben, Varianten (Tags), ein Teilbaum. Ein Knoten benutzt sie mit `"component": {"name", "variant", "props"}`. Vorschau und Validator setzen sie ein (Fehler V13), der React-Export erzeugt je Komponente ein Modul in `_Design` (`Design.Components.<Name>`), die UIs rufen es auf.
 - `python ai/rui.py design gallery <design|dok>`: jede Komponente in jeder Variante und jedem Theme als Bild (`out/gallery/<name>/galerie.png`).
+
+## Regel-Prüfungen P1–P7 (Zufallskäufe, Dark Patterns, Region)
+
+`python ai/rui.py validate <dok> --policy [--into <projekt>]` (MCP: `rui_validate` mit `policy: true`) prüft zusätzlich bekannte Muster gegen Roblox-Regeln und gegen unfaire Gestaltung. Elemente bekommen dafür eine Rolle (`role`): `purchase`, `randomPurchase`, `odds`, `close`, `timer`, `externalLink`, `tradeConfirm`, `privateInput`.
+
+| Regel | Prüft |
+|---|---|
+| P1 | Zufallskauf: Chancen-Anzeige (`role: odds`, Prozent oder Knopf „Info“/„Details“) und Ausblenden über eine externe Variable mit `policy: ArePaidRandomItemsRestricted` |
+| P2 | Kauf-Element zeigt Preis und erkennbare Währung (Symbol oder Kennung) |
+| P3 | Schliessen-Knopf auf jedem Touch-Testbildschirm mindestens 44 px und bedienbar |
+| P4 | Countdown (`role: timer`) an eine externe Variable gebunden |
+| P5 | Web-Adressen und Hinweise auf andere Plattformen, `role: externalLink` |
+| P6 | Handel: beide Seiten als Liste, Bestätigung an einen Spiel-Zustand gebunden, Variable mit `policy: IsPaidItemTradingAllowed` |
+| P7 | TextBox: Inhalt serverseitig filtern (steht im Vertrag unter `filterText`), ausser `role: privateInput` |
+
+Jeder Fund nennt Regel, Element und Vorschlag. Eine Regel lässt sich pro Spielprojekt mit Begründung abschalten (`rui.project.json` → `policy.disable`); der Bericht zeigt die Abschaltung und wie viele Funde sie verdeckt. Jede Regel nennt Quelle und Datum des letzten Abgleichs (`POLICY_RULES` in `schema/validate.py`). Das sind Hinweise, keine Rechtsprüfung.

@@ -6,7 +6,7 @@ Gleiche Funktionen wie der MCP-Server. Ausgabe als JSON (ausser guide).
   python ai/rui.py guide                                   Arbeitsablauf und Designregeln
   python ai/rui.py docs                                    Dokumente und Vorlagen
   python ai/rui.py new <Name> [--template blank|<pfad>]    neues Dokument in documents/
-  python ai/rui.py validate <dok.json>                     pruefen (Exit-Code 1 bei Fehlern)
+  python ai/rui.py validate <dok.json> [--policy [--into <Spielprojekt>]]                     pruefen (Exit-Code 1 bei Fehlern)
   python ai/rui.py patch <dok.json> '<ops-json>'           gezielte Aenderungen (siehe guide)
   python ai/rui.py render <dok.json> [--devices desktop,phone] [--theme theme-light] [--play] [--zones] [--press id]
   python ai/rui.py assets status <dok.json> [--into <Spielprojekt>]       Bilder: Datei, Hash, Upload, Pruefstatus
@@ -39,7 +39,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rui_core as core  # noqa: E402
 
-FLAGS = {"play", "zones", "done", "debug-ids", "fail-on-contract-change", "yes"}
+FLAGS = {"policy", "play", "zones", "done", "debug-ids", "fail-on-contract-change", "yes"}
 
 
 def parse(argv):
@@ -103,7 +103,7 @@ def main(argv):
             text = sys.stdin.read() if src == "-" else open(src, encoding="utf-8").read()
             r = core.write(pos[0], text)
         elif cmd == "validate":
-            r = core.validate(pos[0])
+            r = core.validate(pos[0], bool(opt.get("policy")), opt.get("into"))
         elif cmd == "patch":
             r = core.patch(pos[0], json.loads(pos[1] if len(pos) > 1 else sys.stdin.read()))
         elif cmd == "render":

@@ -18,6 +18,7 @@ Du baust **native Roblox-UIs**, keine Webseiten. Du schreibst dafür ein **Roblo
 | 8b. Vor dem Fertigmelden alle Lagen ansehen: leere und extreme Daten, Pseudo-Sprache (+40 % Text), alle Themes | `rui_matrix` | `python ai/rui.py matrix <dok>` (Seite unter `out/matrix/`) |
 | 8c. Bei Änderungen an einem bestehenden Dokument: was hat sich sichtbar geändert? | `rui_diff` | `python ai/rui.py diff <dok>` (gegen den letzten Git-Stand) |
 | 8d. Bilder: erzeugen (zeigt ohne `--yes` nur Plan und Kosten), zu Roblox hochladen, Moderation prüfen | `rui_assets` (`status`, `generate`, `upload`, `moderation`) | `python ai/rui.py assets status <dok> --into <projekt>`, `assets generate <dok>`, `assets upload <dok> --into <projekt>` |
+| 8e. Bei Kauf, Zufallskauf, Handel, Countdown, Schliessen oder Texteingabe: `role` setzen und die Regel-Hinweise P1–P7 beheben | `rui_validate` mit `policy: true` | `python ai/rui.py validate <dok> --policy` |
 | 9. Export nur, wenn die Person es will | `rui_export` | `python ai/rui.py export <dok> --format instances` |
 | 9b. In Roblox Studio prüfen (wenn das Studio-Plugin verbunden ist) | `rui_studio` `status`, dann `import`, `measure` | `python ai/rui.py studio status`, `studio import <dok>`, `studio measure` |
 | 10. Fertig melden | `rui_live` mit `done: true` | `python ai/rui.py live --thread "..." --done` |

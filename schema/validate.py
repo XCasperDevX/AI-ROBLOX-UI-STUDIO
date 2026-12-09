@@ -32,6 +32,8 @@ Regeln
   W11 fireSignal ohne Abschnitt signals: Vertrag zum Spiel ist untypisiert (Uebergangsregel)
   V12 Import: Design-Datei (imports) fehlt/ungueltig, StyleSheet-id doppelt, themes an zwei Stellen
   W12 fester Wert (Color3, Font, UDim) statt eines Tokens mit genau diesem Wert
+  P1-P7 Regel-Pruefungen (nur mit rui validate --policy): Zufallskaeufe, Preis, Schliessen, Countdown,
+      externe Verweise, Handel, Freitext; siehe POLICY_RULES
   W13 Instanz-Budget: mehr als 1500 Instanzen pro UI (Listen mit Mock-Daten gezaehlt) oder mehr als 25 pro Listeneintrag
   W10 Geschwister ohne Layout ueberlappen sich mit gleichem ZIndex, eines deckt: Stapelung haengt nur an der Reihenfolge im Baum
 """
@@ -157,6 +159,8 @@ class Ctx:
         self.active_queries = None  # None = statische Pruefung, jede Query kann aktiv sein
         self.errors, self.warnings = [], []
         self.stats = {}
+        self.policy = []
+        self.rule_list, self.theme0 = [], None
         self.nodes, self.parent = {}, {}
         self.screens = doc.get("screens") or [doc["root"]]
         for screen in self.screens:
@@ -537,6 +541,7 @@ def semantic(ctx):
         if s.get("rules") and s["id"] not in active and s["id"] not in ctx.imported:
             ctx.warn("W8", f"StyleSheet '{s['id']}' hat Regeln, ist aber nicht verlinkt (styleLink fehlt?): keine Regel wirkt")
     rule_list = [(s, r, rule_complex.get(r["id"], [])) for s, r, _ in all_rules if s["id"] in active]
+    ctx.rule_list, ctx.theme0 = rule_list, themes[0]
     design_checks(ctx, rule_list, themes)
     token_hints(ctx, themes[0])
     instance_budget(ctx)
@@ -546,6 +551,185 @@ def semantic(ctx):
     # doppelte Meldungen entfernen, Reihenfolge behalten
     ctx.errors = list(dict.fromkeys(ctx.errors))
     ctx.warnings = list(dict.fromkeys(ctx.warnings))
+
+
+# ---------------------------------------------------------------- P1-P7 Regel-Pruefungen (Ausbaustufe 15)
+# Jede Regel nennt Quelle und Datum des letzten Abgleichs mit dem Wortlaut bei Roblox. Roblox aendert Regeln:
+# vor einer Aenderung hier die Quelle neu lesen und das Datum nachfuehren.
+POLICY_RULES = {
+    "P1": {"title": "Zufallskaeufe: Chancen vor dem Kauf, Sperre ueber PolicyService",
+           "source": "https://create.roblox.com/docs/production/monetization/paid-random-items", "checked": "2026-12-09"},
+    "P2": {"title": "Preisklarheit: Preis und Waehrung am Kauf-Element", "source": "https://create.roblox.com/docs/production/monetization/virtual-items", "checked": "2026-12-09"},
+    "P3": {"title": "Schliessen: mindestens 44 px Touch-Ziel, bedienbar", "source": "Leitfaden des Projekts (Touch-Ziel 44 px)", "checked": "2026-12-09"},
+    "P4": {"title": "Countdown nur aus dem Spiel (kein kuenstlicher Zeitdruck)", "source": "Leitfaden des Projekts (Dark Patterns)", "checked": "2026-12-09"},
+    "P5": {"title": "Externe Verweise (Web-Adressen, andere Plattformen)",
+           "source": "https://create.roblox.com/docs/reference/engine/classes/PolicyService (AllowedExternalLinkReferences ist ein Altfeld und immer leer)", "checked": "2026-12-09"},
+    "P6": {"title": "Handel: beide Seiten sichtbar, Sperre nach Aenderung, IsPaidItemTradingAllowed",
+           "source": "https://create.roblox.com/docs/production/monetization/paid-random-items (IsPaidItemTradingAllowed)", "checked": "2026-12-09"},
+    "P7": {"title": "Freitext: TextBox-Inhalt serverseitig filtern (TextService)", "source": "https://create.roblox.com/docs/ui/text-filtering", "checked": "2026-12-09"},
+}
+URL_RE = re.compile(r"(https?://|www\.|\b[a-z0-9-]+\.(com|gg|net|org|io|tv|me)\b|discord|youtube|tiktok|twitter|instagram|twitch|snapchat|facebook)", re.I)
+CURRENCY_RE = re.compile(r"(R\$|robux|\bcoins?\b|\bgems?\b|muenzen|münzen|\$)", re.I)
+
+
+def _texts(n):
+    """Alle Texte eines Knotens: (literal, gebunden)."""
+    t = n.get("properties", {}).get("Text")
+    if isinstance(t, str):
+        return [t], False
+    if isinstance(t, dict) and t.get("$type") == "LocalizedString":
+        return [t.get("source", "")] + list((t.get("translations") or {}).values()), False
+    if isinstance(t, dict) and "$state" in t:
+        return [t.get("format", "")], True
+    return [], False
+
+
+def _subtree(n):
+    return [x for x, _ in walk(n)]
+
+
+def _policy_vars(ctx, key):
+    out = []
+    for name, v in ctx.doc.get("state", {}).get("variables", {}).items():
+        if v.get("policy") == key and v.get("source") == "external":
+            out.append(name)
+    return out
+
+
+def _bound_to(n, names, props=("Visible", "Interactable", "Active", "Enabled")):
+    for k in props:
+        v = n.get("properties", {}).get(k)
+        if isinstance(v, dict) and str(v.get("$state", "")).split(".")[0] in names:
+            return True
+    return False
+
+
+def policy_checks(ctx, disabled=None):
+    """P1-P7. Funde landen in ctx.policy als {rule, element, message, suggestion}."""
+    disabled = disabled or {}
+    found = []
+
+    def add(rule, node, msg, sug):
+        found.append({"rule": rule, "element": node["id"] if node else None, "message": msg, "suggestion": sug})
+
+    nodes = list(ctx.nodes.values())
+    by_role = {}
+    for n in nodes:
+        if n.get("role"):
+            by_role.setdefault(n["role"], []).append(n)
+
+    def ancestors(n):
+        out = []
+        while ctx.parent.get(n["id"]) is not None:
+            n = ctx.parent[n["id"]]
+            out.append(n)
+        return out
+
+    # P1 Zufallskaeufe
+    rp = by_role.get("randomPurchase", [])
+    if rp:
+        restricted = _policy_vars(ctx, "ArePaidRandomItemsRestricted")
+        odds = by_role.get("odds", [])
+        for n in rp:
+            if not odds:
+                add("P1", n, "Zufallskauf ohne Chancen-Anzeige (role odds)",
+                    "Alle moeglichen Ergebnisse mit Wahrscheinlichkeit in Prozent vor dem Kauf zeigen, z. B. Liste oder Knopf 'Info'/'Details' (ein (i)-Symbol allein reicht nicht)")
+            if not restricted:
+                add("P1", n, "keine externe Variable mit policy ArePaidRandomItemsRestricted",
+                    "Variable mit source external und policy ArePaidRandomItemsRestricted anlegen; das Spiel liest sie aus PolicyService")
+            elif not any(_bound_to(x, restricted) for x in [n] + ancestors(n)):
+                add("P1", n, f"Zufallskauf wird bei {', '.join(restricted)} nicht ausgeblendet oder gesperrt",
+                    f"Visible oder Interactable des Elements (oder eines Elternteils) an {restricted[0]} binden (map: true -> false)")
+        for o in odds:
+            texts, bound = [], False
+            for x in _subtree(o):
+                t, b = _texts(x)
+                texts += t
+                bound = bound or b
+            if not bound and not any("%" in t for t in texts) and not any(k in " ".join(texts).lower() for k in ("info", "details", "chance", "odds")):
+                add("P1", o, "Chancen-Anzeige ohne Prozentwerte und ohne Beschriftung 'Info'/'Details'",
+                    "Chancen als Prozent anzeigen (Summe 100 %) oder einen beschrifteten Knopf zur Liste")
+
+    # P2 Preisklarheit
+    for n in by_role.get("purchase", []) + rp:
+        texts, bound, icon = [], False, False
+        for x in _subtree(n):
+            t, b = _texts(x)
+            texts += t
+            bound = bound or b
+            icon = icon or x["className"] in ("ImageLabel", "ImageButton") and x is not n
+        joined = " ".join(texts)
+        has_price = bound or bool(re.search(r"\d", joined))
+        if not has_price:
+            add("P2", n, "Kauf-Element zeigt keinen Preis", "Preis als Text im Knopf oder direkt daneben (an die Preis-Variable gebunden)")
+        if not icon and not CURRENCY_RE.search(joined):
+            add("P2", n, "Waehrung nicht erkennbar", "Waehrungs-Symbol (ImageLabel) oder Kennung wie R$ neben den Preis setzen; Robux und Spielwaehrung muessen unterscheidbar sein")
+
+    # P3 Schliessen
+    closes = by_role.get("close", [])
+    if closes:
+        tv = [vp for vp in (ctx.profile or {}).get("viewports", []) if vp.get("input") == "Touch"]
+        sizes = {}
+        for vp in tv:
+            ctx.active_queries = set()
+            lay = Layout(ctx, ctx.rule_list, ctx.theme0, vp)
+            for sg in ctx.screens:
+                lay.screen(sg)
+            for x, r, _ in lay.rects:
+                if x.get("role") == "close":
+                    sizes.setdefault(x["id"], []).append((min(r[2], r[3]), vp["id"]))
+        ctx.active_queries = None
+        for n in closes:
+            small = [f"{s:.0f} px auf {v}" for s, v in sizes.get(n["id"], []) if s < 44]
+            if small:
+                add("P3", n, "Schliessen-Knopf kleiner als 44 px: " + ", ".join(small[:3]),
+                    "Size mindestens 44x44 px (auch auf dem Telefon) oder eine unsichtbare groessere Trefferflaeche")
+            if not is_interactive(ctx, n) or not n.get("events"):
+                add("P3", n, "Schliessen-Element ist nicht bedienbar (kein Knopf oder kein Event)", "ImageButton/TextButton mit Activated -> Schliessen-Action")
+
+    # P4 Countdown
+    variables = ctx.doc.get("state", {}).get("variables", {})
+    for n in by_role.get("timer", []):
+        t = n.get("properties", {}).get("Text")
+        root = str(t.get("$state", "")).split(".")[0] if isinstance(t, dict) else None
+        if not root or variables.get(root, {}).get("source") != "external":
+            add("P4", n, "Countdown ist nicht an eine externe Variable gebunden",
+                "Text an eine Variable mit source external binden; die Zeit kommt vom Spiel (Server), nicht aus der UI")
+
+    # P5 Externe Verweise
+    for n in nodes:
+        texts, _ = _texts(n)
+        hit = next((m.group(0) for t in texts for m in [URL_RE.search(t or "")] if m), None)
+        if hit or n.get("role") == "externalLink":
+            add("P5", n, f"Verweis nach aussen ('{hit}')" if hit else "Element mit role externalLink",
+                "Verweise auf Webseiten oder andere Plattformen sind nur eingeschraenkt erlaubt; Regeln bei Roblox pruefen oder entfernen")
+
+    # P6 Handel
+    tc = by_role.get("tradeConfirm", [])
+    if tc:
+        allowed = _policy_vars(ctx, "IsPaidItemTradingAllowed")
+        for n in tc:
+            if not allowed:
+                add("P6", n, "keine externe Variable mit policy IsPaidItemTradingAllowed",
+                    "Variable (source external, policy IsPaidItemTradingAllowed) anlegen und den Handel damit sperren")
+            if not _bound_to(n, [k for k, v in variables.items() if v.get("source") == "external"], ("Interactable", "Active", "Visible")):
+                add("P6", n, "Bestaetigung ist nicht an einen Spiel-Zustand gebunden",
+                    "Interactable an eine externe Variable binden (z. B. kurz gesperrt, wenn sich das Angebot geaendert hat), damit eine zweite Bestaetigung noetig ist")
+            lists = [x for x in nodes if "repeat" in x]
+            if len(lists) < 2:
+                add("P6", n, "Handel zeigt nicht beide Seiten als Liste", "eigene und fremde Angebote je als vollstaendige Liste anzeigen")
+
+    # P7 Freitext
+    for n in nodes:
+        if n["className"] == "TextBox" and n.get("role") != "privateInput":
+            add("P7", n, "TextBox: andere Spieler koennten den Text sehen", "Text im Spiel serverseitig filtern (TextService:FilterStringAsync); steht im Vertrag unter filterText")
+
+    active, off = [], []
+    for f in found:
+        (off if f["rule"] in disabled else active).append(f)
+    ctx.policy = active
+    ctx.policy_disabled = [{"rule": r, "reason": disabled[r], "suppressed": sum(1 for f in off if f["rule"] == r)} for r in sorted(disabled)]
+    return active
 
 
 # ---------------------------------------------------------------- W13 Instanz-Budget

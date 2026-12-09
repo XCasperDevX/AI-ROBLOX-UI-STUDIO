@@ -215,7 +215,7 @@ def write(path, document):
     return {"path": rel(p), "written": True, **validate(rel(p))}
 
 
-def validate(path):
+def validate(path, policy=False, into=None):
     import jsonschema
     p = resolve(path)
     try:
@@ -228,6 +228,7 @@ def validate(path):
             for e in jsonschema.Draft202012Validator(schema).iter_errors(doc)]
     warns = []
     stats = None
+    policy_report = None
     if not errs:
         doc, errs = _design().resolve(doc, p)
     if not errs:
@@ -236,8 +237,21 @@ def validate(path):
         v.semantic(ctx)
         errs, warns = ctx.errors, ctx.warnings
         stats = ctx.stats or None
-    return {"ok": not errs, "errors": errs, "warnings": warns, "instances": stats,
+        if policy:
+            disabled = {}
+            if into:
+                _, cfg = load_project(into)
+                disabled = {d["rule"]: d["reason"] for d in cfg.get("policy", {}).get("disable", [])}
+            v.policy_checks(ctx, disabled)
+            policy_report = {"findings": ctx.policy, "disabled": ctx.policy_disabled,
+                             "rules": v.POLICY_RULES,
+                             "note": "Hinweise, keine Rechtspruefung: ersetzt nicht das Lesen der aktuellen Roblox-Regeln."}
+    res = {"ok": not errs, "errors": errs, "warnings": warns, "instances": stats,
             "summary": ("OK" if not errs else f"{len(errs)} Fehler") + f", {len(warns)} Warnungen"}
+    if policy and policy_report is not None:
+        res["policy"] = policy_report
+        res["summary"] += f", {len(policy_report['findings'])} Regel-Hinweise (P)"
+    return res
 
 
 # ---------------------------------------------------------------- Rendern

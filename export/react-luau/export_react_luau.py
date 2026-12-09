@@ -1486,6 +1486,8 @@ class Exporter:
             entry = {"type": v["type"], "required": bool(v.get("required"))}
             if v.get("itemShape"):
                 entry["itemShape"] = dict(sorted(v["itemShape"].items()))
+            if v.get("policy"):
+                entry["policy"] = v["policy"]  # Wert kommt im Spiel aus PolicyService (Ausbaustufe 15)
             variables[name] = entry
         declared = self.doc.get("signals")
         signals = {}
@@ -1494,6 +1496,10 @@ class Exporter:
             signals[sig] = None if fields is None else dict(sorted(fields.items()))
         features = sorted(f"{f['id']}:{f['status']}" for f in self.doc.get("features", []) if f["status"] != "release")
         body = {"variables": variables, "signals": signals, "features": features}
+        # P7: Texteingaben, die andere Spieler sehen koennten, muss das Spiel serverseitig filtern
+        filt = sorted(n["name"] for n in self.nodes.values() if n["className"] == "TextBox" and n.get("role") != "privateInput")
+        if filt:
+            body["filterText"] = filt
         return {"hash": canonical_hash(body), **body}
 
     def gen_contract(self):
@@ -1509,6 +1515,8 @@ class Exporter:
             extra = ""
             if "itemShape" in v:
                 extra = ", itemShape = { " + ", ".join(f"{lkey(k)} = {lstr(t)}" for k, t in v["itemShape"].items()) + " }"
+            if "policy" in v:
+                extra += f", policy = {lstr(v['policy'])}"
             c.line(f"{lkey(name)} = {{ type = {lstr(v['type'])}, required = {'true' if v['required'] else 'false'}{extra} }},")
         c.dedent()
         c.line("},")
@@ -1522,6 +1530,9 @@ class Exporter:
         c.dedent()
         c.line("},")
         c.line("features = { " + ", ".join(lstr(f) for f in con["features"]) + " },")
+        if con.get("filterText"):
+            c.line("-- Diese TextBoxen: Text vor dem Anzeigen fuer andere serverseitig filtern (TextService:FilterStringAsync)")
+            c.line("filterText = { " + ", ".join(lstr(f) for f in con["filterText"]) + " },")
         c.dedent()
         c.line("}")
         return self.header("Contract.luau", "Vertrag zwischen UI und Spiel: Variablen, Signale, Beta-Features.") + "\n" + c.text()
