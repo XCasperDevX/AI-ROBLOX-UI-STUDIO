@@ -34,6 +34,19 @@ def write_markdown(r, path):
     for k, name in (("text", "davon Texte"), ("fill", "davon Flächen ohne Text")):
         if sc.get(k):
             L.append(f"| {name} | {pct(sc[k]['fidelity'])} | {sc[k]['mean_de']} |")
+    per = sc.get("perceptual") or {}
+    if per.get("summary"):
+        L.append("")
+        L.append("## Was das Auge sieht (je Element-Art)")
+        L.append("SSIM 1 = gleiche Struktur, dE = Farbabstand, Kanten = F1 der Kanten, Korn = Feinstruktur Nachbau/Original (1 = gleich).")
+        L.append("")
+        L.append("| Art | Anzahl | SSIM | dE | Kanten | Korn | Wert |")
+        L.append("|---|---|---|---|---|---|---|")
+        for k, v in per["summary"].items():
+            L.append(f"| {k} | {v['count']} | {v['ssim']:.2f} | {v['de']:.1f} | {v['edge_f1']:.2f} | {v['grain']:.2f} | {v['score']:.2f} |")
+        worst = sorted(per["nodes"].items(), key=lambda kv: kv[1]["score"])[:10]
+        L.append("")
+        L.append("Schwächste Elemente: " + ", ".join(f"{k} ({v['score']:.2f}{', zu glatt' if v['grain'] < 0.5 and v['grain_img'] < v['grain_ref'] else ''})" for k, v in worst))
     L.append("")
     L.append(f"Geometrie: Median {sc['geometry_px']} px, Mittel {sc['geometry_px_mean']} px (Tintenbox der Texte, Kanten der Flächen).")
     L.append("")

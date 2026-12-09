@@ -36,6 +36,11 @@ def main(argv=None):
     rf.add_argument("out")
     rf.add_argument("--rounds", type=int, default=3)
     rf.add_argument("--prompt", action="store_true", help="nur den Auftrag der nächsten Runde ausgeben (ohne API)")
+    ins = sub.add_parser("inspect", help="Visueller Mess-Test für Elemente eines fertigen Laufs")
+    ins.add_argument("run")
+    ins.add_argument("--node", action="append", default=[])
+    ins.add_argument("--box", action="append", default=[], help="x,y,w,h in Pixeln des normalisierten Bildes")
+    ins.add_argument("--out")
     v = sub.add_parser("validate")
     v.add_argument("scene")
     a = ap.parse_args(argv)
@@ -73,6 +78,10 @@ def main(argv=None):
             return 0
         res = refine.refine(a.image, a.out, a.rounds)
         print(json.dumps(res, ensure_ascii=False))
+        return 0
+    if a.cmd == "inspect":
+        from . import inspect as insp
+        print(insp.render(a.run, a.node, [b.split(",") for b in a.box], a.out))
         return 0
     if a.cmd == "validate":
         from . import vision

@@ -126,6 +126,10 @@ def evaluate(ref, fit_img, prev, scene, params, ignore, out, final_is_export=Fal
             a, b = _snap(ref, box), _snap(fit_img, box)
             if a and b:
                 errs.append(np.abs(np.array(a) - np.array(b)).mean())
+    # Wahrnehmungs-Masse je Element (SSIM, dE, Kanten, Korn) auf dem gewerteten Bild
+    from . import perceptual
+    pn = perceptual.per_node(ref, prev if final_is_export else fit_img, scene, params, valid)
+    res["perceptual"] = {"nodes": pn, "summary": perceptual.summary(pn)}
     res["geometry_px"] = round(float(np.median(errs)) if errs else 99.0, 2)
     res["geometry_px_mean"] = round(float(np.mean(errs)) if errs else 99.0, 2)
     heatmap(ref, de_ui, ignore, Path(out) / "heatmap.png")
