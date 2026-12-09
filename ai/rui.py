@@ -21,7 +21,7 @@ Gleiche Funktionen wie der MCP-Server. Ausgabe als JSON (ausser guide).
   python ai/rui.py matrix <dok.json> [--devices desktop,tablet,phone] [--themes a,b] [--locales normal,pseudo] [--scenarios leer,normal,extrem]
   python ai/rui.py diff <alt.json> [<neu.json>] [--devices desktop,phone] [--theme id]   ohne <neu>: Vergleich mit Git-Stand HEAD
   python ai/rui.py lookup <Klasse|Enum> [--filter Text]    Roblox API Registry
-  python ai/rui.py export <dok.json> --format react-luau|instances|rbxm|rbxmx [--out <ordner>]
+  python ai/rui.py export <dok.json> --format react-luau|luau|instances|rbxm|rbxmx [--out <ordner>]
   python ai/rui.py export <dok.json> --into <Spielprojekt> [--packages <Luau>] [--asset-map <json>] [--debug-ids] [--fail-on-contract-change] [--runtime embedded|package]
   python ai/rui.py project add <Spielprojekt> [--export-dir src/client/UI]   Spielprojekt einmal freigeben (legt rui.project.json an)
   python ai/rui.py project list | project remove <Spielprojekt>
