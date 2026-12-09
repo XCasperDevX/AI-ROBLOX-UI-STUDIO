@@ -86,6 +86,14 @@ def _exporter():
     return _cache["x"]
 
 
+def _luau_exporter():
+    """Luau-Export ohne Pakete (Ausbaustufe 7), teilt sich das Modul des React-Exports."""
+    if "luau" not in _cache:
+        _exporter()
+        _cache["luau"] = _module("rui_export_luau", os.path.join(ROOT, "export", "luau", "export_luau.py"))
+    return _cache["luau"]
+
+
 def _registry():
     if "r" not in _cache:
         _cache["r"] = _load_json(REGISTRY)
@@ -464,8 +472,9 @@ def export(path, format="react-luau", out_dir=None, into=None, packages=None, as
             asset_map = os.path.join(root, cfg["assetMap"])
     else:
         out = resolve(out_dir, must_exist=False) if out_dir else os.path.join(OUT_DIR, "export", slug(name))
-    if format == "react-luau":
+    if format in ("react-luau", "luau"):
         x = _exporter()
+        target_mod = _luau_exporter() if format == "luau" else x
         opts = {"packages": packages or cfg.get("packages") or x.DEFAULT_PACKAGES,
                 "debug_ids": bool(cfg.get("debugIds")) if debug_ids is None else bool(debug_ids),
                 "runtime": runtime or cfg.get("runtime") or "embedded"}
@@ -483,10 +492,10 @@ def export(path, format="react-luau", out_dir=None, into=None, packages=None, as
             lock_map, lock_warns = rui_assets.asset_map(doc, root)
             opts["asset_map"] = {**lock_map, **opts.get("asset_map", {})}
         try:
-            module, files, warns = x.export_document(doc, _registry(), _load_json(SCHEMA), doc_path=p, **opts)
+            module, files, warns = target_mod.export_document(doc, _registry(), _load_json(SCHEMA), doc_path=p, **opts)
             _, design = x.resolve_design(doc, p)
             design_files = None
-            if design:
+            if design and format == "react-luau":
                 design_files, dwarns = x.export_design(design, _registry(), packages=opts["packages"], runtime=opts["runtime"])
                 warns = warns + dwarns
         except x.ExportError as e:
@@ -505,7 +514,9 @@ def export(path, format="react-luau", out_dir=None, into=None, packages=None, as
             dres = x.write_export(os.path.join(out, x.DESIGN_MODULE), design_files)
             res["design"] = {"out": rel(os.path.join(out, x.DESIGN_MODULE)), **dres}
         return {"format": format, "out": rel(target), "files": sorted(files), **res, "contract": contract, "warnings": warns + lock_warns,
-                "hint": "Ordner als ModuleScript-Baum nach Roblox bringen (Rojo oder Studio). Braucht jsdotlua/react 17, siehe export/react-luau/README.md."
+                "hint": ("Ordner als ModuleScript-Baum nach Roblox bringen (Rojo oder Studio). Braucht jsdotlua/react 17, siehe export/react-luau/README.md."
+                         if format == "react-luau" else
+                         "Ordner als ModuleScript-Baum nach Roblox bringen (Rojo oder Studio). Reines Luau, keine Pakete noetig; gleiche Schnittstelle wie der React-Export.")
                         if not into else "Liegt im Spielprojekt; ein laufendes rojo serve uebernimmt nur die geaenderten Dateien."}
     if format == "instances":
         res = validate(rel(p))
@@ -528,7 +539,7 @@ def export(path, format="react-luau", out_dir=None, into=None, packages=None, as
                 "warnings": built.get("log", []),
                 "hint": "Modelldatei: in Roblox Studio per Rechtsklick > Insert from File einfuegen oder mit Rojo einbinden. "
                         "Enthaelt die ScreenGui(s) und den Ordner <Name>_Styles; den Ordner nach ReplicatedStorage legen."}
-    raise RuiError("format muss 'react-luau', 'instances', 'rbxm' oder 'rbxmx' sein")
+    raise RuiError("format muss 'react-luau', 'luau', 'instances', 'rbxm' oder 'rbxmx' sein")
 
 
 def performance_report(module):

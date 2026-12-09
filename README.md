@@ -160,6 +160,15 @@ Damit der Workflow Pull Requests öffnen darf, muss unter *Settings → Actions 
 - Messlauf in Studio: `e2e/studio/perf-react.luau` misst Aufbauzeit, Zeit pro Änderung, Instanzzahl und Neuberechnungen, auch mit 1000 Einträgen und beim Scrollen. Ergebnis als `e2e/fixtures/perf/<Modul>.json` speichern, der Exportbericht zeigt es unter `performance`.
 - Verzögertes Einhängen (erst beim ersten Öffnen aufbauen) kommt mit dem Navigator aus Stufe 10.
 
+## Export als reines Luau (Ausbaustufe 7)
+
+`python ai/rui.py export <dok> --format luau` erzeugt einen ModuleScript-Baum ohne Pakete: kein React, kein Wally. Die Schnittstelle ist dieselbe wie beim React-Export (`mount`, `update`, `patch`, `setTheme`, `unmount`, `preload`), ebenso `Contract.luau`, `Styles.luau`, `Assets.luau` und `Mock.luau`. Ein Spiel kann das Ziel wechseln, ohne seine Anbindung zu ändern.
+
+- `App.luau` beschreibt den Baum als Daten; `Mount.luau` baut ihn mit `Instance.new`. Jeder gebundene Wert kennt die Variablen, von denen er abhängt: Bei `patch` werden nur diese Properties neu gesetzt. Listen werden per `key` abgeglichen (Instanzen bleiben, `LayoutOrder` folgt der Datenfolge).
+- Komponenten der Design-Datei werden eingesetzt, ihre StyleSheets landen in `Styles.luau`; ein `_Design`-Modul ist nicht nötig. Virtuelle Listen gibt es nur im React-Export (der Luau-Export baut alle Einträge und warnt).
+- Verhaltenstest ohne Studio: `lune run tests/luau/luau_export.spec.luau <export-ordner>` (Shop: Aufbau, patch, Listen-Abgleich, Klicks, Signal, unmount). In Studio gelten dieselben Skripte wie für den React-Weg (`e2e/studio/behavior-react.luau`, `perf-react.luau`, `measure-doc.luau`).
+- Modelldatei für UIs ohne Verhalten: `--format rbxmx` (siehe oben, braucht Lune).
+
 ## Status
 
 Stand Dezember 2026, Roblox 0.749.0.7491426. Schema v2 ist in Studio gegen die native Darstellung getestet (StyleQuery, GuiState, Theme-Wechsel). Der React-Luau-Export nutzt jsdotlua/react 17.
