@@ -36,6 +36,14 @@ Regeln
       externe Verweise, Handel, Freitext; siehe POLICY_RULES
   W13 Instanz-Budget: mehr als 1500 Instanzen pro UI (Listen mit Mock-Daten gezaehlt) oder mehr als 25 pro Listeneintrag
   W10 Geschwister ohne Layout ueberlappen sich mit gleichem ZIndex, eines deckt: Stapelung haengt nur an der Reihenfolge im Baum
+  W14 ScreenGui ohne ResetOnSpawn = false: Roblox baut die UI bei jedem Respawn neu, Zustand geht verloren
+  W16 Verschachtelte Ecken: innerer UICorner-Radius weicht von (aeusserer Radius - Abstand) ab (Tipp von Uno)
+  W17 UIPadding links/rechts ungleich, ausser ScrollingFrame (Tipp von Uno)
+  W18 UIAspectRatioConstraint unter einem Vorfahren, der schon eine hat (ausser Text), oder mehr als 6 pro UI (Tipp von Stuxfian)
+  W19 Zu viele bunte Farben im Basis-Theme (mehr als 4 Farbtoene; Tipps von T3C und Mamba)
+  W20 Reines Schwarz #000000 als (fast) deckende Flaechenfarbe, Scrims ausgenommen: weiches Schwarz wie #121212 oder #191919 wirkt ruhiger
+  W15 ScrollingFrame mit AutomaticCanvasSize: Kind oder Grid-Zelle mit Scale-Anteil auf der Scroll-Achse
+      (Scale rechnet gegen die Canvas, die sich nach den Kindern richtet: Zeilen fallen zusammen oder wachsen)
 """
 import json
 import os
@@ -557,6 +565,8 @@ def semantic(ctx):
     design_checks(ctx, rule_list, themes)
     token_hints(ctx, themes[0])
     instance_budget(ctx)
+    engine_traps(ctx, rule_list, themes[0])
+    design_tips(ctx, rule_list, themes[0])
     stacking_checks(ctx, rule_list, themes[0])
     if ctx.profile:
         safe_area_checks(ctx, rule_list, themes[0])
@@ -795,6 +805,46 @@ def instance_budget(ctx):
     if total > BUDGET_UI:
         ctx.warn("W13", f"UI hat {total} Instanzen (Budget {BUDGET_UI}, Listen mit Mock-Daten gezaehlt). Weniger Dekor-Ebenen oder Listen kuerzen")
     ctx.stats = stats
+
+
+# ---------------------------------------------------------------- W14/W15 gemessene Engine-Fallen
+# Quelle: roclicks-skills, roblox-ui-maker/ROBLOX_FACTS.md (MIT, third_party/roclicks-skills/), geprueft 2026-12-09
+UI_HELPERS = {"UIPadding", "UIStroke", "UIGradient", "UICorner", "UIScale", "UISizeConstraint", "StyleQuery",
+              "UIShadow", "UIAspectRatioConstraint", "UITextSizeConstraint", "UIFlexItem", "UIListLayout",
+              "UIGridLayout", "UIPageLayout", "UITableLayout"}
+
+
+def _enum_value(prop):
+    return prop.get("value") if isinstance(prop, dict) else None
+
+
+def engine_traps(ctx, rule_list, theme):
+    """W14/W15 mit den wirksamen Werten (StyleRules im Basiszustand, direkte Werte gewinnen)."""
+    for sg in ctx.screens:
+        if sg.get("className") == "ScreenGui" and styled(ctx, sg, rule_list, theme).get("ResetOnSpawn") is not False:
+            ctx.warn("W14", f"{sg['id']}: ResetOnSpawn ist nicht false; Roblox baut die UI bei jedem Respawn neu "
+                            "(offene Fenster, Scroll-Position und Zustand gehen verloren). ResetOnSpawn: false setzen")
+    for n in ctx.nodes.values():
+        if n.get("className") != "ScrollingFrame":
+            continue
+        auto = _enum_value(styled(ctx, n, rule_list, theme).get("AutomaticCanvasSize")) or "None"
+        axes = [i for i, a in ((1, "X"), (3, "Y")) if a in auto]
+        if not axes:
+            continue
+        for c in n.get("children", []):
+            props = styled(ctx, c, rule_list, theme)
+            key = "CellSize" if c.get("className") == "UIGridLayout" else "Size"
+            if c.get("className") in UI_HELPERS and key != "CellSize":
+                continue
+            v = props.get(key)
+            val = v.get("value") if isinstance(v, dict) and v.get("$type") == "UDim2" else None
+            if not isinstance(val, list) or len(val) != 4:
+                continue
+            bad = [("X", "Y")[i == 3] for i in axes if isinstance(val[i - 1], (int, float)) and val[i - 1] != 0]
+            if bad:
+                ctx.warn("W15", f"{n['id']}: {c['id']}.{key} hat Scale auf der Scroll-Achse {'/'.join(bad)} bei "
+                                f"AutomaticCanvasSize {auto}; Scale rechnet gegen die Canvas, Zeilen fallen zusammen "
+                                "oder wachsen endlos. Feste Offset-Groesse (oder AutomaticSize) verwenden")
 
 
 # ---------------------------------------------------------------- W12 fester Wert statt Token
@@ -1356,6 +1406,140 @@ def stacking_checks(ctx, rule_list, theme):
                 shown = ", ".join(hidden[:4]) + (f" und {len(hidden) - 4} weitere" if len(hidden) > 4 else "")
                 ctx.warn("W10", f"{pid}: {a['id']} deckt {shown} bei gleichem ZIndex {za:g}; dass {a['id']} darunter liegt, "
                                 f"haengt nur an der Reihenfolge im Baum. Eigenen ZIndex per Regel setzen, z. B. ZIndex 0 fuer {a['id']}.")
+
+
+# ---------------------------------------------------------------- W16-W20 Gestaltungs-Tipps
+# Quellen: Tipps auf ui-resources.com/tips (Uno, Stuxfian, T3C, Mamba, designeducation), als eigene Regeln
+# formuliert; nichts aus den Bildern uebernommen. Geprueft 2026-12-09.
+TEXT_CLASSES = {"TextLabel", "TextButton", "TextBox"}
+CORNER_TOL = 2.0
+
+
+def corner_px(props, w, h):
+    """UICorner.CornerRadius in Pixeln (Scale bezogen auf die kuerzere Seite, hoechstens halbe kuerzere Seite)."""
+    if props is None:
+        return None
+    sc, off = udim(props.get("CornerRadius")) if props.get("CornerRadius") else (0, 8)
+    m = min(w, h)
+    return max(0.0, min(sc * m + off, m / 2))
+
+
+def _hue_bucket(hexcol):
+    h = hexcol.lstrip("#")
+    if len(h) != 6:
+        return None
+    r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    mx, mn = max(r, g, b), min(r, g, b)
+    if mx - mn < 0.25 or mx < 0.25:  # grau, fast weiss/schwarz: zaehlt nicht als Farbe
+        return None
+    d = mx - mn
+    if mx == r:
+        hue = ((g - b) / d) % 6
+    elif mx == g:
+        hue = (b - r) / d + 2
+    else:
+        hue = (r - g) / d + 4
+    return int(hue * 60 // 30)  # 12 Farbtoene wie im Farbkreis
+
+
+def design_tips(ctx, rule_list, theme):
+    vp = (ctx.profile or {}).get("viewports", [DEFAULT_VIEWPORT])[0]
+    ctx.active_queries = set()
+    lay = Layout(ctx, rule_list, theme, vp)
+    for sg in ctx.screens:
+        lay.screen(sg)
+    ctx.active_queries = None
+    rect_of = {}
+    for n, r, _ in lay.rects:
+        rect_of.setdefault(n["id"], r)  # bei repeat zaehlt der erste Eintrag
+
+    # W16 verschachtelte Ecken
+    for pid, pr in rect_of.items():
+        p = ctx.nodes[pid]
+        ro = corner_px(lay.child_props(p, "UICorner"), pr[2], pr[3])
+        if not ro or ro < 4:
+            continue
+        for c in p.get("children", []):
+            cr = rect_of.get(c["id"])
+            if cr is None or c["className"] in TEXT_CLASSES:
+                continue
+            ri = corner_px(lay.child_props(c, "UICorner"), cr[2], cr[3])
+            if ri is None:
+                continue
+            gaps = []
+            for gx, gy in ((cr[0] - pr[0], cr[1] - pr[1]), (pr[0] + pr[2] - cr[0] - cr[2], cr[1] - pr[1]),
+                           (cr[0] - pr[0], pr[1] + pr[3] - cr[1] - cr[3]),
+                           (pr[0] + pr[2] - cr[0] - cr[2], pr[1] + pr[3] - cr[1] - cr[3])):
+                if -0.5 <= gx < ro and -0.5 <= gy < ro and abs(gx - gy) <= 2:
+                    gaps.append(max(gx, gy, 0))
+            if not gaps:
+                continue
+            g = min(gaps)
+            want = max(ro - g, 0)
+            if abs(ri - want) > max(CORNER_TOL, 0.2 * ro):
+                ctx.warn("W16", f"{c['id']}: Ecke {ri:.0f} px in {pid} (Ecke {ro:.0f} px, Abstand {g:.0f} px); "
+                                f"innen besser aeusserer Radius minus Abstand = {want:.0f} px, sonst entsteht ein ungleicher Spalt an der Ecke")
+
+    # W17 Padding-Symmetrie
+    for n in ctx.nodes.values():
+        if (n["id"] not in rect_of and n not in ctx.screens) or n["className"] == "ScrollingFrame":
+            continue  # ScrollingFrame: rechts/unten oft bewusst Platz fuer die Scrollleiste
+        pad = lay.child_props(n, "UIPadding")
+        if not pad:
+            continue
+        r = rect_of.get(n["id"], (0, 0, vp["size"][0], vp["size"][1]))
+        px = {k: udim(pad.get(k))[0] * (r[2] if k in ("PaddingLeft", "PaddingRight") else r[3]) + udim(pad.get(k))[1]
+              for k in ("PaddingLeft", "PaddingRight", "PaddingTop", "PaddingBottom")}
+        # nur links/rechts: oben/unten ist oft bewusst ungleich (Kopfzeile, Fusszeile)
+        for a, b, name in (("PaddingLeft", "PaddingRight", "links/rechts"),):
+            hi, lo = max(px[a], px[b]), min(px[a], px[b])
+            if hi - lo > 2 and lo < 0.75 * hi:
+                ctx.warn("W17", f"{n['id']}: Padding {name} ungleich ({px[a]:.0f} / {px[b]:.0f} px); "
+                                "gleicher Innenabstand auf allen Seiten wirkt ruhiger")
+
+    # W18 UIAspectRatioConstraint nicht spammen
+    arc = []
+    for n in ctx.nodes.values():
+        has = any(c["className"] == "UIAspectRatioConstraint" for c in n.get("children", [])) or bool(
+            styled(ctx, n, rule_list, theme, "UIAspectRatioConstraint")) if n["className"] not in ("UIAspectRatioConstraint",) else False
+        if has and is_gui_object(ctx, n):
+            arc.append(n)
+    ids = {n["id"] for n in arc}
+    for n in arc:
+        if n["className"] in TEXT_CLASSES:
+            continue
+        a = ctx.parent.get(n["id"])
+        while a is not None:
+            if a["id"] in ids:
+                ctx.warn("W18", f"{n['id']}: UIAspectRatioConstraint, obwohl {a['id']} darueber schon eine hat; "
+                                "eine pro Abschnitt (oberster Frame) reicht, mehr ist unuebersichtlich und kostet Leistung")
+                break
+            a = ctx.parent.get(a["id"])
+    if len(arc) > 6:
+        ctx.warn("W18", f"{len(arc)} UIAspectRatioConstraints in der UI; nur oberste Abschnitte und Text, der skalieren muss")
+
+    # W19 Farbanzahl, W20 reines Schwarz
+    buckets, black = {}, set()
+    for n in ctx.nodes.values():
+        if not is_gui_object(ctx, n):
+            continue
+        st = styled(ctx, n, rule_list, theme)
+        for k, v in st.items():
+            col = color_of(v)
+            if not col:
+                continue
+            b = _hue_bucket(col)
+            if b is not None:
+                buckets.setdefault(b, set()).add(col.upper())
+            if k == "BackgroundColor3" and col.upper() in ("#000000", "#000") and num(st.get("BackgroundTransparency"), 0) < 0.2:
+                black.add(n["id"])
+    if len(buckets) > 4:
+        sample = ", ".join(sorted(next(iter(v)) for v in buckets.values()))
+        ctx.warn("W19", f"{len(buckets)} verschiedene Farbtoene ({sample}); wenige Farben, nur die Hauptaktion stark "
+                        "gesaettigt, Rest neutral. Harmonien: komplementaer, analog, triadisch")
+    if black:
+        ctx.warn("W20", f"reines Schwarz #000000 als Flaeche bei {', '.join(sorted(black)[:4])}"
+                        f"{' …' if len(black) > 4 else ''}; weiches Schwarz (#121212, #191919, #1D1F21, #0B1215) wirkt ruhiger")
 
 
 def load_design_module():
