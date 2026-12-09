@@ -3,7 +3,7 @@
 
 Aufruf:
     python3 -I export/react-luau/export_react_luau.py <dokument.json> --out <ordner>
-        [--packages LUAU-AUSDRUCK] [--asset-map uris.json] [--debug-ids] [--fail-on-contract-change]
+        [--packages LUAU-AUSDRUCK] [--asset-map uris.json] [--debug-ids] [--fail-on-contract-change] [--runtime embedded|package]
         [--registry PFAD] [--schema PFAD]
 
 Erzeugt <ordner>/<Name>/ als Rojo-kompatibles ModuleScript mit:
@@ -57,6 +57,17 @@ IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 
 class ExportError(Exception):
     pass
+
+
+RUNTIME_FILE = os.path.join(HERE, "runtime", "Runtime.luau")
+
+
+def runtime_version():
+    with open(RUNTIME_FILE, encoding="utf-8") as f:
+        m = re.search(r'^Runtime\.version = "([0-9]+\.[0-9]+\.[0-9]+)"', f.read(), re.M)
+    if not m:
+        raise ExportError("Runtime.version fehlt in runtime/Runtime.luau")
+    return m.group(1)
 
 
 # ---------------------------------------------------------------- Luau-Literale
@@ -147,7 +158,10 @@ def walk(node, parent=None):
 
 # ---------------------------------------------------------------- Exporter
 class Exporter:
-    def __init__(self, doc, registry, packages=DEFAULT_PACKAGES, asset_map=None, debug_ids=False):
+    def __init__(self, doc, registry, packages=DEFAULT_PACKAGES, asset_map=None, debug_ids=False, runtime="embedded"):
+        if runtime not in ("embedded", "package"):
+            raise ExportError(f"runtime muss embedded oder package sein, nicht {runtime}")
+        self.runtime = runtime
         self.doc = doc
         self.reg = registry
         self.packages = packages
@@ -1346,6 +1360,23 @@ class Exporter:
         c.line("}")
         return self.header("Contract.luau", "Vertrag zwischen UI und Spiel: Variablen, Signale, Beta-Features.") + "\n" + c.text()
 
+    def gen_runtime(self):
+        """embedded: Kopie von runtime/Runtime.luau. package: Verweis auf das Wally-Paket SwissUIRuntime
+        mit Versionspruefung (Ausbaustufe 8)."""
+        if self.runtime == "embedded":
+            with open(RUNTIME_FILE, encoding="utf-8") as f:
+                return f.read().replace("\r\n", "\n")
+        c = Code()
+        c.line("-- Runtime kommt aus dem Wally-Paket roswiss/swissui-runtime (Packages.SwissUIRuntime).")
+        c.line(f"local Packages = {self.packages}")
+        c.line("local Runtime = require(Packages:WaitForChild(\"SwissUIRuntime\"))")
+        c.line(f"Runtime.check({lstr(runtime_version())}, {lstr(self.doc['meta']['name'])})")
+        c.line()
+        c.line("export type Animation = Runtime.Animation")
+        c.line()
+        c.line("return Runtime")
+        return self.header("Runtime.luau", "Verweis auf das Runtime-Paket mit Versionspruefung.") + "\n" + c.text()
+
     def gen_manifest(self, names):
         """Einzige Datei mit dem Hash des Dokuments (Issue #10): aendert sich nur das Dokument, nicht der
         Inhalt der anderen Dateien, bleiben diese byte-gleich und werden nicht neu geschrieben."""
@@ -1357,6 +1388,7 @@ class Exporter:
         c.line(f"documentHash = {lstr(self.doc_hash)},")
         c.line(f"exporter = {lstr(EXPORTER_VERSION)},")
         c.line(f"robloxApi = {lstr(str(meta.get('apiVersion', 'unbekannt')))},")
+        c.line(f"runtime = {{ mode = {lstr(self.runtime)}, min = {lstr(runtime_version())} }},")
         c.line("files = { " + ", ".join(lstr(n) for n in names) + " },")
         c.dedent()
         c.line("}")
@@ -1375,8 +1407,7 @@ class Exporter:
             # RootLocalizationTable auf jeder ScreenGui (direkt, kollidiert mit keiner Regel)
         files["init.luau"] = self.gen_init(has_loc)
         files["Contract.luau"] = self.gen_contract()
-        with open(os.path.join(HERE, "runtime", "Runtime.luau"), encoding="utf-8") as f:
-            files["Runtime.luau"] = f.read().replace("\r\n", "\n")
+        files["Runtime.luau"] = self.gen_runtime()
         files["Manifest.luau"] = self.gen_manifest(sorted(list(files) + ["Manifest.luau"]))
         for f in self.doc.get("features", []):
             if f["status"] != "release":
@@ -1523,7 +1554,7 @@ def main(argv):
     args = {
         "schema": os.path.join(ROOT, "schema", "roblox-ui-document.schema.json"),
         "registry": os.path.join(ROOT, "api-registry", "ui-registry.json"),
-        "out": None, "packages": DEFAULT_PACKAGES, "asset-map": None,
+        "out": None, "packages": DEFAULT_PACKAGES, "asset-map": None, "runtime": "embedded",
     }
     flags = {"debug-ids": False, "fail-on-contract-change": False}
     pos = []
@@ -1544,7 +1575,8 @@ def main(argv):
     asset_map = json.load(open(args["asset-map"], encoding="utf-8")) if args["asset-map"] else None
     try:
         module, files, warnings = export_document(doc, registry, schema, packages=args["packages"],
-                                                  asset_map=asset_map, debug_ids=flags["debug-ids"])
+                                                  asset_map=asset_map, debug_ids=flags["debug-ids"],
+                                                  runtime=args["runtime"])
     except ExportError as e:
         print("FEHLER", e)
         return 1

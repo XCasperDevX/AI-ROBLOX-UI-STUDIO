@@ -406,7 +406,7 @@ def _project_doc_paths(root, cfg):
 # ---------------------------------------------------------------- Export
 
 def export(path, format="react-luau", out_dir=None, into=None, packages=None, asset_map=None, debug_ids=None,
-           fail_on_contract_change=False):
+           fail_on_contract_change=False, runtime=None):
     """Export. into=<Spielprojekt> schreibt direkt in dessen exportDir (rui.project.json) und nimmt
     packages, assetMap und debugIds von dort, ausser sie werden hier angegeben."""
     p = resolve(path)
@@ -425,7 +425,8 @@ def export(path, format="react-luau", out_dir=None, into=None, packages=None, as
     if format == "react-luau":
         x = _exporter()
         opts = {"packages": packages or cfg.get("packages") or x.DEFAULT_PACKAGES,
-                "debug_ids": bool(cfg.get("debugIds")) if debug_ids is None else bool(debug_ids)}
+                "debug_ids": bool(cfg.get("debugIds")) if debug_ids is None else bool(debug_ids),
+                "runtime": runtime or cfg.get("runtime") or "embedded"}
         if asset_map:
             if into:
                 amp = os.path.realpath(asset_map if os.path.isabs(asset_map) else os.path.join(root, asset_map))

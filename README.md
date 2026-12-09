@@ -145,3 +145,10 @@ Stand Dezember 2026, Roblox 0.749.0.7491426. Schema v2 ist in Studio gegen die n
 ## Lizenz
 
 Proprietär, alle Rechte vorbehalten (siehe [`LICENSE`](LICENSE)). SwissUI-Studio darf nur über den offiziellen Weg bezogen werden. Ändern, Weiterentwickeln, Weiterverbreiten und Forken nur mit schriftlicher Zustimmung des Rechteinhabers.
+
+## Vorschau-Matrix und visueller Diff
+
+- `python ai/rui.py matrix <dok>`: Geräte × Themes × Sprachen (`normal`, `pseudo` = +40 % Text mit Akzenten) × Datenlagen (`leer`, `normal`, `extrem`) auf einer Seite (`out/matrix/<name>/matrix.png`). Eigene Datenlagen pro Variable unter `scenarios`, sonst erzeugt das Tool sie.
+- `python ai/rui.py diff <alt> [<neu>]`: alt | neu | markierte Unterschiede pro Gerät und Theme, dazu die Liste geänderter Knoten, Properties, Tokens und Regeln. Ohne `<neu>` gegen den letzten Git-Stand.
+- CI (Job „Vorschau-Diff“): Ändert ein PR den Renderer, werden alle Beispiele mit altem und neuem Renderer im selben Browser gerendert. Weicht ein Bild ab, schlägt der Job fehl, ausser der PR trägt das Label `visuelle-aenderung`. Für geänderte Dokumente hängt er Diff-Seiten als Artefakt `vorschau-diff` an.
+- Runtime als Wally-Paket: siehe `export/react-luau/runtime/README.md`.

@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
 
 permissions:
@@ -49,3 +50,37 @@ jobs:
           cache-dependency-path: app/package-lock.json
       - run: npm ci --no-audit --no-fund
       - run: npm run build
+
+  visual:
+    name: Vorschau-Diff (Renderer und Dokumente)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Basis-Stand auschecken
+        run: |
+          git fetch --no-tags --depth=1 origin "${{ github.event.pull_request.base.sha }}"
+          git worktree add ../base "${{ github.event.pull_request.base.sha }}"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -r requirements.txt
+      - name: Playwright-Core (Browser ist Chrome des Runners)
+        run: |
+          cd e2e && npm install --no-audit --no-fund
+          ln -s "$PWD/node_modules" ../../base/e2e/node_modules
+      - name: Vorschau-Diff
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: |
+          python tools/visual_ci.py --base ../base ${{ contains(github.event.pull_request.labels.*.name, 'visuelle-aenderung') && '--allow-renderer-change' || '' }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vorschau-diff
+          path: out/visual-ci
+          if-no-files-found: ignore

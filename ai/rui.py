@@ -9,9 +9,11 @@ Gleiche Funktionen wie der MCP-Server. Ausgabe als JSON (ausser guide).
   python ai/rui.py validate <dok.json>                     pruefen (Exit-Code 1 bei Fehlern)
   python ai/rui.py patch <dok.json> '<ops-json>'           gezielte Aenderungen (siehe guide)
   python ai/rui.py render <dok.json> [--devices desktop,phone] [--theme theme-light] [--play] [--zones] [--press id]
+  python ai/rui.py matrix <dok.json> [--devices desktop,tablet,phone] [--themes a,b] [--locales normal,pseudo] [--scenarios leer,normal,extrem]
+  python ai/rui.py diff <alt.json> [<neu.json>] [--devices desktop,phone] [--theme id]   ohne <neu>: Vergleich mit Git-Stand HEAD
   python ai/rui.py lookup <Klasse|Enum> [--filter Text]    Roblox API Registry
   python ai/rui.py export <dok.json> --format react-luau|instances [--out <ordner>]
-  python ai/rui.py export <dok.json> --into <Spielprojekt> [--packages <Luau>] [--asset-map <json>] [--debug-ids] [--fail-on-contract-change]
+  python ai/rui.py export <dok.json> --into <Spielprojekt> [--packages <Luau>] [--asset-map <json>] [--debug-ids] [--fail-on-contract-change] [--runtime embedded|package]
   python ai/rui.py project add <Spielprojekt> [--export-dir src/client/UI]   Spielprojekt einmal freigeben (legt rui.project.json an)
   python ai/rui.py project list | project remove <Spielprojekt>
   python ai/rui.py watch <Spielprojekt>                    Dokumente aus rui.project.json bei jeder Aenderung pruefen und exportieren
@@ -99,13 +101,20 @@ def main(argv):
         elif cmd == "render":
             r = core.render(pos[0], opt.get("devices"), opt.get("theme"), opt.get("play", False),
                             opt.get("zones", False), opt.get("press"))
+        elif cmd == "matrix":
+            import rui_visual
+            r = rui_visual.matrix(pos[0], opt.get("devices"), opt.get("themes"), opt.get("locales"), opt.get("scenarios"))
+        elif cmd == "diff":
+            import rui_visual
+            r = rui_visual.diff(pos[0], pos[1] if len(pos) > 1 else None, opt.get("devices"), opt.get("theme"))
         elif cmd == "lookup":
             r = core.lookup(pos[0], opt.get("filter"))
         elif cmd == "export":
             r = core.export(pos[0], opt.get("format", "react-luau"), opt.get("out"), into=opt.get("into"),
                             packages=opt.get("packages"), asset_map=opt.get("asset-map"),
                             debug_ids=True if opt.get("debug-ids") else None,
-                            fail_on_contract_change=bool(opt.get("fail-on-contract-change")))
+                            fail_on_contract_change=bool(opt.get("fail-on-contract-change")),
+                            runtime=opt.get("runtime"))
         elif cmd == "studio":
             r = core.studio(pos[0], pos[1] if len(pos) > 1 else None, opt.get("target"))
         elif cmd == "project":

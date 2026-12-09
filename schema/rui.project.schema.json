@@ -39,9 +39,10 @@
     },
     "runtime": {
       "enum": [
-        "embedded"
+        "embedded",
+        "package"
       ],
-      "description": "Vorbereitet fuer das Runtime-Paket (Ausbaustufe 8). Heute nur embedded."
+      "description": "embedded (Standard): Runtime.luau pro UI kopiert. package: Wally-Paket roswiss/swissui-runtime als Packages.SwissUIRuntime."
     },
     "bindingDir": {
       "type": "string",

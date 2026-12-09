@@ -14,6 +14,8 @@ Du baust **native Roblox-UIs**, keine Webseiten. Du schreibst dafür ein **Roblo
 | 6. Prüfen, bis **0 Fehler** | Antwort von `rui_patch/write`, sonst `rui_validate` | `python ai/rui.py validate <dok>` |
 | 7. Ansehen: mindestens `desktop` und `phone`, bei Themes auch das zweite Theme | `rui_render` | `python ai/rui.py render <dok> --devices desktop,phone` (PNG unter `out/render/`) |
 | 8. Selbstkritik: Bilder anschauen, Mängel beheben, zurück zu 5 | | |
+| 8b. Vor dem Fertigmelden alle Lagen ansehen: leere und extreme Daten, Pseudo-Sprache (+40 % Text), alle Themes | `rui_matrix` | `python ai/rui.py matrix <dok>` (Seite unter `out/matrix/`) |
+| 8c. Bei Änderungen an einem bestehenden Dokument: was hat sich sichtbar geändert? | `rui_diff` | `python ai/rui.py diff <dok>` (gegen den letzten Git-Stand) |
 | 9. Export nur, wenn die Person es will | `rui_export` | `python ai/rui.py export <dok> --format instances` |
 | 9b. In Roblox Studio prüfen (wenn das Studio-Plugin verbunden ist) | `rui_studio` `status`, dann `import`, `measure` | `python ai/rui.py studio status`, `studio import <dok>`, `studio measure` |
 | 10. Fertig melden | `rui_live` mit `done: true` | `python ai/rui.py live --thread "..." --done` |
