@@ -134,7 +134,7 @@
    "z": 1,
    "slot_kind": "decor",
    "protected": false,
-   "description": "dunkler, fast schwarzer Pinselstrich, waagrecht, nach rechts ausfransend"
+   "description": "dunkler, fast schwarzer weicher Pinselstrich, waagrecht, links gerade, nach rechts weich ausfransend"
   },
   {
    "id": "header-line-top",
@@ -255,7 +255,7 @@
    "z": 1,
    "slot_kind": "decor",
    "protected": false,
-   "description": "inaktiver Reiter: dunkle, fast schwarze Steintextur mit abgeschrägten Ecken und schwachem eingeprägtem Rautenemblem rechts"
+   "description": "inaktiver Reiter: dunkle, halbtransparente, fast schwarze Fläche mit feiner Maserung, gerade Kanten ohne Rahmen, kleine V-Kerbe oben und unten in der Mitte, sehr schwache grosse Rauten-Umrisslinie, am rechten Rand angeschnitten"
   },
   {
    "id": "tab1-label",
@@ -285,7 +285,7 @@
    "z": 1,
    "slot_kind": "decor",
    "protected": false,
-   "description": "inaktiver Reiter: dunkle, fast schwarze Steintextur mit abgeschrägten Ecken und schwachem eingeprägtem Rautenemblem rechts"
+   "description": "inaktiver Reiter: dunkle, halbtransparente, fast schwarze Fläche mit feiner Maserung, gerade Kanten ohne Rahmen, kleine V-Kerbe oben und unten in der Mitte, sehr schwache grosse Rauten-Umrisslinie, am rechten Rand angeschnitten"
   },
   {
    "id": "tab2-label",
@@ -315,7 +315,7 @@
    "z": 2,
    "slot_kind": "decor",
    "protected": false,
-   "description": "aktiver Reiter: helle silbrig-weisse Wolken-/Marmortextur, rechteckig mit kleiner Kerbe oben und unten in der Mitte, Ränder leicht ausgefranst"
+   "description": "aktiver Reiter: helle weiss-graue Rauch-/Wolkentextur, gerade Kanten ohne Rahmen, kleine V-Kerbe oben rechts der Mitte und unten in der Mitte"
   },
   {
    "id": "tab3-label",
@@ -345,7 +345,7 @@
    "z": 1,
    "slot_kind": "decor",
    "protected": false,
-   "description": "inaktiver Reiter: dunkle, fast schwarze Steintextur mit abgeschrägten Ecken und schwachem eingeprägtem Rautenemblem rechts"
+   "description": "inaktiver Reiter: dunkle, halbtransparente, fast schwarze Fläche mit feiner Maserung, gerade Kanten ohne Rahmen, kleine V-Kerbe oben und unten in der Mitte, sehr schwache grosse Rauten-Umrisslinie, am rechten Rand angeschnitten"
   },
   {
    "id": "tab4-label",

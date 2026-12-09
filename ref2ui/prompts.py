@@ -34,6 +34,35 @@ def _surface_words(g):
     return rough + spark
 
 
+RIM_MIN = 0.04      # Rand heller als das Innere -> echter Rahmen
+FADE_MIN = 0.08     # Rand deutlich dunkler -> weich auslaufend
+LOW_CONTRAST = 0.08 # Inneres kaum heller als die Umgebung -> halbtransparent
+
+
+def edge_words(gray, box):
+    """Rand und Kontrast aus dem Bild gemessen, damit der Generator keine Rahmen, Fasen oder Nieten erfindet."""
+    import numpy as np
+    x, y, w, h = box
+    H, W = gray.shape
+    a = gray[max(0, y):y + h, max(0, x):x + w]
+    if a.shape[0] < 16 or a.shape[1] < 16:
+        return {"rim": False, "fade": False, "low_contrast": False, "words": ""}
+    sides = [a[:3].mean() - a[6:12].mean(), a[-3:].mean() - a[-12:-6].mean(),
+             a[:, :3].mean() - a[:, 6:12].mean(), a[:, -3:].mean() - a[:, -12:-6].mean()]
+    rim = sum(d > RIM_MIN for d in sides) >= 3
+    fade = sum(d < -FADE_MIN for d in sides) >= 2
+    ring = np.concatenate([gray[max(0, y - 6):max(0, y - 2), x:x + w].ravel(), gray[min(H, y + h + 2):min(H, y + h + 6), x:x + w].ravel()])
+    inner = a[10:-10, 10:-10].mean()
+    low = ring.size > 0 and abs(inner - ring.mean()) < LOW_CONTRAST
+    words = []
+    words.append("thin raised rim along the edge" if rim else "NO frame, NO border, NO bevel, NO metal rim: the texture simply ends at a clean edge")
+    if fade:
+        words.append("edges fade softly into darkness")
+    if low:
+        words.append("low contrast, almost blends into a dark background (like a semi-transparent overlay)")
+    return {"rim": bool(rim), "fade": bool(fade), "low_contrast": bool(low), "words": "; ".join(words)}
+
+
 def collect(run: Path, only=None):
     slots = json.loads((run / "assets" / "slots.json").read_text(encoding="utf8"))
     meas = json.loads((run / "work" / "measure.json").read_text(encoding="utf8"))
@@ -41,6 +70,7 @@ def collect(run: Path, only=None):
     from . import material
     with Image.open(run / "reference.png") as im:
         ref = np.asarray(im.convert("RGB"), dtype=np.float32) / 255.0
+    gray = ref.mean(axis=2)
     items = []
     for s in slots:
         if s["kind"] not in PAINTED or s["id"] == "background" or s.get("protected") or s.get("method") == "code-line":
@@ -49,7 +79,8 @@ def collect(run: Path, only=None):
             continue
         m = meas.get(s["id"]) or {}
         items.append({"id": s["id"], "box": s["box"], "desc": s.get("prompt", ""), "palette": s.get("palette") or m.get("palette") or [],
-                      "material": material.grain(ref, material._region(ref.shape, s["box"])), "placeholder": run / s["file"]})
+                      "material": material.grain(ref, material._region(ref.shape, s["box"])), "edge": edge_words(gray, s["box"]),
+                      "placeholder": run / s["file"]})
     return items
 
 
@@ -102,7 +133,8 @@ def write(run, out=None, only=None):
         layout["items"].append({"id": it["id"], "rect": r, "slice": None, "desc": it["desc"]})
         pal = ", ".join(it["palette"][:4]) or "as in the placeholder"
         lines.append(f"{i}. {it['desc']}. Size on the sheet {w}x{h} px (aspect {it['box'][2] / max(1, it['box'][3]):.2f}:1, "
-                     f"final in game {it['box'][2]}x{it['box'][3]} px). Colours {pal}. Surface: {_surface_words(it['material'])}.")
+                     f"final in game {it['box'][2]}x{it['box'][3]} px). Colours {pal}. Surface: {_surface_words(it['material'])}."
+                     + (f" Edge: {it['edge']['words']}." if it.get("edge", {}).get("words") else ""))
     ref.save(out / "sheet.ref.png")
     (out / "sheet.layout.json").write_text(json.dumps(layout, indent=1, ensure_ascii=False), encoding="utf8")
     prompt = (
@@ -111,7 +143,10 @@ def write(run, out=None, only=None):
         " distribution. Replace each placeholder with a finished, hand-painted version at the same place and size,"
         " keeping its colours and brightness. Keep all assets separated; nothing may touch or overlap."
         " Fully transparent background (if not possible: one flat pure magenta #FF00FF, no gradient, no shadow on it)."
-        " No text, letters, numbers, logos or characters.\n\nAssets:\n" + "\n".join(lines))
+        " No text, letters, numbers, logos or characters."
+        " Keep the style restrained, flat and matte like the placeholders: do NOT add frames, borders, bevels, chamfered"
+        " corners, rivets, gems, ornaments or emblems unless an asset below asks for them, and keep any listed emblem as"
+        " faint as described.\n\nAssets:\n" + "\n".join(lines))
     (out / "PROMPT.md").write_text(
         "# Bildauftrag aus den Messprofilen\n\n1. In ChatGPT `sheet.ref.png` hochladen, den Prompt unten einfügen, 1536x1024.\n"
         "2. Ergebnis speichern und einbauen: `python -m ref2ui place <lauf> <bild.png>`\n\n```\n" + prompt + "\n```\n",
