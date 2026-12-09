@@ -62,7 +62,7 @@ Was die KI dann tut (oder du selbst):
 5. **Bilder (Icons, Rahmen, Hintergründe):** Die KI zeigt dir zuerst Vergleichsbilder (unten) und fragt dann, wie du Bilder erzeugen willst (drei Wege):
    - **Selbst mit ChatGPT** (gratis im Rahmen deines ChatGPT-Abos): du fügst die Prompts aus `assets/PROMPTS.md` in ChatGPT ein und speicherst die Bilder als `assets/raw/<id>.png`. Einrichten: `python assets/tools/generate.py --set-backend manual`.
    - **OpenAI-API** (automatisch, kostet pro Bild, eigenes API-Guthaben nötig, ChatGPT Plus zählt nicht): `python assets/tools/generate.py --set-backend openai`, dann `--set-key` und den Schlüssel selbst im Terminal einfügen. Schritt für Schritt: [`docs/openai-bilder.md`](docs/openai-bilder.md).
-   - **Lokaler Bildgenerator** (gratis, aber selbst zu installieren): läuft auf deinem eigenen PC, braucht eine Grafikkarte mit genug Speicher und Einrichtungszeit. Das Projekt liefert die Anbindung, die Installation des Generators machst du selbst. `python assets/tools/generate.py --set-backend local`.
+   - **Lokaler Bildgenerator** (gratis, aber selbst zu installieren): läuft auf deinem eigenen PC, braucht eine Grafikkarte mit genug Speicher und Einrichtungszeit. Das Projekt liefert die Anbindung, die Installation machst du selbst nach [`image-server/README.md`](image-server/README.md). Danach `python assets/tools/generate.py --set-backend local`.
 
 So sehen die drei Bild-Wege etwa aus (Beispiele, gleiche Motive):
 

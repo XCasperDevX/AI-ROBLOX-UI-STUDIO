@@ -96,11 +96,18 @@ def backend_manual(todo, manifest, raw_dir, args) -> int:
     return 0
 
 
+try:  # Anbindung an den selbst installierten Bildgenerator (image-server/README.md)
+    import local_images  # noqa: E402
+except ImportError:
+    local_images = None
+
+
 def backend_local(todo, manifest, raw_dir, args) -> int:
-    """Platzhalter: eigener Bild-Server auf dem PC der Person (selbst installiert, Grafikkarte nötig).
-    Die Anbindung ersetzt diese Funktion."""
-    raise SystemExit("Lokaler Bildgenerator ist auf diesem Rechner nicht eingebunden. Er muss selbst installiert "
-                     "werden (eigene Grafikkarte nötig). Bis dahin: --backend openai oder manual.")
+    if local_images is None:
+        raise SystemExit("Lokaler Bildgenerator ist nicht eingebunden. Er muss selbst installiert werden "
+                         "(eigene Grafikkarte nötig), siehe image-server/README.md. "
+                         "Bis dahin: --backend openai oder manual.")
+    return local_images.backend_local(todo, manifest, raw_dir, args)
 
 
 BACKENDS = {"openai": backend_openai, "manual": backend_manual, "local": backend_local}
@@ -121,6 +128,8 @@ def main() -> None:
     ap.add_argument("--max-usd", type=float, default=2.0, help="Kostenlimit pro Lauf in USD (Standard 2)")
     ap.add_argument("--postprocess", action="store_true", help="danach assets/tools/postprocess.py laufen lassen")
     ap.add_argument("--set-key", action="store_true", help="OpenAI-Schlüssel lokal in .env.local speichern")
+    if local_images is not None and hasattr(local_images, "add_arguments"):
+        local_images.add_arguments(ap)
     args = ap.parse_args()
 
     if args.set_backend:

@@ -47,7 +47,7 @@ python assets/tools/generate.py --force --only icon-atk --quality medium
   vorsichtig geschätzt; reicht das Limit nicht, stoppt der Lauf, bevor etwas bezahlt wird.
   Danach zählt der echte Preis aus der Antwort der API.
 - Schon vorhandene Rohbilder werden übersprungen, ein zweiter Lauf bezahlt nichts doppelt.
-- Andere Wege: `--backend local` nutzt einen selbst installierten Bildgenerator auf dem eigenen PC; `--backend manual` listet, welche Bilder fehlen; die Prompts zum Einfügen in ChatGPT
+- Andere Wege: `--backend local` nutzt einen selbst installierten Bildgenerator auf dem eigenen PC (siehe `image-server/README.md`); `--backend manual` listet, welche Bilder fehlen; die Prompts zum Einfügen in ChatGPT
   stehen in `assets/PROMPTS.md`.
 
 ## Modell und Preise (Stand Dezember 2026)
