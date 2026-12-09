@@ -9,7 +9,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 cv2 = pytest.importorskip("cv2")
 
-from ref2ui import build, config, icons, measure, vision  # noqa: E402
+from ref2ui import build, config, fontmatch, icons, measure, vision  # noqa: E402
 from ref2ui.fit import Fitter  # noqa: E402
 
 
@@ -121,7 +121,7 @@ def test_shape_err_prefers_same_glyphs():
     c = np.zeros((20, 60), np.uint8)
     cv2.putText(c, "Ab", (2, 17), cv2.FONT_HERSHEY_TRIPLEX, 0.6, 255, 3)
     c = c.astype(np.float32) / 255
-    assert Fitter._shape_err(a, b) < Fitter._shape_err(a, c)
+    assert fontmatch.shape_err(a, b) < fontmatch.shape_err(a, c)
 
 
 def test_stage_wraps_export():

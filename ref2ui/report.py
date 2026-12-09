@@ -21,9 +21,16 @@ def write_markdown(r, path):
     L.append("## Treue je Bereich")
     L.append("Gleiche Pixel = Farbabstand dE < 8 (Lab). Messmodus: UI über Messhintergrund, Bild-Slots aus der Referenz.")
     L.append("")
+    if sc.get("blur"):
+        sh = sc.get("sharpness") or {}
+        L.append(f"Die Vorlage ist unscharf (Kanten-Sigma {sh.get('ref')} px, gemessen an {sh.get('edges')} Flächen-Kanten). Gewertet wird das "
+                 f"um {sc['blur']} px weichgezeichnete Rendering; die Zeile \"roh\" zeigt den Wert ohne diesen Angleich.")
+        L.append("")
     L.append("| Bereich | gleiche Pixel | mittleres dE |")
     L.append("|---|---|---|")
     L.append(f"| **UI gewertet ({sc.get('ui_source', 'native (fit)')})** | {pct(sc['ui']['fidelity'])} | {sc['ui']['mean_de']} |")
+    if sc.get("blur"):
+        L.append(f"| UI roh (scharfes Rendering, ohne Schärfe-Angleich) | {pct(sc['ui_raw']['fidelity'])} | {sc['ui_raw']['mean_de']} |")
     if sc.get("ui_native") and sc.get("ui_source", "").startswith("export"):
         L.append(f"| UI rein nativ (ohne Bild-Stücke) | {pct(sc['ui_native']['fidelity'])} | {sc['ui_native']['mean_de']} |")
     for k, v in sorted(sc["areas"].items(), key=lambda kv: -kv[1]["pixels"]):
@@ -59,6 +66,10 @@ def write_markdown(r, path):
     else:
         L.append(f"- Schrift (Font-Matching): {config.font_label(fit['font'])}; Kandidaten: " +
                  ", ".join(f"{config.font_label(c)} ({c['mean_de']})" for c in fit["font_candidates"][:5] if not c.get("role")))
+    fmi = fit.get("font_match")
+    if fmi:
+        L.append(f"- Geprüfte Schriften: {fmi['faces']} Schnitte in {fmi['families']} Roblox-Familien (eingebaut und Creator Store), "
+                 f"{fmi['renders']} Raster-Renderings. Mass: Formabstand der Glyphen, 0 = deckungsgleich.")
     li = st.get("lines")
     if li:
         L.append(f"- Linien-Analyse: {li['dark']} dunkle, {li['light']} helle Linien, {li['tiles']} Kacheln in {li['dir']}; "

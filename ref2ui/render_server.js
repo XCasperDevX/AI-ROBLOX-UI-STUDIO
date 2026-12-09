@@ -76,6 +76,7 @@ const path = require("path"); const fs = require("fs"); const url = require("url
       const doc = JSON.parse(fs.readFileSync(job.doc, "utf8"));
       const res = await page.evaluate(async ({ doc, w, h }) => {
         const vp = document.getElementById("viewport");
+        if (RobloxUIRenderer.ensureFonts) await RobloxUIRenderer.ensureFonts(doc);
         RobloxUIRenderer.render(doc, vp, { width: w, height: h, useFontMetrics: true, preferredInput: "KeyboardAndMouse" });
         // Bilder abwarten
         const imgs = [...vp.querySelectorAll("i")].map((el) => (el.style.backgroundImage || el.style.borderImageSource || "").match(/url\("(.*)"\)/)).filter(Boolean).map((m) => m[1]);

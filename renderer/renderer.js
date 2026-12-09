@@ -38,6 +38,24 @@
     if (!METRIC_CACHE[k]) METRIC_CACHE[k] = robloxTextWidth(fm, 100, SAMPLE) / canvasWidth(css, weight, 100, SAMPLE);
     return METRIC_CACHE[k];
   }
+  // Ohne Studio-Metriken: TextSize ist in Roblox die Zeilenhoehe (Ober- plus Unterlaenge der Schrift), CSS font-size
+  // die Geviertgroesse. Faktor = 1 / (Ascent + Descent je Geviert), aus der geladenen Schrift gelesen (rund 1 / 1.215).
+  // Gegen die in Studio gemessenen Breiten (Montserrat ExtraBold, FredokaOne) liegt die Regel um 1 % zu tief: EM_FIX.
+  const EM_FIX = 1.0105;
+  function emScaleFor(css, weight, italic) {
+    const k = "em|" + css + "|" + weight + (italic ? "|i" : "");
+    if (METRIC_CACHE[k] !== undefined) return METRIC_CACHE[k];
+    const font = `${italic ? "italic " : ""}${weight} 100px ${css}`;
+    const c = (canvasWidth.ctx = canvasWidth.ctx || document.createElement("canvas").getContext("2d"));
+    c.font = font;
+    const m = c.measureText("Hg");
+    const lh = (m.fontBoundingBoxAscent || 0) + (m.fontBoundingBoxDescent || 0);
+    const v = lh > 60 && lh < 260 ? EM_FIX * 100 / lh : 1 / 1.215;
+    let loaded = true;
+    try { loaded = document.fonts.check(font); } catch (e) { loaded = true; }
+    if (loaded) METRIC_CACHE[k] = v; // erst merken, wenn die Schrift wirklich geladen ist
+    return v;
+  }
   let OPTS = {};
   const IMAGE_SIZE = new Map(); // Bild-URL -> [Breite, Hoehe] aus doc.assets[].size (fuer ScaleType Slice)
   const log = (m) => { if (!LOG.includes(m)) LOG.push(m); };
@@ -543,7 +561,13 @@
     const loc = window.RUI_LOCAL_FONTS || {};
     const w = WEIGHTS[ff.weight] || 400;
     const css = loc[ff.family + "|" + w + (ff.style === "Italic" ? "|italic" : "")] || loc[ff.family + "|" + w];
-    const base = FONT_MAP[ff.family] || dflt;
+    let base = FONT_MAP[ff.family];
+    if (!base) {
+      // alle Roblox-Schriften (roblox-fonts.js, erzeugt von tools/build_roblox_fonts.py)
+      const t = (window.RUI_ROBLOX_FONTS || {})[ff.family];
+      if (t && (t.css || t.substitute)) base = { css: `'${t.css || t.substitute}', sans-serif`, substitute: !t.css, weight: t.css ? undefined : t.weight };
+    }
+    base = base || dflt;
     if (css) return { css: `'${css}', ${base ? base.css : "sans-serif"}`, substitute: false, local: true };
     return base;
   }
@@ -646,7 +670,7 @@
         if (f.substitute) log(`Font ${p.FontFace.family.split("/").pop()} durch Web-Ersatz dargestellt`);
         // Textbreite aus Studio-Metriken (font-metrics.js), falls vorhanden: Breite wie Roblox,
         // Browser-Glyphen werden per font-size (Glyphgroesse) und letter-spacing (Restbreite) angepasst.
-        let weight = WEIGHTS[p.FontFace.weight] || 400;
+        let weight = f.weight || WEIGHTS[p.FontFace.weight] || 400;
         const fm = OPTS.useFontMetrics !== false ? fontMetricsFor(p.FontFace) : null;
         let cssSize = ts, letterSpacing = 0;
         if (fm) {
@@ -659,8 +683,9 @@
           const len = Array.from(shownText).length;
           letterSpacing = len ? (target - natural) / len : 0;
           if (p.Text) TEXT_BOUNDS.set(n.id, [target, uis === 1 ? ts : Math.floor(ts)]);
-        } else if (window.RUI_FONT_METRICS && OPTS.useFontMetrics !== false) {
-          log(`Keine Studio-Metriken fuer ${fontKey(p.FontFace)}, Textbreite nur geschaetzt`);
+        } else {
+          cssSize = ts * emScaleFor(f.css, weight, p.FontFace.style === "Italic");
+          if (window.RUI_FONT_METRICS && OPTS.useFontMetrics !== false) log(`Keine Studio-Metriken fuer ${fontKey(p.FontFace)}, Textbreite aus der Schrift geschaetzt`);
         }
         const isPh = shownText !== p.Text;
         const textColor = isPh ? p.PlaceholderColor3 : p.TextColor3;
@@ -925,5 +950,43 @@
     };
     return window.__rui;
   }
-  window.RobloxUIRenderer = { render };
+  // Laedt die Web-Schriften, die ein Dokument braucht (Google Fonts, je Familie ein Stylesheet mit allen Schnitten
+  // aus roblox-fonts.js), und wartet, bis jeder benutzte Schnitt bereit ist. Vor render() aufrufen.
+  const FONT_LINKS = new Set();
+  async function ensureFonts(doc) {
+    const T = window.RUI_ROBLOX_FONTS || {};
+    const used = new Map();
+    (function walk(n) {
+      if (!n || typeof n !== "object") return;
+      if (Array.isArray(n)) { n.forEach(walk); return; }
+      if (n.$type === "Font" && n.family) used.set(n.family + "|" + (n.weight || "Regular") + "|" + (n.style || "Normal"), n);
+      for (const k in n) if (n[k] && typeof n[k] === "object") walk(n[k]);
+    })(doc);
+    const loads = [];
+    for (const ff of used.values()) {
+      const t = T[ff.family];
+      const w = WEIGHTS[ff.weight] || 400; const it = ff.style === "Italic";
+      const loc = window.RUI_LOCAL_FONTS || {};
+      if (loc[ff.family + "|" + w + (it ? "|italic" : "")] || (!it && loc[ff.family + "|" + w])) continue;
+      const css = t && (t.css || t.substitute);
+      if (t && css && !FONT_LINKS.has(css)) {
+        FONT_LINKS.add(css);
+        const src = (T[Object.keys(T).find((k) => T[k].css === css)] || t);
+        const faces = (t.css ? t.faces : src.faces) || [[400, "normal"]];
+        const hasIt = faces.some((f) => f[1] === "italic");
+        const spec = faces.map((f) => (hasIt ? (f[1] === "italic" ? "1," : "0,") : "") + f[0]).sort().join(";");
+        const link = document.createElement("link"); link.rel = "stylesheet";
+        link.href = `https://fonts.googleapis.com/css2?family=${css.replace(/ /g, "+")}:${hasIt ? "ital," : ""}wght@${spec}&display=block`;
+        loads.push(new Promise((ok) => { link.onload = link.onerror = ok; document.head.appendChild(link); }));
+      }
+    }
+    await Promise.all(loads);
+    const faces = [];
+    for (const ff of used.values()) {
+      const f = fontFor(ff, null); if (!f) continue;
+      faces.push(document.fonts.load(`${ff.style === "Italic" ? "italic " : ""}${WEIGHTS[ff.weight] || 400} 40px ${f.css}`).catch(() => null));
+    }
+    await Promise.all(faces);
+  }
+  window.RobloxUIRenderer = { render, ensureFonts };
 })();
