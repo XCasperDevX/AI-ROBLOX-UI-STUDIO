@@ -28,12 +28,12 @@ Für ein eigenes Spiel den ganzen Ordner kopieren (das Dokument verweist relativ
 
 | Bereich | gleiche Pixel (dE < 8) |
 |---|---|
-| UI gewertet (Messmodus) | 90.0 % |
+| UI gewertet (Messmodus) | 90.7 % |
 | Inhaltspanel | 91.2 % |
 | Fusszeile | 90.2 % |
 | Reiter (Texte und Ränder, Texturen sind Bild-Slots) | 81.0 % |
 | Bild-Slots mit Ersatzbildern | 72.2 % |
-| Gesamtbild (Export) | 94.1 % |
+| Gesamtbild (Export) | 94.0 % |
 
 Geometrie: Median 1.0 px. Schriften je Rolle: Titel und Abschnitte Merriweather Bold, Zeilen Merriweather Bold,
 Reiter und Fusszeile Roboto Condensed Bold Italic, Aufklappliste Arimo Bold.
@@ -42,7 +42,9 @@ Reiter und Fusszeile Roboto Condensed Bold Italic, Aufklappliste Arimo Bold.
 
 - Die Titelschrift der Referenz (Kapitälchen mit Initiale) gibt es in Roblox nicht. Merriweather kommt am nächsten.
 - Steinhintergrund und aktiver Reiter stammen aus ChatGPT (Person, 2026-12-09); der Hintergrund ist im Farbverlauf
-  an die Messung angeglichen (Gesamtbild weiterhin 94.1 %). Icons aus einem ChatGPT-Sheet der Person, freigestellt (`assets/icons-source/`). Inaktive Reiter und Pinselband sind noch Farbfeld + Korn. Für das echte Showcase-Aussehen die
-  übrigen Bilder aus `PROMPTS.md` erzeugen und an denselben Pfad legen.
+  an die Messung angeglichen (Gesamtbild weiterhin 94.1 %). Icons aus einem ChatGPT-Sheet der Person, freigestellt (`assets/icons-source/`). Pinselband, Goldlinien im Kopf und inaktive Reiter aus dem ChatGPT-Spritesheet `sheets/sheet-kopf-reiter.png`
+  (zerschnitten mit `assets/tools/cut_sheet.py`, Band und Reiter im Ton an die Messung angeglichen). Die Goldlinien senken
+  das Gesamtbild um 0.2 Punkte (dünne Linien, 1 px Versatz zählt voll), sehen dem Original aber deutlich ähnlicher.
+  Weitere Grafiken: `SPRITESHEET-PROMPTS.md`.
 - Die Bühne skaliert per `UIScale` in 5-%-Schritten (StyleQuery-Regeln `RefStage`). Auf Telefonen wird alles
   entsprechend klein (Faktor 0.35 bei 844×390). Für Telefone wäre ein eigenes Layout nötig.

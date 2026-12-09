@@ -131,39 +131,48 @@
   },
   {
    "id": "header-line-top",
-   "kind": "divider",
+   "kind": "slot",
    "box": [
     0,
-    43,
+    41,
     564,
-    6
+    8
    ],
    "parent": "header",
-   "z": 2
+   "z": 2,
+   "slot_kind": "decor",
+   "protected": false,
+   "description": "dünne goldene Zierlinie, waagrecht, links kräftig, rechts auslaufend"
   },
   {
    "id": "header-line-low",
-   "kind": "divider",
+   "kind": "slot",
    "box": [
     211,
-    129,
+    127,
     347,
-    3
+    8
    ],
    "parent": "header",
-   "z": 2
+   "z": 2,
+   "slot_kind": "decor",
+   "protected": false,
+   "description": "dünne goldene Linie, waagrecht, an beiden Enden auslaufend"
   },
   {
    "id": "header-line-right",
-   "kind": "divider",
+   "kind": "slot",
    "box": [
     835,
-    107,
+    105,
     282,
-    3
+    8
    ],
    "parent": "header",
-   "z": 2
+   "z": 2,
+   "slot_kind": "decor",
+   "protected": false,
+   "description": "dünne goldene Linie, waagrecht, nach links spitz auslaufend"
   },
   {
    "id": "title-initial",

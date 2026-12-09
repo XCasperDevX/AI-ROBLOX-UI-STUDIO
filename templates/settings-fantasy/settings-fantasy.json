@@ -282,8 +282,38 @@
    "name": "header-band",
    "source": {
     "file": "assets/header-band.png",
-    "generatedBy": "ref2ui/colorfield+grain",
+    "generatedBy": "chatgpt-sheet sheet-kopf-reiter/header-band (Person, 2026-12-09), Ton an Messung angeglichen",
     "prompt": "dunkler, fast schwarzer Pinselstrich, waagrecht, nach rechts ausfransend"
+   }
+  },
+  {
+   "id": "img-header-line-top",
+   "kind": "image",
+   "name": "header-line-top",
+   "source": {
+    "file": "assets/header-line-top.png",
+    "generatedBy": "chatgpt-sheet sheet-kopf-reiter/gold-line-long (Person, 2026-12-09), Ton an Messung angeglichen",
+    "prompt": "dünne goldene Zierlinie, waagrecht, links kräftig, rechts auslaufend"
+   }
+  },
+  {
+   "id": "img-header-line-low",
+   "kind": "image",
+   "name": "header-line-low",
+   "source": {
+    "file": "assets/header-line-low.png",
+    "generatedBy": "chatgpt-sheet sheet-kopf-reiter/gold-line-short (Person, 2026-12-09), Ton an Messung angeglichen",
+    "prompt": "dünne goldene Linie, waagrecht, an beiden Enden auslaufend"
+   }
+  },
+  {
+   "id": "img-header-line-right",
+   "kind": "image",
+   "name": "header-line-right",
+   "source": {
+    "file": "assets/header-line-right.png",
+    "generatedBy": "chatgpt-sheet sheet-kopf-reiter/gold-line-long (Person, 2026-12-09), Ton an Messung angeglichen",
+    "prompt": "dünne goldene Linie, waagrecht, nach links spitz auslaufend"
    }
   },
   {
@@ -292,7 +322,7 @@
    "name": "tab1",
    "source": {
     "file": "assets/tab1.png",
-    "generatedBy": "ref2ui/colorfield+grain",
+    "generatedBy": "chatgpt-sheet sheet-kopf-reiter/tab-inactive (Person, 2026-12-09), Ton an Messung angeglichen",
     "prompt": "inaktiver Reiter: dunkle, fast schwarze Steintextur mit abgeschrägten Ecken und schwachem eingeprägtem Rautenemblem rechts"
    }
   },
@@ -302,7 +332,7 @@
    "name": "tab2",
    "source": {
     "file": "assets/tab2.png",
-    "generatedBy": "ref2ui/colorfield+grain",
+    "generatedBy": "chatgpt-sheet sheet-kopf-reiter/tab-inactive (Person, 2026-12-09), Ton an Messung angeglichen",
     "prompt": "inaktiver Reiter: dunkle, fast schwarze Steintextur mit abgeschrägten Ecken und schwachem eingeprägtem Rautenemblem rechts"
    }
   },
@@ -312,7 +342,7 @@
    "name": "tab4",
    "source": {
     "file": "assets/tab4.png",
-    "generatedBy": "ref2ui/colorfield+grain",
+    "generatedBy": "chatgpt-sheet sheet-kopf-reiter/tab-inactive (Person, 2026-12-09), Ton an Messung angeglichen",
     "prompt": "inaktiver Reiter: dunkle, fast schwarze Steintextur mit abgeschrägten Ecken und schwachem eingeprägtem Rautenemblem rechts"
    }
   },
@@ -1372,99 +1402,111 @@
        {
         "id": "header-line-top",
         "name": "HeaderLineTop",
-        "className": "Frame",
+        "className": "ImageLabel",
+        "attributes": {
+         "RuiSlot": "decor",
+         "RuiSlotPrompt": "dünne goldene Zierlinie, waagrecht, links kräftig, rechts auslaufend"
+        },
         "properties": {
          "Position": {
           "$type": "UDim2",
           "value": [
            0.0,
-           8,
+           0,
            0.0,
-           2
+           1
           ]
          },
          "Size": {
           "$type": "UDim2",
           "value": [
            0.0,
-           587,
+           564,
            0.0,
-           14
+           8
           ]
          },
          "BorderSizePixel": 0,
          "ZIndex": 3,
-         "BackgroundColor3": {
-          "$type": "Color3",
-          "value": "#392E22"
-         },
-         "BackgroundTransparency": 0.6
+         "BackgroundTransparency": 1,
+         "Image": {
+          "$type": "Content",
+          "asset": "img-header-line-top"
+         }
         },
         "children": []
        },
        {
         "id": "header-line-low",
         "name": "HeaderLineLow",
-        "className": "Frame",
+        "className": "ImageLabel",
+        "attributes": {
+         "RuiSlot": "decor",
+         "RuiSlotPrompt": "dünne goldene Linie, waagrecht, an beiden Enden auslaufend"
+        },
         "properties": {
          "Position": {
           "$type": "UDim2",
           "value": [
            0.0,
-           201,
+           211,
            0.0,
-           89
+           87
           ]
          },
          "Size": {
           "$type": "UDim2",
           "value": [
            0.0,
-           371,
+           347,
            0.0,
-           9
+           8
           ]
          },
          "BorderSizePixel": 0,
          "ZIndex": 4,
-         "BackgroundColor3": {
-          "$type": "Color3",
-          "value": "#4B3F30"
-         },
-         "BackgroundTransparency": 0.6
+         "BackgroundTransparency": 1,
+         "Image": {
+          "$type": "Content",
+          "asset": "img-header-line-low"
+         }
         },
         "children": []
        },
        {
         "id": "header-line-right",
         "name": "HeaderLineRight",
-        "className": "Frame",
+        "className": "ImageLabel",
+        "attributes": {
+         "RuiSlot": "decor",
+         "RuiSlotPrompt": "dünne goldene Linie, waagrecht, nach links spitz auslaufend"
+        },
         "properties": {
          "Position": {
           "$type": "UDim2",
           "value": [
            0.0,
-           840,
+           835,
            0.0,
-           67
+           65
           ]
          },
          "Size": {
           "$type": "UDim2",
           "value": [
            0.0,
-           316,
+           282,
            0.0,
-           11
+           8
           ]
          },
          "BorderSizePixel": 0,
          "ZIndex": 5,
-         "BackgroundColor3": {
-          "$type": "Color3",
-          "value": "#3C362E"
-         },
-         "BackgroundTransparency": 0.6
+         "BackgroundTransparency": 1,
+         "Image": {
+          "$type": "Content",
+          "asset": "img-header-line-right"
+         }
         },
         "children": []
        },
@@ -5730,27 +5772,27 @@
         "$type": "UDim2",
         "value": [
          0.0,
-         15,
+         10,
          0.0,
-         -5
+         -1
         ]
        },
        "Size": {
         "$type": "UDim2",
         "value": [
          0.0,
-         58,
+         65,
          0.0,
-         62
+         64
         ]
        },
        "BorderSizePixel": 0,
        "ZIndex": 7,
        "BackgroundColor3": {
         "$type": "Color3",
-        "value": "#040302"
+        "value": "#0C0A08"
        },
-       "BackgroundTransparency": 0.25
+       "BackgroundTransparency": 0.0
       },
       "children": [
        {
@@ -5761,7 +5803,7 @@
           "$type": "UDim",
           "value": [
            0,
-           20
+           22
           ]
          }
         },
@@ -5780,9 +5822,9 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           14,
+           19,
            0.0,
-           18
+           14
           ]
          },
          "Size": {

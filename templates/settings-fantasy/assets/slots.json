@@ -12,9 +12,9 @@
   "method": "chatgpt",
   "palette": [
    "#FAFAFA",
-   "#868584",
+   "#838382",
    "#C2C2C2",
-   "#1D1B1B"
+   "#040303"
   ],
   "prompt": "weisses X, dünne Striche",
   "file": "assets/btn-close-icon.png"
@@ -69,7 +69,7 @@
    58
   ],
   "protected": false,
-  "method": "colorfield+grain",
+  "method": "chatgpt-sheet",
   "palette": [
    "#393734",
    "#6E5B45",
@@ -78,6 +78,66 @@
   ],
   "prompt": "dunkler, fast schwarzer Pinselstrich, waagrecht, nach rechts ausfransend",
   "file": "assets/header-band.png"
+ },
+ {
+  "id": "header-line-top",
+  "kind": "decor",
+  "box": [
+   0,
+   41,
+   564,
+   8
+  ],
+  "protected": false,
+  "method": "chatgpt-sheet",
+  "palette": [
+   "#8F6F4B",
+   "#715739",
+   "#423222",
+   "#A58661"
+  ],
+  "prompt": "dünne goldene Zierlinie, waagrecht, links kräftig, rechts auslaufend",
+  "file": "assets/header-line-top.png"
+ },
+ {
+  "id": "header-line-low",
+  "kind": "decor",
+  "box": [
+   211,
+   127,
+   347,
+   8
+  ],
+  "protected": false,
+  "method": "chatgpt-sheet",
+  "palette": [
+   "#AC9B7F",
+   "#352717",
+   "#807055",
+   "#5A4A36"
+  ],
+  "prompt": "dünne goldene Linie, waagrecht, an beiden Enden auslaufend",
+  "file": "assets/header-line-low.png"
+ },
+ {
+  "id": "header-line-right",
+  "kind": "decor",
+  "box": [
+   835,
+   105,
+   282,
+   8
+  ],
+  "protected": false,
+  "method": "chatgpt-sheet",
+  "palette": [
+   "#665846",
+   "#534839",
+   "#8F7555",
+   "#312111"
+  ],
+  "prompt": "dünne goldene Linie, waagrecht, nach links spitz auslaufend",
+  "file": "assets/header-line-right.png"
  },
  {
   "id": "tab1",
@@ -89,12 +149,12 @@
    91
   ],
   "protected": false,
-  "method": "colorfield+grain",
+  "method": "chatgpt-sheet",
   "palette": [
-   "#BFBEBC",
-   "#4A4847",
-   "#7E7D7B",
-   "#0B0A08"
+   "#9F9E9C",
+   "#5A5957",
+   "#CFCECC",
+   "#191816"
   ],
   "prompt": "inaktiver Reiter: dunkle, fast schwarze Steintextur mit abgeschrägten Ecken und schwachem eingeprägtem Rautenemblem rechts",
   "file": "assets/tab1.png"
@@ -109,7 +169,7 @@
    91
   ],
   "protected": false,
-  "method": "colorfield+grain",
+  "method": "chatgpt-sheet",
   "palette": [
    "#151311",
    "#A19F9D",
@@ -149,7 +209,7 @@
    91
   ],
   "protected": false,
-  "method": "colorfield+grain",
+  "method": "chatgpt-sheet",
   "palette": [
    "#15120F",
    "#CECCCA",
