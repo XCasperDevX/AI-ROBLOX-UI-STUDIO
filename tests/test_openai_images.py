@@ -109,3 +109,14 @@ def test_dry_run_needs_no_key(monkeypatch):
                         "--only", "icon-atk"], cwd=REPO, capture_output=True, text=True, env=env)
     assert r.returncode == 0, r.stderr
     assert "USD" in r.stdout
+
+
+def test_backend_setting_in_env_file(tmp_path, monkeypatch):
+    monkeypatch.delenv("SWISSUI_IMAGE_BACKEND", raising=False)
+    monkeypatch.setattr(oai, "ENV_FILE", tmp_path / ".env.local")
+    oai.save_key(FAKE_KEY)
+    oai.write_setting("SWISSUI_IMAGE_BACKEND", "manual")
+    oai.write_setting("SWISSUI_IMAGE_BACKEND", "openai")
+    text = (tmp_path / ".env.local").read_text()
+    assert text.count("SWISSUI_IMAGE_BACKEND") == 1 and FAKE_KEY in text
+    assert oai.read_setting("SWISSUI_IMAGE_BACKEND") == "openai"

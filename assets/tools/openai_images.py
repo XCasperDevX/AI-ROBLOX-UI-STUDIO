@@ -45,15 +45,33 @@ class CostLimitReached(Exception):
 
 # ---------------------------------------------------------------- Schlüssel
 def load_key() -> str | None:
-    key = os.environ.get("OPENAI_API_KEY", "").strip()
-    if key:
-        return key
+    return read_setting("OPENAI_API_KEY")
+
+
+def read_setting(name: str) -> str | None:
+    """Wert aus Umgebung oder .env.local (z. B. SWISSUI_IMAGE_BACKEND)."""
+    if os.environ.get(name, "").strip():
+        return os.environ[name].strip()
     if ENV_FILE.exists():
         for line in ENV_FILE.read_text(encoding="utf-8").splitlines():
-            m = re.match(r"\s*(?:export\s+)?OPENAI_API_KEY\s*=\s*['\"]?([^'\"\s]+)", line)
+            m = re.match(rf"\s*(?:export\s+)?{name}\s*=\s*['\"]?([^'\"\s]+)", line)
             if m:
                 return m.group(1)
     return None
+
+
+def write_setting(name: str, value: str) -> Path:
+    lines = []
+    if ENV_FILE.exists():
+        lines = [l for l in ENV_FILE.read_text(encoding="utf-8").splitlines()
+                 if not re.match(rf"\s*(?:export\s+)?{name}\s*=", l)]
+    lines.append(f"{name}={value}")
+    ENV_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    try:
+        os.chmod(ENV_FILE, 0o600)
+    except OSError:
+        pass
+    return ENV_FILE
 
 
 def save_key(key: str) -> Path:
@@ -61,17 +79,7 @@ def save_key(key: str) -> Path:
     key = key.strip()
     if not key.startswith("sk-"):
         raise SystemExit("Das sieht nicht nach einem OpenAI-Schlüssel aus (beginnt mit sk-).")
-    lines = []
-    if ENV_FILE.exists():
-        lines = [l for l in ENV_FILE.read_text(encoding="utf-8").splitlines()
-                 if not re.match(r"\s*(?:export\s+)?OPENAI_API_KEY\s*=", l)]
-    lines.append(f"OPENAI_API_KEY={key}")
-    ENV_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    try:
-        os.chmod(ENV_FILE, 0o600)
-    except OSError:
-        pass
-    return ENV_FILE
+    return write_setting("OPENAI_API_KEY", key)
 
 
 def redact(text: str, key: str | None = None) -> str:

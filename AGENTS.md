@@ -17,6 +17,15 @@ Nie: HTML/CSS oder handgeschriebenes Luau als UI, erfundene Properties (nachschl
 
 Die Web-App (`app/`, http://127.0.0.1:5173) zeigt der Person, welches Dokument eine KI gerade bearbeitet. Dafür meldest du dich mit `rui_live` (oder `python ai/rui.py live <dok> --thread "<deine KI>: <Aufgabe>" --focus <id> --note "<was du machst>"`): beim Start, nach jeder Änderung, mindestens alle 60 Sekunden, und am Ende mit `done`. `rui_new`, `rui_write` und `rui_patch` melden automatisch. Pipelines dürfen `.rui-live/<thread>.json` direkt schreiben (Format in `ai/rui_core.py`, Funktion `live`).
 
+## Einrichtung auf einem neuen Rechner: Bilder
+
+Beim Einrichten (README, „Auf einem neuen Rechner“) fragst du die Person **einmal**, wie Bilder erzeugt werden sollen, und erklärst beide Wege kurz:
+
+1. **Selbst mit ChatGPT**: gratis im Rahmen ihres Abos, Handarbeit. Prompts stehen in `assets/PROMPTS.md`, Bilder kommen nach `assets/raw/<id>.png`. Einrichten: `python assets/tools/generate.py --set-backend manual`.
+2. **OpenAI-API**: automatisch, kostet pro Bild (grob 0.03 bis 0.10 USD pro Icon), braucht API-Guthaben auf platform.openai.com (ChatGPT Plus enthält keins). Einrichten: `python assets/tools/generate.py --set-backend openai`, dann die Person durch [`docs/openai-bilder.md`](docs/openai-bilder.md) führen. Den Schlüssel trägt die Person **selbst** mit `python assets/tools/generate.py --set-key` im Terminal ein.
+
+Den Schlüssel nie im Chat erfragen, nie ausgeben, nie in Dateien ausser `.env.local` schreiben, nie committen. Die ChatGPT-Webseite nie fernsteuern (Nutzungsbedingungen von OpenAI). Vor dem ersten bezahlten Lauf `--dry-run` zeigen; das Kostenlimit (`--max-usd`, Standard 2 USD) nur mit Zustimmung der Person erhöhen.
+
 ## Entwicklung am Tool selbst
 
 - Sprache: Die Person schreibt Deutsch (Schweizer Schreibweise, „ss“). Antworten, Notizen und Texte in der UI auf Deutsch.

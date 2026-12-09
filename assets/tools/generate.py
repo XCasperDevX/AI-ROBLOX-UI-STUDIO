@@ -4,8 +4,9 @@ Bild-Baustein mit austauschbarem Backend:
     openai   offizielle OpenAI-Bild-API, eigener Schlüssel, Kostenlimit pro Lauf (Standard)
     manual   nichts erzeugen: listet, welche Bilder fehlen, und wo die Prompts zum
              Einfügen in ChatGPT stehen (assets/PROMPTS.md). Bilder dann selbst nach assets/raw/<id>.png.
-Weitere Backends (z. B. ein eigener Bild-Server) kommen in BACKENDS dazu.
+Die Wahl steht in .env.local (SWISSUI_IMAGE_BACKEND), --backend überschreibt sie für einen Lauf.
 
+    python assets/tools/generate.py --set-backend openai      # Wahl bei der Einrichtung (openai oder manual)
     python assets/tools/generate.py --set-key                 # Schlüssel einmalig lokal speichern
     python assets/tools/generate.py --dry-run                 # zeigt, was erzeugt würde, mit Kostenschätzung
     python assets/tools/generate.py --only icon-atk           # ein einzelnes Asset
@@ -99,7 +100,9 @@ BACKENDS = {"openai": backend_openai, "manual": backend_manual}
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--backend", choices=sorted(BACKENDS), default="openai")
+    ap.add_argument("--backend", choices=sorted(BACKENDS),
+                    help="openai oder manual; Standard aus .env.local (SWISSUI_IMAGE_BACKEND), sonst openai")
+    ap.add_argument("--set-backend", choices=sorted(BACKENDS), help="Wahl dauerhaft in .env.local speichern")
     ap.add_argument("--only", nargs="*", help="nur diese Asset-IDs")
     ap.add_argument("--kind", nargs="*", help="nur diese Arten (icon, rarity, frame, background)")
     ap.add_argument("--force", action="store_true", help="vorhandene Rohbilder neu erzeugen")
@@ -111,6 +114,14 @@ def main() -> None:
     ap.add_argument("--postprocess", action="store_true", help="danach assets/tools/postprocess.py laufen lassen")
     ap.add_argument("--set-key", action="store_true", help="OpenAI-Schlüssel lokal in .env.local speichern")
     args = ap.parse_args()
+
+    if args.set_backend:
+        oai.write_setting("SWISSUI_IMAGE_BACKEND", args.set_backend)
+        print(f"Bild-Backend: {args.set_backend} (gespeichert in .env.local)")
+        return
+    args.backend = args.backend or oai.read_setting("SWISSUI_IMAGE_BACKEND") or "openai"
+    if args.backend not in BACKENDS:
+        raise SystemExit(f"Unbekanntes Bild-Backend {args.backend!r} in .env.local, erlaubt: {', '.join(BACKENDS)}")
 
     if args.set_key:
         path = oai.save_key(getpass.getpass("OpenAI-Schlüssel (sk-..., Eingabe bleibt unsichtbar): "))
