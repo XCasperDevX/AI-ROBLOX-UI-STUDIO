@@ -1085,11 +1085,13 @@ def _quantize(t):
 
 def functional_layers(textures, adir, log=print):
     """Bausteine, die sich per Code genau genug nachbauen lassen, werden zu funktionalen Ebenen
-    (Grund, Füllung mit Wert, Punktraster-Kachel, Rahmen). Die Textur des Bausteins wird für das Zusammensetzen
+    (Grund, Füllung mit Wert, Punktraster, Rahmen). Die Textur des Bausteins wird für das Zusammensetzen
     durch die neu gezeichnete Fassung ersetzt; die herausgelöste bleibt als Datei daneben liegen.
-    Was die Schwelle nicht erreicht (Figuren, Karten, gemalte Flächen), bleibt ein herausgelöstes Bild."""
+    Was die Schwelle nicht erreicht (Figuren, Karten, gemalte Flächen), bleibt ein herausgelöstes Bild.
+    Varianten einer Komponente werden gemeinsam entschieden, damit alle denselben Aufbau haben:
+    der Median muss die Schwelle erreichen, keine Variante darf mehr als 2 Punkte darunter liegen."""
     from . import layers as L
-    done = []
+    cand = []
     for t in textures:
         if t["kind"] not in ("panel", "bar") or t.get("slice") or t.get("veil") or t.get("seen", 1.0) < LAYER_SEEN:
             continue
@@ -1107,20 +1109,31 @@ def functional_layers(textures, adir, log=print):
         except Exception as e:                                   # nicht jede Form ist ein Viereck: dann bleibt das Bild
             log(f"[components] Ebenen {t['name']}: nicht messbar ({type(e).__name__})")
             continue
-        info = {"strict": round(strict["fidelity"], 4), "soft": round(soft["fidelity"], 4)}
-        if soft["fidelity"] < LAYER_MIN or strict["fidelity"] < LAYER_MIN_STRICT:
-            done.append({"name": t["name"], "accepted": False, **info})
-            continue
-        exp = L.save_layers(L.export(model), t["name"], adir)
-        pat = model.get("pattern")
-        info.update({"value": None if L.value_of(model) is None else round(L.value_of(model), 4),
-                     "pattern": [round(v, 3) for v in pat["period"]] if pat else None,
-                     "layers": [{"name": lay["name"], "role": lay["role"], "file": f"assets/components/layers/{lay['file'].name}",
-                                 "size": lay["px"]} for lay in exp["layers"]]})
-        t["layered"] = {"export": exp, "info": info}
-        t["rgb"], t["a"] = (comp[..., :3] / 255.0).astype(np.float32), (comp[..., 3] / 255.0).astype(np.float32)
-        t["rgb"], t["a"] = _quantize(t)
-        done.append({"name": t["name"], "accepted": True, **info})
+        cand.append({"t": t, "model": model, "comp": comp, "strict": strict["fidelity"], "soft": soft["fidelity"]})
+    groups = {}
+    for c in cand:
+        groups.setdefault(c["t"]["component"] or c["t"]["name"], []).append(c)
+    done = []
+    for key, cs in groups.items():
+        so, st = [c["soft"] for c in cs], [c["strict"] for c in cs]
+        ok = (float(np.median(so)) >= LAYER_MIN and min(so) >= LAYER_MIN - 0.02
+              and float(np.median(st)) >= LAYER_MIN_STRICT and min(st) >= LAYER_MIN_STRICT - 0.02)
+        for c in cs:
+            t, model = c["t"], c["model"]
+            info = {"strict": round(c["strict"], 4), "soft": round(c["soft"], 4)}
+            if not ok:
+                done.append({"name": t["name"], "accepted": False, **info})
+                continue
+            exp = L.save_layers(L.export(model), t["name"], adir)
+            pat = model.get("pattern")
+            info.update({"value": None if L.value_of(model) is None else round(L.value_of(model), 4),
+                         "pattern": [round(v, 3) for v in pat["period"]] if pat else None,
+                         "layers": [{"name": lay["name"], "role": lay["role"], "file": f"assets/components/layers/{lay['file'].name}",
+                                     "size": lay["px"]} for lay in exp["layers"]]})
+            t["layered"] = {"export": exp, "info": info}
+            t["rgb"], t["a"] = (c["comp"][..., :3] / 255.0).astype(np.float32), (c["comp"][..., 3] / 255.0).astype(np.float32)
+            t["rgb"], t["a"] = _quantize(t)
+            done.append({"name": t["name"], "accepted": True, **info})
     ok = [d for d in done if d["accepted"]]
     log(f"[components] funktionale Ebenen: {len(ok)} von {len(done)} geprüften Bausteinen per Code nachgebaut"
         + (": " + ", ".join(d["name"] for d in ok) if ok else ""))

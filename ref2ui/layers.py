@@ -205,8 +205,20 @@ def fit(tex, seen=None):
         model["edge"] = np.maximum.accumulate(model["edge"])
     pat = fit_pattern(tex, seen, model)
     if pat:
+        regs2, amp2 = refine_pattern_2d(tex, seen, model, pat)
         refine_with_pattern(tex, seen, model, pat)
         model["pattern"] = pat
+        regs = model["regions"]
+        # Stärke nur entlang x (Kachel + UIGradient) oder in zwei Richtungen (eigene Bild-Ebene)?
+        okm = (dmin > 3.0) & seen & (al > 0.98)
+        e1 = float((((apply_pattern(model, base_composite(model)[0]) - rgb) ** 2).sum(-1))[okm].mean())
+        trial = dict(model, regions=regs2, pattern=dict(pat, mode="baked", amp2=amp2))
+        e2 = float((((apply_pattern(trial, base_composite(trial)[0]) - rgb) ** 2).sum(-1))[okm].mean())
+        pat["errors"] = [round(e1, 2), round(e2, 2)]
+        if e2 < PAT_2D * e1 or pat.get("shear"):                 # geschertes Gitter lässt sich nicht kacheln
+            model["regions"] = regs = regs2
+            model["pattern"] = pat = trial["pattern"]
+            pat["errors"] = [round(e1, 2), round(e2, 2)]
         if "edge" in model:
             F, G = _region_rgb(regs["fill"], w, h), _region_rgb(regs["ground"], w, h)
             F, G = apply_pattern(model, F), apply_pattern(model, G)
@@ -450,7 +462,9 @@ def composite(model, value=None, pattern=True):
 # ---------------------------------------------------------------- Muster (Punktraster)
 
 PAT_BINS = 3                                 # Kachel-Auflösung beim Falten: Fächer je px
-PAT_MIN = 0.35                               # Mindest-Autokorrelation, damit ein Rest als Muster gilt
+PAT_MIN = 0.35                               # Mindest-Autokorrelation, damit ein Rest als Muster in Frage kommt
+PAT_EXPLAIN = 0.60                           # und so viel des feinen Rests muss das Muster dort erklären, wo es stark ist
+PAT_2D = 0.50                                # Muster mit Verlauf in zwei Richtungen nur, wenn der Fehler so weit sinkt
 
 
 def _peak(v, lo, hi):
@@ -461,6 +475,46 @@ def _peak(v, lo, hi):
             d = v[i - 1] - 2 * v[i] + v[i + 1]
             return (i + (0.5 * (v[i - 1] - v[i + 1]) / d if d else 0.0), float(v[i]))
     return best
+
+
+def _peaks(v, lo, hi):
+    """Lokale Maxima von v in [lo, hi) als (Unterpixel-Lage, Höhe)."""
+    out = []
+    for i in range(max(1, lo), min(hi, len(v) - 1)):
+        if v[i] >= v[i - 1] and v[i] > v[i + 1]:
+            d = v[i - 1] - 2 * v[i] + v[i + 1]
+            out.append((i + (0.5 * (v[i - 1] - v[i + 1]) / d if d else 0.0), float(v[i])))
+    return out
+
+
+def _lattice(ac, w, h):
+    """Gitter aus der Autokorrelation: Periode entlang x und Höhe der rechteckigen Kachel.
+
+    Bei versetzten Reihen (Halbton) liegt das nächste Maximum schräg bei (px/2, q); die Kachel ist dann px x 2q.
+    """
+    xs = [p for p in _peaks(ac[0, : w // 2], 3, min(60, w // 3)) if p[1] >= PAT_MIN]
+    if not xs:
+        return None
+    top = max(p[1] for p in xs)
+    px = next(p[0] for p in xs if p[1] >= 0.6 * top)             # erste starke Spitze = Grundperiode
+    half = int(round(px / 2)) + 1
+    rows = []
+    for dy in range(0, min(60, h // 2)):
+        seg = np.concatenate([ac[dy, -half:], ac[dy, : half + 1]])    # dx von -half bis +half
+        j = int(np.argmax(seg))
+        rows.append((float(seg[j]), j - half))
+    val = np.array([r[0] for r in rows])
+    ys = [p for p in _peaks(val, 2, len(val)) if p[1] >= PAT_MIN]
+    if not ys:
+        return None
+    topy = max(p[1] for p in ys)
+    qy, _ = next(p for p in ys if p[1] >= 0.6 * topy)
+    dx = rows[int(round(qy))][1]
+    if abs(dx) <= 0.12 * px:
+        return px, qy, 0.0                                       # Reihen stehen übereinander
+    if abs(abs(dx) - px / 2) <= 0.2 * px:
+        return px, 2 * qy, 0.0                                   # Reihen versetzt
+    return px, qy, dx / qy                                       # geschert (folgt der Schräge der Form): keine Kachel
 
 
 def _fold(r, wgt, u, v, px, py):
@@ -496,7 +550,9 @@ def fit_pattern(tex, seen, model):
     if ok.sum() < 400:
         return None
     r = (rgb - base).mean(-1)
-    r = np.where(ok, r - np.median(r[ok]), 0.0)
+    # nur der feine Anteil: was die Flächen grob verfehlen (Wolken, Ränder verdeckter Stellen), ist kein Muster
+    okf = ok.astype(np.float32)
+    r = np.where(ok, r - cv2.GaussianBlur(np.where(ok, r, 0).astype(np.float32), (0, 0), 5.0) / np.maximum(cv2.GaussianBlur(okf, (0, 0), 5.0), 1e-3), 0.0)
     F = np.fft.rfft2(r, s=(2 * h, 2 * w))
     ac = np.fft.irfft2(F * np.conj(F), s=(2 * h, 2 * w))
     Mk = np.fft.rfft2(ok.astype(float), s=(2 * h, 2 * w))
@@ -505,35 +561,39 @@ def fit_pattern(tex, seen, model):
     if ac[0, 0] <= 0:
         return None
     ac = ac / ac[0, 0]
-    px = _peak(ac[0, : w // 2], 3, min(60, w // 3))
-    py = _peak(ac[: h // 2 + 1, 0], 3, min(60, h // 2))
-    if not px or not py:
+    lat = _lattice(ac, w, h)
+    if not lat:
         return None
+    px, py, shear = (lat[0], 1.0), (lat[1], 1.0), lat[2]
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
     x0, y0 = model["box"][0], model["box"][1]
-    u, v = (x - x0)[ok], (y - y0)[ok]
+    u0, v = (x - x0)[ok], (y - y0)[ok]
     rr = r[ok]
     env = np.sqrt(cv2.GaussianBlur((r ** 2).astype(np.float32), (0, 0), 4.0) / np.maximum(cv2.GaussianBlur(ok.astype(np.float32), (0, 0), 4.0), 1e-3))
     wg = np.ones_like(rr)                                       # starke Punkte bestimmen die Periode
     # Periode über die Stärke der Gitter-Harmonischen (stetig in px, py; kein Fach-Raster, das mit dem
     # Pixelraster schwebt). Nur Stellen mit deutlichem Muster zählen.
     strong = env[ok] >= np.percentile(env[ok], 60)
-    us, vs, rs = u[strong].astype(np.float64), v[strong].astype(np.float64), rr[strong].astype(np.float64)
+    us0, vs, rs = u0[strong].astype(np.float64), v[strong].astype(np.float64), rr[strong].astype(np.float64)
     rs = rs - rs.mean()
     harm = [(m_, n_) for m_ in (0, 1, 2) for n_ in (-2, -1, 0, 1, 2) if (m_, n_) > (0, 0) or (m_ == 0 and n_ > 0)]
 
-    def power(a, b):
+    def power(a, b, sh):
+        us = us0 - sh * vs
         return sum(abs(np.sum(rs * np.exp(-2j * np.pi * (m_ * us / a + n_ * vs / b)))) ** 2 for m_, n_ in harm)
 
-    best = (-1.0, px[0], py[0])
+    best = (-1.0, px[0], py[0], shear)
     for span, step in ((0.24, 0.03), (0.03, 0.006), (0.006, 0.0015)):
         c = best
-        for a in np.arange(c[1] - span, c[1] + span + 1e-9, step):
-            for b in np.arange(c[2] - span, c[2] + span + 1e-9, step):
-                e = power(a, b)
-                if e > best[0]:
-                    best = (e, float(a), float(b))
-    _, px, py = best
+        shs = [0.0] if shear == 0.0 else np.arange(c[3] - span / 6, c[3] + span / 6 + 1e-9, step / 6)
+        for sh in shs:
+            for a in np.arange(c[1] - span, c[1] + span + 1e-9, step):
+                for b in np.arange(c[2] - span, c[2] + span + 1e-9, step):
+                    e = power(a, b, sh)
+                    if e > best[0]:
+                        best = (e, float(a), float(b), float(sh))
+    _, px, py, shear = best
+    u = u0 - shear * v
     _, expl = _fold(rr, wg, u, v, px, py)
     # Kachel aus dem auf die Hüllkurve normierten Rest, dann Hüllkurve je Spalte und Kanal
     ev = env[ok]
@@ -541,8 +601,17 @@ def fit_pattern(tex, seen, model):
     lo = np.percentile(tile, 20)
     tile = np.clip(tile - lo, 0, None)
     tile = tile / max(float(tile.max()), 1e-6)
-    P = _tile_at(tile, x - x0, y - y0, px, py)
-    return {"period": [px, py], "tile": tile, "explained": float(expl), "corr": [px and float(ac[0, int(round(px))]), float(ac[int(round(py)), 0])],
+    P = _tile_at(tile, x - x0 - shear * (y - y0), y - y0, px, py)
+    # Gegenprobe: erklärt das Muster den feinen Rest dort, wo er stark ist? Sonst ist es Rauschen.
+    Pc = P - cv2.GaussianBlur(P.astype(np.float32), (0, 0), 5.0)
+    num = cv2.GaussianBlur((r * Pc * okf).astype(np.float32), (0, 0), 5.0)
+    den = cv2.GaussianBlur((Pc * Pc * okf).astype(np.float32), (0, 0), 5.0)
+    fitr = num / np.maximum(den, 1e-4) * Pc
+    st = ok & (env >= np.percentile(env[ok], 60))
+    expl = 1.0 - float(((r - fitr)[st] ** 2).sum() / max(float((r[st] ** 2).sum()), 1e-9))
+    if expl < PAT_EXPLAIN:
+        return None
+    return {"period": [px, py], "shear": float(shear), "tile": tile, "explained": float(expl), "corr": [float(ac[0, int(round(px)) % ac.shape[1]]), float(ac[int(round(py)) % ac.shape[0], 0])],
             "origin": [x0, y0], "P": P}
 
 
@@ -591,6 +660,59 @@ def refine_with_pattern(tex, seen, model, pat, iters=2):
             amp[:, c] = np.interp(idx, idx[got], amp[got, c], left=0.0, right=0.0)
     pat["amp"] = _smooth1(amp, 2.0)
     return model
+
+
+def refine_pattern_2d(tex, seen, model, pat, iters=2):
+    """Muster, dessen Stärke sich in zwei Richtungen ändert: Stärke als glattes Feld A(x, y) je Kanal
+    (örtliche kleinste Quadrate), Flächen danach ohne das Muster neu geschätzt. Rückgabe (Flächen, Feld)."""
+    tex = np.asarray(tex, np.float32)
+    h, w = tex.shape[:2]
+    rgb = tex[..., :3].astype(np.float32)
+    d = side_distances(model["quad"], w, h)
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    bnd = model.get("boundary")
+    db = (x - (bnd[0] + bnd[1] * y)) / math.hypot(1, bnd[1]) if bnd else np.full((h, w), 99.0)
+    masks = _region_masks(d, db, np.asarray(seen, bool) & (tex[..., 3] > 250), bool(bnd))
+    ok = np.zeros((h, w), bool)
+    for m in masks.values():
+        ok |= m
+    okf = ok.astype(np.float32)
+    P = pat["P"].astype(np.float32)
+    regs = {k: dict(v) for k, v in model["regions"].items()}
+    amp = np.zeros((h, w, 3), np.float32)
+    for _ in range(iters):
+        trial = dict(model, regions=regs)
+        base, _ = base_composite(trial)
+        den = cv2.GaussianBlur(P * P * okf, (0, 0), 5.0)
+        for c in range(3):
+            num = cv2.GaussianBlur((rgb[..., c] - base[..., c]) * P * okf, (0, 0), 5.0)
+            amp[..., c] = np.where(den > 0.01, num / np.maximum(den, 1e-4), 0.0)
+        for name, m in masks.items():
+            if name in regs and m.sum() >= 30:
+                g, s_ = _sep_fit(rgb - amp * P[..., None], m)
+                regs[name] = _region_finish(g, s_, m, d)
+    return regs, amp
+
+
+def _pattern_layer(model):
+    """Muster als eigene Bild-Ebene (für Stärke in zwei Richtungen): Farbe (h, w, 3) und Deckung (h, w)."""
+    pat = model["pattern"]
+    if "baked" not in pat:
+        base, _ = base_composite(model)
+        amp = pat["amp2"]
+        up = amp / np.maximum(255.0 - base, 1.0)
+        dn = -amp / np.maximum(base, 1.0)
+        a = np.clip(np.maximum(up, dn).max(-1) * 1.05, 0, 1)
+        a[a < 0.02 + 0.04 * float(a.max())] = 0
+        col = np.clip(base + amp / np.maximum(a[..., None], 0.02), 0, 255)
+        w, h = model["size"]
+        c0, c1 = pattern_clip(model)
+        dd = side_distances(model["quad"], w, h)
+        inside = (np.minimum(dd["top"], dd["bottom"]) > 1.0)
+        inside[:, :c0] = False
+        inside[:, c1:] = False
+        pat["baked"] = (col, a * pat["P"] * inside)
+    return pat["baked"]
 
 
 def pattern_gradient(model, value=None):
@@ -654,6 +776,14 @@ def pattern_clip(model):
 def pattern_rect(model, value=None):
     """Rechteck der Muster-Ebene (x0, y0, x1, y1): Spalten mit Deckung, Zeilen 1 px innerhalb der Kanten."""
     w, h = model["size"]
+    if model["pattern"].get("mode") == "baked":
+        _, al = _pattern_layer(model)
+        ys, xs = np.where(al > 0.004)
+        if not len(xs):
+            return None
+        sh = _shift_of(model, value)
+        r = [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1]
+        return [r[0] + sh, r[1], r[2] + sh, r[3]] if sh else r
     a, _ = pattern_gradient(model, value)
     xs = np.where(a > 0.0)[0]
     if not len(xs):
@@ -674,6 +804,17 @@ def _shift_of(model, value):
 def apply_pattern(model, base, value=None):
     """Muster-Ebene wie in Roblox auftragen: Kachel-Alpha mal Deckung, Farbe aus dem Verlauf."""
     pat = model["pattern"]
+    if pat.get("mode") == "baked":
+        col, al = _pattern_layer(model)
+        sh = _shift_of(model, value)
+        if sh:
+            M = np.float32([[1, 0, sh], [0, 1, 0]])
+            col = cv2.warpAffine(col.astype(np.float32), M, (col.shape[1], col.shape[0]), borderMode=cv2.BORDER_REPLICATE)
+            al = cv2.warpAffine(al.astype(np.float32), M, (al.shape[1], al.shape[0]))
+            c0, c1 = pattern_clip(model)
+            al[:, :c0] = 0
+            al[:, c1:] = 0
+        return base * (1 - al[..., None]) + col * al[..., None]
     a, col = pattern_gradient(model, value)
     rect = pattern_rect(model, value)
     if rect is None:
@@ -689,12 +830,19 @@ def apply_pattern(model, base, value=None):
 
 # ---------------------------------------------------------------- Messen
 
-def compare(model_rgba, tex, seen=None, de_ok=8.0, soft=0.0):
-    """Treue der neu gezeichneten Fassung gegen die Textur, nur auf sichtbaren, deckenden Stellen."""
+def compare(model_rgba, tex, seen=None, de_ok=8.0, soft=0.0, margin=2):
+    """Treue der neu gezeichneten Fassung gegen die Textur, nur auf sichtbaren, deckenden Stellen.
+
+    `margin` px Abstand zu verdeckten Stellen: dort trägt die herausgelöste Textur noch Reste der Kinder
+    (Schatten von Text und Icons), die eine saubere Fassung gerade nicht haben soll.
+    """
     tex = np.asarray(tex, np.float32)
     m = tex[..., 3] > 250
     if seen is not None:
-        m &= np.asarray(seen, bool)
+        sm = np.asarray(seen, bool)
+        if margin and not sm.all():
+            sm = cv2.erode(sm.astype(np.uint8), np.ones((2 * margin + 1, 2 * margin + 1), np.uint8)) > 0
+        m &= sm
     a, b = model_rgba[..., :3], tex[..., :3]
     if soft:
         a, b = cv2.GaussianBlur(a, (0, 0), soft), cv2.GaussianBlur(b, (0, 0), soft)
@@ -789,7 +937,17 @@ def export(model, value=None):
         im, sl = _compact(img, cl, xr) if xr - cl >= 4 else (img, None)
         out.append({"name": "Fill", "role": "fill", "image": im, "rect": [0, 0, xe0 + move, h], "slice": sl,
                     "color": seq_color(r["g"][:xe0]), "follow": {"span": span, "base": xe0 - v0 * span}})
-    if model.get("pattern"):
+    if model.get("pattern") and model["pattern"].get("mode") == "baked":
+        rect = pattern_rect(model)
+        if rect:
+            col, al = _pattern_layer(model)
+            img = u8(col, al)[rect[1]:rect[3], rect[0]:rect[2]]
+            lay = {"name": "Dots", "role": "pattern", "image": img, "rect": [rect[0] + move, rect[1], rect[2] + move, rect[3]],
+                   "clip": list(pattern_clip(model))}
+            if v0 is not None:
+                lay["follow"] = {"span": span, "base": rect[0] - v0 * span}
+            out.append(lay)
+    elif model.get("pattern"):
         rect = pattern_rect(model)
         if rect:
             pat = model["pattern"]
