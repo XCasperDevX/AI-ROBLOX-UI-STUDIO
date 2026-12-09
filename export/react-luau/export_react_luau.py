@@ -179,6 +179,8 @@ class Exporter:
         # Issue #13: aus der Design-Datei importierte StyleSheets baut das gemeinsame Modul _Design
         self.design = (doc.get("extensions") or {}).get("rui.design")
         self.imported = set(self.design["sheets"]) if self.design else set()
+        self.components = {}
+        self.uses_components = False
         self.assets = {a["id"]: a for a in doc.get("assets", [])}
         self.actions = {a["id"]: a for a in doc.get("actions", [])}
         self.animations = {a["id"]: a for a in doc.get("animations", [])}
@@ -401,6 +403,18 @@ class Exporter:
         return out
 
     def node_value(self, v, pinfo, scope, where):
+        if isinstance(v, dict) and "$expr" in v:  # intern: fertiger Luau-Ausdruck
+            return v["$expr"]
+        if isinstance(v, dict) and "$input" in v:
+            if v["$input"] not in getattr(self, "input_local", {}):
+                raise ExportError(f"{where}: $input '{v['$input']}' ausserhalb einer Komponente")
+            expr, itype = self.input_local[v["$input"]]
+            ptype = (pinfo or {}).get("type")
+            if ptype == "Content":
+                return f"Runtime.content({expr})"
+            if ptype == "string" and itype not in ("string", None):
+                return f"tostring({expr})"
+            return expr
         if isinstance(v, dict) and "$state" in v:
             expr = self.state_path(v["$state"], scope, where)
             if "map" in v:
@@ -618,6 +632,13 @@ class Exporter:
 
     # ---------------------------------------------------------- App.luau
     def gen_app(self):
+        text = self._gen_app()
+        if self.uses_components:
+            text = text.replace("local Styles = require(script.Parent.Styles)\n",
+                                "local Styles = require(script.Parent.Styles)\nlocal Design = require(script.Parent.Parent._Design)\n", 1)
+        return text
+
+    def _gen_app(self):
         c = Code()
         c.line(f"local Packages = {self.packages}")
         c.line("local React = require(Packages.React)")
@@ -1002,6 +1023,58 @@ class Exporter:
             lines_body.append(f"instance:SetAttribute(\"rui_id\", {rid})")
         return lines_body
 
+    INPUT_PINFO = {"string": {"type": "string"}, "number": {"type": "float"}, "boolean": {"type": "bool"},
+                   "Content": {"type": "Content"}, "Color3": {"type": "Color3"}}
+
+    def gen_component_call(self, c, node, scope, key, explicit_name, trailing, item, lead):
+        """Knoten mit component -> Aufruf der React-Komponente aus _Design (Issue #13, Stufe 2)."""
+        use = node["component"]
+        comp = (self.components or {}).get(use["name"])
+        where = node["id"]
+        if comp is None:
+            raise ExportError(f"{where}: Komponente {use['name']} unbekannt")
+        self.uses_components = True
+        c.line(f"{lead}e(Design.Components.{use['name']}, {{")
+        c.indent()
+        c.line(f"key = {key},")
+        c.line(f"name = {lstr(node['name'])},")
+        if use.get("variant"):
+            c.line(f"variant = {lstr(use['variant'])},")
+        inputs = comp.get("inputs", {})
+        for k in sorted(use.get("props") or {}):
+            v = use["props"][k]
+            t = inputs[k]["type"]
+            if t == "event":
+                c.line(f"{k} = function()")
+                c.indent()
+                spawn = self.needs_spawn(v)
+                if spawn:
+                    c.line("task.spawn(function()")
+                    c.indent()
+                self.actions_code(c, v, scope, f"{where}.component.props.{k}")
+                if spawn:
+                    c.dedent()
+                    c.line("end)")
+                c.dedent()
+                c.line("end,")
+            else:
+                c.line(f"{k} = {self.node_value(v, self.INPUT_PINFO.get(t), scope, f'{where}.component.props.{k}')},")
+        direct = dict(node.get("properties") or {})
+        cls = node["className"]
+        root_props = []
+        for k in sorted(direct):
+            p = self.settable(cls, k, f"{where}.{k}")
+            root_props.append(f"{lkey(k)} = {self.node_value(direct[k], p, scope, f'{where}.{k}')}")
+        if item is not None and "LayoutOrder" not in direct and self.prop(cls, "LayoutOrder"):
+            root_props.append(f"LayoutOrder = {item[1]}")
+        if root_props:
+            c.line("rootProps = { " + ", ".join(root_props) + " },")
+        if node.get("tags"):
+            parts = [lstr(t) if isinstance(t, str) else self.node_value(t, None, scope, f"{where}.tags") for t in node["tags"]]
+            c.line("tags = { " + ", ".join(parts) + " },")
+        c.dedent()
+        c.line(f"}}){trailing}")
+
     def gen_element(self, c, node, scope, keyinfo, trailing=","):
         key, explicit_name = keyinfo
         self.gen_host(c, node, scope, lstr(key), explicit_name, trailing)
@@ -1031,6 +1104,8 @@ class Exporter:
         Kinder werden als Liste in Dokument-Reihenfolge erzeugt (Issue #7): Geschwister mit gleichem
         ZIndex stapelt Roblox nach ihrer Reihenfolge im Baum, eine Tabelle mit Namen als Schluessel
         haette in Luau keine feste Reihenfolge."""
+        if "component" in node:
+            return self.gen_component_call(c, node, scope, key, explicit_name, trailing, item, lead)
         cls = node["className"]
         where = node["id"]
         if self.reg and not self.cls(cls):
@@ -1099,8 +1174,17 @@ class Exporter:
             c.line(f"{k} = {v},")
         for ev in sorted(events):
             ids, anim_ids = events[ev]
+            callbacks = [x["$input"] for x in ids if isinstance(x, dict) and "$input" in x]
+            ids = [x for x in ids if isinstance(x, str)]
             c.line(f"[React.Event.{ev}] = function()")
             c.indent()
+            for cb in callbacks:
+                expr = self.input_local[cb][0]
+                c.line(f"if {expr} then")
+                c.indent()
+                c.line(f"{expr}()")
+                c.dedent()
+                c.line("end")
             spawn = bool(ids) and self.needs_spawn(ids)
             if spawn:
                 c.line("task.spawn(function()")
@@ -1625,18 +1709,134 @@ def export_design(design, registry=None, packages=DEFAULT_PACKAGES, runtime="emb
         f"-- Quelle: Design-Datei {lstr(design['name'])}. Hash: Manifest.luau.",
         "-- Nicht von Hand aendern: die Design-Datei bearbeiten und eine UI neu exportieren.",
     ]) + "\n"
+    comps = design.get("components", {})
+    if comps:
+        text = text.replace("\nreturn Design", "\n-- Komponenten (je eine React-Komponente, die UIs rufen sie auf)\nDesign.Components = {\n"
+                            + "".join(f"\t{n} = require(script.{n}),\n" for n in sorted(comps)) + "}\n\nreturn Design")
     files = {"init.luau": head + "\n" + text,
              "Runtime.luau": ex.gen_runtime()}
+    for cname, comp in comps.items():
+        files[cname + ".luau"] = gen_component_module(cname, comp, design, registry, packages, runtime)
     files["Manifest.luau"] = ex.gen_manifest(sorted(list(files) + ["Manifest.luau"]))
     return dict(sorted(files.items())), ex.warnings
 
 
-def resolve_design(doc, doc_path=None):
+LUAU_INPUT_TYPES = {"string": "string", "number": "number", "boolean": "boolean", "Content": "string",
+                    "Color3": "Color3", "event": "() -> ()"}
+
+
+def gen_component_module(cname, comp, design, registry, packages, runtime):
+    root = json.loads(json.dumps(comp["root"]))
+    root.setdefault("name", cname)
+    pseudo = {"schemaVersion": 2, "target": "roblox", "meta": {"name": cname}, "root": root}
+    ex = Exporter(pseudo, registry, packages=packages, runtime=runtime)
+    ex.module = DESIGN_MODULE
+    inputs = comp.get("inputs", {})
+    ex.input_local = {}
+    for iname in sorted(inputs):
+        ex.input_local[iname] = (iname if inputs[iname]["type"] != "event" else f"props.{iname}", inputs[iname]["type"])
+        ex.used_names.add(iname)
+    # Wurzel: Tags aus Definition + Variante + Aufrufer
+    static_tags = [t for t in root.get("tags", []) if isinstance(t, str)]
+    root["tags"] = static_tags + [{"$expr": "VARIANT_TAGS[props.variant or \"\"]"}, {"$expr": "props.tags"}]
+    body = Code()
+    body.level = 1
+    ex.gen_host(body, root, {}, "props.name", False, "", lead="return ")
+    lines = body.lines
+    # Name und rootProps (Groesse, Position, LayoutOrder ... des Aufrufers) an der Wurzel
+    first = lines[0]
+    lines[0] = first.replace(f'e({lstr(root["className"])}, {{', f'e({lstr(root["className"])}, merge({{', 1)
+    lines.insert(1, "\t\tName = props.name,")
+    indent = first[:len(first) - len(first.lstrip())]
+    for i in range(2, len(lines)):
+        ln = lines[i]
+        if ln.startswith(indent + "}") and not ln.startswith(indent + "\t"):
+            lines[i] = indent + "}, props.rootProps)" + ln[len(indent) + 1:]
+            break
+    c = Code()
+    c.line(f"local Packages = {packages}")
+    c.line("local React = require(Packages.React)")
+    c.line()
+    c.line("local Runtime = require(script.Parent.Runtime)")
+    c.line()
+    c.line("local e = React.createElement")
+    c.line()
+    c.line("export type Props = {")
+    c.indent()
+    c.line("name: string?,")
+    c.line("variant: string?,")
+    c.line("tags: { string }?,")
+    c.line("rootProps: { [any]: any }?,")
+    for iname in sorted(inputs):
+        c.line(f"{iname}: ({LUAU_INPUT_TYPES[inputs[iname]['type']]})?,")
+    c.dedent()
+    c.line("}")
+    c.line()
+    variants = comp.get("variants", {})
+    if variants:
+        c.line("local VARIANT_TAGS: { [string]: { string } } = {")
+        c.indent()
+        for vname in sorted(variants):
+            c.line(f"[{lstr(vname)}] = {{ " + ", ".join(lstr(t) for t in variants[vname].get("tags", [])) + " },")
+        c.dedent()
+        c.line("}")
+    else:
+        c.line("local VARIANT_TAGS: { [string]: { string } } = {}")
+    c.line()
+    c.line("local function merge(a: { [any]: any }, b: { [any]: any }?): { [any]: any }")
+    c.indent()
+    c.line("if not b then")
+    c.indent()
+    c.line("return a")
+    c.dedent()
+    c.line("end")
+    c.line("local out = table.clone(a)")
+    c.line("for k, v in b do")
+    c.indent()
+    c.line("out[k] = v")
+    c.dedent()
+    c.line("end")
+    c.line("return out")
+    c.dedent()
+    c.line("end")
+    c.line()
+    for name in sorted(ex.init_fns):
+        c.lines.extend(ex.init_fns[name])
+        c.line()
+    c.line(f"local function {cname}(props: Props)")
+    c.indent()
+    for iname in sorted(inputs):
+        spec = inputs[iname]
+        if spec["type"] == "event":
+            continue
+        default = ex.static(spec["default"], LuauPinfo.get(spec["type"])) if "default" in spec else "nil"
+        c.line(f"local {iname} = if props.{iname} ~= nil then props.{iname} else {default}")
+    c.dedent()
+    c.lines.extend(lines)
+    c.line("end")
+    c.line()
+    c.line(f"return {cname}")
+    head = "\n".join([
+        f"-- {DESIGN_MODULE}/{cname}.luau: Komponente {cname} aus der Design-Datei {lstr(design['name'])}.",
+        f"-- Erzeugt von swissui-studio React-Luau-Export {EXPORTER_VERSION} (jsdotlua/react 17).",
+        "-- Nicht von Hand aendern: die Design-Datei bearbeiten und eine UI neu exportieren.",
+    ]) + "\n"
+    text = c.text()
+    if "Assets[" in text:
+        raise ExportError(f"Komponente {cname}: Asset-Verweise in Komponenten werden noch nicht unterstuetzt (ueber eine Content-Eingabe uebergeben)")
+    return head + "\n" + text
+
+
+LuauPinfo = {"string": {"type": "string"}, "number": {"type": "float"}, "boolean": {"type": "bool"},
+             "Content": {"type": "Content"}, "Color3": {"type": "Color3"}}
+
+
+def resolve_design(doc, doc_path=None, expand=True):
     """Bindet imports ein. Gibt (doc, design_oder_None) zurueck; wirft ExportError bei Fehlern."""
     if not doc.get("imports"):
         return doc, None
     dm = load_validator().load_design_module()
-    merged, errs = dm.resolve(doc, doc_path)
+    merged, errs = dm.resolve(doc, doc_path, expand_components=expand)
     if errs:
         raise ExportError("Design-Datei laesst sich nicht einbinden:\n  " + "\n  ".join(errs))
     return merged, dm.load_design(dm.info_of(merged)["path"])
@@ -1763,21 +1963,26 @@ def export_document(doc, registry=None, schema=None, **opts):
         if schema is not None:
             import jsonschema
             errs = [f"SCHEMA {list(e.absolute_path)}: {e.message[:200]}" for e in jsonschema.Draft202012Validator(schema).iter_errors(doc)]
+        vdoc = doc
         if not errs:
-            doc, _ = resolve_design(doc, doc_path)
+            vdoc, _ = resolve_design(doc, doc_path)  # Komponenten eingesetzt: so prueft der Validator die echte Struktur
         if not errs:
             profile_path = v.default_profile()
             profile = json.load(open(profile_path, encoding="utf-8")) if profile_path else None
-            ctx = v.Ctx(doc, registry, profile)
+            ctx = v.Ctx(vdoc, registry, profile)
             v.semantic(ctx)
             errs = ctx.errors
             # Warnungen, die den Export betreffen (W7: Reihenfolge wiederholter Elemente)
             vwarns = [w for w in ctx.warnings if w.startswith("W7 ")]
         if errs:
             raise ExportError("Dokument ist nicht gueltig:\n  " + "\n  ".join(errs))
-    if doc.get("imports"):
-        doc, _ = resolve_design(doc, doc_path)
+    components = {}
+    if doc.get("imports") or '"component"' in json.dumps(doc.get("screens") or doc.get("root")):
+        doc, design = resolve_design(doc, doc_path, expand=False)
+        design = design or {}
+        components = design.get("components", {})
     ex = Exporter(doc, registry, **opts)
+    ex.components = components
     files = ex.export()
     return ex.module, files, vwarns + ex.warnings
 

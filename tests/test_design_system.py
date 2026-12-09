@@ -121,3 +121,102 @@ def test_without_imports_unchanged():
     doc = json.load(open(SHOP, encoding="utf-8"))
     merged, errs = core._design().resolve(doc, SHOP)
     assert merged is doc and errs == []
+
+
+# ---------------------------------------------------------------- Stufe 2: Komponenten
+
+def with_component(game):
+    """Shop und DailyShop teilen eine Design-Datei mit der Komponente PrimaryButton (Kaufen-Knopf)."""
+    two_uis(game)
+    dp = game / "design" / "game.design.json"
+    d = json.loads(dp.read_text(encoding="utf-8"))
+    d["components"] = {"PrimaryButton": {
+        "inputs": {"label": {"type": "string", "default": "OK"}, "onActivated": {"type": "event"}},
+        "variants": {"danger": {"tags": ["Danger"]}},
+        "root": {"id": "btn", "className": "TextButton", "name": "PrimaryButton", "tags": ["ButtonPrimary"],
+                 "properties": {"Text": {"$input": "label"}},
+                 "events": {"Activated": [{"$input": "onActivated"}]},
+                 "children": [{"id": "stroke", "className": "UIStroke", "name": "Glow"}]}}}
+    dp.write_text(json.dumps(d), encoding="utf-8")
+    for f in ("shop.json", "daily.json"):
+        p = game / "ui" / f
+        doc = json.loads(p.read_text(encoding="utf-8"))
+        holder = next(n for n in core._validator().walk(doc["screens"][1]) if n[0]["id"] == "buy-holder")[0]
+        old = holder["children"][0]
+        holder["children"][0] = {"id": "buy-btn", "className": "TextButton", "name": "BuyButton",
+                                 "properties": {k: v for k, v in old["properties"].items() if k != "Text"},
+                                 "component": {"name": "PrimaryButton",
+                                               "props": {"label": old["properties"]["Text"], "onActivated": old["events"]["Activated"]}}}
+        p.write_text(json.dumps(doc), encoding="utf-8")
+
+
+def test_component_validate_and_expand(game):
+    with_component(game)
+    r = core.validate(str(game / "ui" / "shop.json"))
+    assert r["ok"], r["errors"]
+    doc, errs = core.load_resolved(str(game / "ui" / "shop.json"))
+    btn = next(n for n, _ in core._validator().walk(doc["screens"][1]) if n["id"] == "buy-btn")
+    assert "component" not in btn and btn["name"] == "BuyButton" and btn["tags"] == ["ButtonPrimary"]
+    assert btn["events"]["Activated"] == ["buy-item"] and btn["properties"]["Text"]["$type"] == "LocalizedString"
+    assert [c["id"] for c in btn["children"]] == ["buy-btn-stroke"]
+
+
+def test_component_errors(game):
+    with_component(game)
+    p = game / "ui" / "shop.json"
+    doc = json.loads(p.read_text(encoding="utf-8"))
+    holder = next(n for n, _ in core._validator().walk(doc["screens"][1]) if n["id"] == "buy-holder")
+    use = holder["children"][0]["component"]
+    use["variant"] = "gross"
+    use["props"]["farbe"] = "rot"
+    use["props"]["label"] = 5
+    p.write_text(json.dumps(doc), encoding="utf-8")
+    errs = core.validate(str(p))["errors"]
+    assert any("Variante 'gross' unbekannt" in e for e in errs)
+    assert any("Eingabe 'farbe' gibt es nicht" in e for e in errs)
+    assert any("'label' erwartet string" in e for e in errs)
+    use["name"] = "Fehlt"
+    p.write_text(json.dumps(doc), encoding="utf-8")
+    assert any("V13" in e and "Komponente unbekannt" in e for e in core.validate(str(p))["errors"])
+
+
+def test_component_export_same_structure(game):
+    with_component(game)
+    core.export(str(game / "ui" / "shop.json"), into=str(game))
+    core.export(str(game / "ui" / "daily.json"), into=str(game))
+    out = os.path.join(str(game), json.loads((game / "rui.project.json").read_text())["exportDir"])
+    comp = open(os.path.join(out, "_Design", "PrimaryButton.luau"), encoding="utf-8").read()
+    assert "local function PrimaryButton(props: Props)" in comp and "props.onActivated()" in comp
+    assert '["danger"] = { "Danger" }' in comp and "}, props.rootProps)" in comp and "Name = props.name," in comp
+    init = open(os.path.join(out, "_Design", "init.luau"), encoding="utf-8").read()
+    assert "PrimaryButton = require(script.PrimaryButton)" in init
+    calls = []
+    for mod in ("ShopUI", "DailyShopUI"):
+        app = open(os.path.join(out, mod, "App.luau"), encoding="utf-8").read()
+        assert "local Design = require(script.Parent.Parent._Design)" in app
+        i = app.index("e(Design.Components.PrimaryButton, {")
+        calls.append(app[i:app.index("}),", i)])
+        assert 'Text = "Kaufen"' not in app  # Knopf steckt nicht mehr ausgeschrieben in der UI
+    assert calls[0] == calls[1]  # beide UIs rufen denselben Baustein gleich auf
+    assert 'name = "BuyButton"' in calls[0] and "onActivated = function()" in calls[0]
+
+
+def test_component_without_design_is_error(tmp_path):
+    doc = {"schemaVersion": 2, "target": "roblox", "meta": {"name": "X"},
+           "root": {"id": "sg", "className": "ScreenGui", "name": "X", "children": [
+               {"id": "b", "className": "TextButton", "name": "B", "component": {"name": "PrimaryButton"}}]}}
+    _, errs = core._design().resolve(doc, None)
+    assert errs and "keine Design-Datei" in errs[0]
+
+
+def test_gallery_doc(game):
+    with_component(game)
+    dp = str(game / "design" / "game.design.json")
+    design = core._design().load_design(dp)
+    gdoc = rui_design._gallery_doc(design, dp, str(game / "ui"))
+    p = game / "ui" / "galerie.json"
+    p.write_text(json.dumps(gdoc), encoding="utf-8")
+    r = core.validate(str(p))
+    assert not [e for e in r["errors"] if not e.startswith("V10")], r["errors"]
+    names = [c["name"] for c in gdoc["root"]["children"][0]["children"] if c["className"] == "Frame"]
+    assert names == ["PrimaryButton_standard", "PrimaryButton_danger"]

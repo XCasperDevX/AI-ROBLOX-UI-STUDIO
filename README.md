@@ -101,6 +101,7 @@ python3 -m pytest
 | V9 | Tokens in jedem Theme auflösbar, alle Themes mit gleichem Token-Satz |
 | V11 | Vertrag: `fireSignal` nennt ein in `signals` deklariertes Signal, Nutzdaten passen zu den Feldern; `required` nur an externen Variablen |
 | V12 | Design-Datei (`imports`) vorhanden und gültig, keine StyleSheet-id doppelt, `themes` nur an einer Stelle |
+| V13 | Komponenten: bekannt, Variante bekannt, Eingaben bekannt und richtig typisiert, Pflicht-Eingaben vorhanden; Definitionen nur mit deklarierten Eingaben |
 | W1–W12 | Warnungen: Regel ohne Treffer, StyleQuery-Kopplung, Textkontrast (WCAG), UIScale-Ursprung, Sperrzonen, Overlay-Reihenfolge, SortOrder Name bei wiederholten oder gleichnamigen Geschwistern, StyleSheet nicht verlinkt (W8), gleiche LayoutOrder (W9), deckendes Geschwister mit gleichem ZIndex ohne Layout (W10), Signale ohne `signals`-Deklaration (W11), fester Wert statt vorhandenem Token (W12) |
 
 Wichtigste Designregel: Ein direkt gesetzter Property-Wert gewinnt in Roblox immer gegen StyleRules, Tweens setzen ebenfalls direkt. Themebare und responsive Werte gehören deshalb in Regeln, Animationen laufen über `UIScale` oder `CanvasGroup`.
@@ -170,3 +171,5 @@ Farben, Schriften, Abstände und Themes eines Spiels stehen in einer Datei `desi
 - `python ai/rui.py design show <dok|design>`: welche Tokens und Themes es gibt.
 - Export: daneben entsteht das Modul `_Design`, das die gemeinsamen StyleSheets genau einmal baut. `Design.setTheme(id)` (oder `handle.setTheme` jeder UI) schaltet alle eingehängten UIs um.
 - W12 schlägt ein Token vor, wenn ein fester Wert (Farbe, Schrift, UDim) genau einem Token entspricht.
+- **Komponenten** (`components` in der Design-Datei): typisierte Eingaben, Varianten (Tags), ein Teilbaum. Ein Knoten benutzt sie mit `"component": {"name", "variant", "props"}`. Vorschau und Validator setzen sie ein (Fehler V13), der React-Export erzeugt je Komponente ein Modul in `_Design` (`Design.Components.<Name>`), die UIs rufen es auf.
+- `python ai/rui.py design gallery <design|dok>`: jede Komponente in jeder Variante und jedem Theme als Bild (`out/gallery/<name>/galerie.png`).

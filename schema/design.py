@@ -59,16 +59,21 @@ def load_design(path):
     return design
 
 
-def resolve(doc, doc_path=None):
-    """(zusammengefuehrtes Dokument, Fehlerliste). Fehler beginnen mit 'V12'."""
+def resolve(doc, doc_path=None, expand_components=True):
+    """(zusammengefuehrtes Dokument, Fehlerliste). Fehler beginnen mit 'V12' (Import) bzw. 'V13' (Komponenten).
+    expand_components=False laesst Komponenten-Knoten stehen (React-Export ruft dann die Komponente auf)."""
     imports = doc.get("imports") or []
     if not imports:
+        if uses_components(doc):
+            errs = []
+            expand(copy.deepcopy(doc), {}, errs)
+            return doc, errs
         return doc, []
     errs = []
     merged = copy.deepcopy(doc)
     merged.pop("imports")  # aufgeloest; was importiert wurde, steht in extensions["rui.design"]
     own_ids = {s["id"] for s in doc.get("stylesheets", [])}
-    sheets, info = [], None
+    sheets, info, components = [], None, {}
     for imp in imports:
         path = import_path(doc_path, imp)
         try:
@@ -80,6 +85,7 @@ def resolve(doc, doc_path=None):
             if s["id"] in own_ids:
                 errs.append(f"V12 StyleSheet-id '{s['id']}' gibt es im Dokument und in der Design-Datei '{imp}'")
         sheets += design.get("stylesheets", [])
+        components.update(design.get("components", {}))
         if design.get("themes"):
             if doc.get("themes"):
                 errs.append(f"V12 themes stehen im Dokument und in der Design-Datei '{imp}': nur an einer Stelle")
@@ -91,7 +97,14 @@ def resolve(doc, doc_path=None):
                 "imageStyle": design.get("imageStyle")}
     merged["stylesheets"] = copy.deepcopy(sheets) + merged.get("stylesheets", [])
     if info:
+        info["components"] = sorted(components)
         merged.setdefault("extensions", {})[EXT_KEY] = info
+    if not errs:
+        errs += definition_errors(components)
+    if not errs and expand_components:
+        expand(merged, components, errs)
+    elif not errs:
+        errs += [e for n in _all_nodes(merged) if "component" in n for e in usage_errors(n, components)]
     return merged, errs
 
 
@@ -168,3 +181,192 @@ def extract(doc, doc_path, design_path, existing=None, name=None):
     if keep:
         new["stylesheets"] = copy.deepcopy(keep)
     return new, design
+
+
+# ---------------------------------------------------------------- Komponenten (Stufe 2)
+INPUT_TYPES = ("string", "number", "boolean", "Content", "Color3", "event")
+
+
+def _is_input(v):
+    return isinstance(v, dict) and set(v) == {"$input"}
+
+
+def _inputs_used(obj, out):
+    if _is_input(obj):
+        out.add(obj["$input"])
+    elif isinstance(obj, dict):
+        for v in obj.values():
+            _inputs_used(v, out)
+    elif isinstance(obj, list):
+        for v in obj:
+            _inputs_used(v, out)
+    return out
+
+
+def _walk_nodes(node):
+    yield node
+    for ch in node.get("children", []):
+        yield from _walk_nodes(ch)
+
+
+def definition_errors(components):
+    """Pruefungen an den Definitionen selbst (Stufe 2, Punkt 9)."""
+    errs = []
+    for name, comp in (components or {}).items():
+        inputs = comp.get("inputs", {})
+        root = comp["root"]
+        used = _inputs_used(root, set())
+        for u in sorted(used - set(inputs)):
+            errs.append(f"V13 Komponente {name}: Eingabe '{u}' benutzt, aber nicht unter inputs deklariert")
+        ids = set()
+        for n in _walk_nodes(root):
+            if n.get("id") in ids:
+                errs.append(f"V13 Komponente {name}: id '{n.get('id')}' doppelt")
+            ids.add(n.get("id"))
+            if "repeat" in n or "component" in n:
+                errs.append(f"V13 Komponente {name}, {n.get('id')}: repeat und verschachtelte Komponenten sind (noch) nicht erlaubt")
+            if '"$state"' in json.dumps(n.get("properties", {})) or '"$state"' in json.dumps(n.get("tags", [])):
+                errs.append(f"V13 Komponente {name}, {n.get('id')}: $state in einer Komponente; Werte kommen ueber inputs")
+            for ev, lst in (n.get("events") or {}).items():
+                for a in lst:
+                    if not _is_input(a):
+                        errs.append(f"V13 Komponente {name}, {n.get('id')}.{ev}: Events nur ueber eine Eingabe vom Typ event ({{\"$input\": ...}})")
+                    elif inputs.get(a["$input"], {}).get("type") != "event":
+                        errs.append(f"V13 Komponente {name}, {n.get('id')}.{ev}: Eingabe '{a['$input']}' ist nicht vom Typ event")
+        for iname, spec in inputs.items():
+            if spec.get("type") == "event" and "default" in spec:
+                errs.append(f"V13 Komponente {name}: Eingabe '{iname}' (event) hat keinen default")
+    return errs
+
+
+def _type_ok(t, v):
+    if isinstance(v, dict) and "$state" in v:
+        return t != "event"
+    if t == "string":
+        return isinstance(v, str) or (isinstance(v, dict) and v.get("$type") == "LocalizedString")
+    if t == "number":
+        return isinstance(v, (int, float)) and not isinstance(v, bool)
+    if t == "boolean":
+        return isinstance(v, bool)
+    if t == "Content":
+        return isinstance(v, str) or (isinstance(v, dict) and ("$asset" in v or v.get("$type") == "Content"))
+    if t == "Color3":
+        return isinstance(v, dict) and v.get("$type") == "Color3"
+    if t == "event":
+        return isinstance(v, list) and all(isinstance(x, str) for x in v)
+    return False
+
+
+def usage_errors(node, components):
+    """Fehler an einem Knoten mit component (unbekannt, Variante, Eingaben, Klasse)."""
+    use = node["component"]
+    name = use["name"]
+    where = f"{node['id']} (Komponente {name})"
+    comp = (components or {}).get(name)
+    if comp is None:
+        return [f"V13 {where}: Komponente unbekannt" + (f" (bekannt: {', '.join(sorted(components))})" if components else " (keine Design-Datei mit components eingebunden)")]
+    errs = []
+    if use.get("variant") and use["variant"] not in comp.get("variants", {}):
+        errs.append(f"V13 {where}: Variante '{use['variant']}' unbekannt (bekannt: {', '.join(sorted(comp.get('variants', {}))) or 'keine'})")
+    inputs = comp.get("inputs", {})
+    for k, v in (use.get("props") or {}).items():
+        if k not in inputs:
+            errs.append(f"V13 {where}: Eingabe '{k}' gibt es nicht (bekannt: {', '.join(sorted(inputs)) or 'keine'})")
+        elif not _type_ok(inputs[k]["type"], v):
+            errs.append(f"V13 {where}: Eingabe '{k}' erwartet {inputs[k]['type']}, bekommen {json.dumps(v)[:80]}")
+    for k, spec in inputs.items():
+        if spec.get("required") and k not in (use.get("props") or {}):
+            errs.append(f"V13 {where}: Pflicht-Eingabe '{k}' fehlt")
+    if node["className"] != comp["root"]["className"]:
+        errs.append(f"V13 {where}: className {node['className']}, die Komponente ist ein {comp['root']['className']}")
+    if node.get("children"):
+        errs.append(f"V13 {where}: ein Komponenten-Knoten hat keine eigenen Kinder (die kommen aus der Definition)")
+    if node.get("events"):
+        errs.append(f"V13 {where}: Events ueber Eingaben vom Typ event uebergeben, nicht direkt am Knoten")
+    return errs
+
+
+def _subst(obj, values):
+    """$input ersetzen; fehlt der Wert, verschwindet der Eintrag (None)."""
+    if _is_input(obj):
+        return copy.deepcopy(values.get(obj["$input"]))
+    if isinstance(obj, dict):
+        out = {}
+        for k, v in obj.items():
+            nv = _subst(v, values)
+            if nv is not None:
+                out[k] = nv
+        return out
+    if isinstance(obj, list):
+        out = []
+        for v in obj:
+            if _is_input(v) and isinstance(values.get(v["$input"]), list):
+                out.extend(values[v["$input"]])  # event: Liste von Action-ids
+                continue
+            nv = _subst(v, values)
+            if nv is not None:
+                out.append(nv)
+        return out
+    return obj
+
+
+def instantiate(node, comp):
+    """Knoten mit component -> normaler Teilbaum (Vorschau, Validator, Instances-Export)."""
+    use = node["component"]
+    values = {k: s["default"] for k, s in comp.get("inputs", {}).items() if "default" in s}
+    values.update(use.get("props") or {})
+    root = _subst(copy.deepcopy(comp["root"]), values)
+    prefix = node["id"]
+    for n in _walk_nodes(root):
+        if n is not root:
+            n["id"] = f"{prefix}-{n['id']}"
+        n.pop("editor", None)
+    root["id"] = prefix
+    root["name"] = node.get("name", root.get("name", use["name"]))
+    tags = list(root.get("tags", []))
+    tags += (comp.get("variants", {}).get(use.get("variant") or "", {}) or {}).get("tags", [])
+    tags += node.get("tags", [])
+    if tags:
+        root["tags"] = list(dict.fromkeys(t for t in tags if isinstance(t, str))) + [t for t in tags if not isinstance(t, str)]
+    root.setdefault("properties", {}).update(copy.deepcopy(node.get("properties", {})))
+    if not root["properties"]:
+        root.pop("properties")
+    for k in ("attributes", "conditions", "styleLink", "repeat"):
+        if k in node:
+            root[k] = copy.deepcopy(node[k])
+    return root
+
+
+def expand(doc, components, errs):
+    """Alle Komponenten-Knoten in screens/root einsetzen (in place)."""
+    def visit(node):
+        kids = node.get("children", [])
+        for i, ch in enumerate(kids):
+            if "component" in ch:
+                e = usage_errors(ch, components)
+                errs.extend(e)
+                if not e:
+                    kids[i] = instantiate(ch, components[ch["component"]["name"]])
+                    continue
+            visit(ch)
+    for s in doc.get("screens") or [doc.get("root")]:
+        if s:
+            visit(s)
+    return doc
+
+
+def _all_nodes(doc):
+    for s in doc.get("screens") or [doc.get("root")]:
+        if s:
+            yield from _walk_nodes(s)
+
+
+def components_of(doc_path_or_merged):
+    info = info_of(doc_path_or_merged) or {}
+    if not info.get("path"):
+        return {}
+    return load_design(info["path"]).get("components", {})
+
+
+def uses_components(doc):
+    return '"component"' in json.dumps(doc.get("screens") or doc.get("root") or {})

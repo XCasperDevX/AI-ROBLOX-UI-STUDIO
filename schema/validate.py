@@ -572,7 +572,7 @@ def token_hints(ctx, theme):
             if isinstance(v, dict) and v.get("$type") in HINT_TYPES:
                 semantic_names.setdefault(_canon(v), []).append(k)
 
-    def hint(where, v):
+    def hint(where, v, on_node):
         if not (isinstance(v, dict) and v.get("$type") in HINT_TYPES):
             return
         names = by_value.get(_canon(v))
@@ -580,18 +580,21 @@ def token_hints(ctx, theme):
             return
         sem = semantic_names.get(_canon(v))
         extra = f" (im Theme: {', '.join('$' + n for n in sorted(sem))})" if sem else ""
+        best = f"{{\"$token\": \"{sorted(sem or names)[0]}\"}}"
+        how = (f"Wert in eine StyleRule verschieben und dort {best} setzen (Tokens wirken nur in Regeln)" if on_node
+               else f"Besser {best}")
         ctx.warn("W12", f"{where}: fester Wert {v.get('value', v.get('family'))}, dafuer gibt es Token "
-                        f"{', '.join('$' + n for n in sorted(names))}{extra}. Besser {{\"$token\": \"{sorted(sem or names)[0]}\"}}")
+                        f"{', '.join('$' + n for n in sorted(names))}{extra}. {how}")
 
     for n in ctx.nodes.values():
         for k, v in n.get("properties", {}).items():
-            hint(f"{n['id']}.{k}", v)
+            hint(f"{n['id']}.{k}", v, True)
     for s in ctx.sheets.values():
         if s["id"] in ctx.imported:
             continue
         for r, _ in walk_rules(s.get("rules", [])):
             for k, v in r.get("properties", {}).items():
-                hint(f"Regel {r['id']}.{k}", v)
+                hint(f"Regel {r['id']}.{k}", v, False)
 
 
 # ---------------------------------------------------------------- Vertrag UI <-> Spiel (V11, W11)
