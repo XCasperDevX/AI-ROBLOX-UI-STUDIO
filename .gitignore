@@ -23,3 +23,5 @@ ref2ui-out/
 .env.*.local
 # Zwischenbilder der Bild-API
 *.gen.png
+# Token des lokalen Bild-Servers
+image-server/token.txt
