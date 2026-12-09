@@ -129,7 +129,7 @@
    96
   ],
   "protected": false,
-  "method": "colorfield+grain",
+  "method": "chatgpt",
   "palette": [
    "#D6D7D7",
    "#B9B7B3",
@@ -609,8 +609,8 @@
    1086
   ],
   "protected": false,
-  "method": "colorfield+grain",
+  "method": "chatgpt",
   "prompt": "dunkle, kohlschwarze Stein-/Kreidetextur mit Kratzern und unscharfem Rauch, Mitte etwas heller, Ränder dunkler",
-  "file": "assets/background.png"
+  "file": "assets/background.jpg"
  }
 ]

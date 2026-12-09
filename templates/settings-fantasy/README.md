@@ -41,7 +41,8 @@ Reiter und Fusszeile Roboto Condensed Bold Italic, Aufklappliste Arimo Bold.
 ## Grenzen
 
 - Die Titelschrift der Referenz (Kapitälchen mit Initiale) gibt es in Roblox nicht. Merriweather kommt am nächsten.
-- Reiter-Texturen, Pinselband und Steinhintergrund sind Farbfeld + Korn. Für das echte Showcase-Aussehen die
-  Bilder aus `PROMPTS.md` erzeugen und an denselben Pfad legen.
+- Steinhintergrund und aktiver Reiter stammen aus ChatGPT (Person, 2026-12-09); der Hintergrund ist im Farbverlauf
+  an die Messung angeglichen (Gesamtbild weiterhin 94.1 %). Inaktive Reiter und Pinselband sind noch Farbfeld + Korn. Für das echte Showcase-Aussehen die
+  übrigen Bilder aus `PROMPTS.md` erzeugen und an denselben Pfad legen.
 - Die Bühne skaliert per `UIScale` in 5-%-Schritten (StyleQuery-Regeln `RefStage`). Auf Telefonen wird alles
   entsprechend klein (Faktor 0.35 bei 844×390). Für Telefone wäre ein eigenes Layout nötig.

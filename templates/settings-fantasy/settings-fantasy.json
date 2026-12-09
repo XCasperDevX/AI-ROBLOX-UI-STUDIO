@@ -253,8 +253,8 @@
    "kind": "image",
    "name": "Background",
    "source": {
-    "file": "assets/background.png",
-    "generatedBy": "ref2ui/colorfield+grain",
+    "file": "assets/background.jpg",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "dunkle, kohlschwarze Stein-/Kreidetextur mit Kratzern und unscharfem Rauch, Mitte etwas heller, Ränder dunkler"
    }
   },
@@ -322,7 +322,7 @@
    "name": "tab3",
    "source": {
     "file": "assets/tab3.png",
-    "generatedBy": "ref2ui/colorfield+grain",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "aktiver Reiter: helle silbrig-weisse Wolken-/Marmortextur, rechteckig mit kleiner Kerbe oben und unten in der Mitte, Ränder leicht ausgefranst"
    }
   },
