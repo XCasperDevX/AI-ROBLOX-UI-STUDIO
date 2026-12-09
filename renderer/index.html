@@ -38,12 +38,12 @@
   const vp = document.getElementById("viewport");
   vp.style.width = W + "px"; vp.style.height = H + "px";
   document.fonts.ready.then(() => {
-    RobloxUIRenderer.render(window.RUI_DOC, vp, { width: W, height: H, insetTop: +(q.get("inset") || 0), useFontMetrics: q.get("metrics") !== "0", theme: q.get("theme") || null, preferredInput: q.get("input") || "KeyboardAndMouse", pressIds: q.get("press") ? q.get("press").split(",") : null, play: q.get("play") === "1", notch: +(q.get("notch") || 0), touch: q.get("input") === "Touch", zones: q.get("zones") === "1" });
+    RobloxUIRenderer.render(window.RUI_DOC, vp, { width: W, height: H, insetTop: +(q.get("inset") || 0), useFontMetrics: q.get("metrics") !== "0", theme: q.get("theme") || null, preferredInput: q.get("input") || "KeyboardAndMouse", pressIds: q.get("press") ? q.get("press").split(",") : null, play: q.get("play") === "1", notch: +(q.get("notch") || 0), touch: q.get("input") === "Touch", zones: q.get("zones") === "1", pseudo: q.get("pseudo") === "1", textScale: +(q.get("textScale") || 0) || null, vision: q.get("vision") || null });
     // Textmessung nach dem Zeichnen nochmal, sobald Fonts sicher geladen sind
     const weights = new Set([400, 500, 800]);
     Object.values(window.RUI_RENDER_CAL || {}).forEach((c) => c.weight && weights.add(c.weight));
     Promise.all([...weights].flatMap((w) => [document.fonts.load(`${w} 36px Montserrat`), document.fonts.load(`${Math.min(w, 700)} 36px Fredoka`)])).then(() => {
-      RobloxUIRenderer.render(window.RUI_DOC, vp, { width: W, height: H, insetTop: +(q.get("inset") || 0), useFontMetrics: q.get("metrics") !== "0", theme: q.get("theme") || null, preferredInput: q.get("input") || "KeyboardAndMouse", pressIds: q.get("press") ? q.get("press").split(",") : null, play: q.get("play") === "1", notch: +(q.get("notch") || 0), touch: q.get("input") === "Touch", zones: q.get("zones") === "1" });
+      RobloxUIRenderer.render(window.RUI_DOC, vp, { width: W, height: H, insetTop: +(q.get("inset") || 0), useFontMetrics: q.get("metrics") !== "0", theme: q.get("theme") || null, preferredInput: q.get("input") || "KeyboardAndMouse", pressIds: q.get("press") ? q.get("press").split(",") : null, play: q.get("play") === "1", notch: +(q.get("notch") || 0), touch: q.get("input") === "Touch", zones: q.get("zones") === "1", pseudo: q.get("pseudo") === "1", textScale: +(q.get("textScale") || 0) || null, vision: q.get("vision") || null });
       window.__ready = true;
     });
   });

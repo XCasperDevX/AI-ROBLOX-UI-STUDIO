@@ -68,6 +68,12 @@ function Mount.mount(App: any, target: Instance, styles: any, localization: Loca
 
 	local ctx: any = { state = S, props = { styles = styles, localization = localization }, set = {} }
 
+	-- Ausbaustufe 12: Tasten-Hinweise folgen dem zuletzt benutzten Eingabegeraet
+	local inputConn: RBXScriptConnection? = nil
+	if App.usesInput then
+		S.__input = Runtime.inputKind()
+	end
+
 	-- Ausbaustufe 11: abgeleitete Zaehler (countUp) laufen ihrer Variable nach
 	local counts = App.countUps or {}
 	local countTarget: { [string]: any } = {}
@@ -359,6 +365,11 @@ function Mount.mount(App: any, target: Instance, styles: any, localization: Loca
 				refs(spec)
 			end
 			applyServices(nil)
+			if App.usesInput then
+				inputConn = Runtime.onInputKind(function(kind: string)
+					setVar("__input", kind)
+				end)
+			end
 			for _, id in App.mountAnimations do
 				playAnimation(id)
 			end
@@ -371,6 +382,10 @@ function Mount.mount(App: any, target: Instance, styles: any, localization: Loca
 		end
 	end
 	function handle.unmount()
+		if inputConn then
+			inputConn:Disconnect()
+			inputConn = nil
+		end
 		for _, cancel in countCancel do
 			cancel()
 		end

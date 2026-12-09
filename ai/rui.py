@@ -8,7 +8,7 @@ Gleiche Funktionen wie der MCP-Server. Ausgabe als JSON (ausser guide).
   python ai/rui.py new <Name> [--template blank|<pfad>]    neues Dokument in documents/
   python ai/rui.py validate <dok.json> [--policy [--into <Spielprojekt>]]                     pruefen (Exit-Code 1 bei Fehlern)
   python ai/rui.py patch <dok.json> '<ops-json>'           gezielte Aenderungen (siehe guide)
-  python ai/rui.py render <dok.json> [--devices desktop,phone] [--theme theme-light] [--play] [--zones] [--press id]
+  python ai/rui.py render <dok.json> [--devices desktop,phone] [--theme theme-light] [--play] [--zones] [--press id] [--pseudo] [--text-scale 1.3] [--vision deuteranopia]
   python ai/rui.py assets status <dok.json> [--into <Spielprojekt>]       Bilder: Datei, Hash, Upload, Pruefstatus
   python ai/rui.py assets generate <dok.json> [--yes] [--only a,b] [--backend openai|local|manual] [--max-usd 2]
   python ai/rui.py assets upload <dok.json> --into <Spielprojekt>         Open Cloud, Sperrdatei rui.assets.lock.json
@@ -54,7 +54,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rui_core as core  # noqa: E402
 import rui_sammlung as sammlung  # noqa: E402
 
-FLAGS = {"api", "debug-ids", "done", "fail-on-contract-change", "latest", "offen", "play", "policy", "yes", "zones"}
+FLAGS = {"api", "debug-ids", "done", "fail-on-contract-change", "latest", "offen", "play", "policy", "pseudo", "yes", "zones"}
 
 
 def parse(argv):
@@ -148,7 +148,8 @@ def main(argv):
             r = core.patch(pos[0], json.loads(pos[1] if len(pos) > 1 else sys.stdin.read()))
         elif cmd == "render":
             r = core.render(pos[0], opt.get("devices"), opt.get("theme"), opt.get("play", False),
-                            opt.get("zones", False), opt.get("press"))
+                            opt.get("zones", False), opt.get("press"), None, opt.get("pseudo", False),
+                            opt.get("text-scale"), opt.get("vision"))
         elif cmd == "assets":
             import rui_assets
             sub = pos[0] if pos else "status"

@@ -54,13 +54,17 @@ TOOLS = [
                                                       "into": {"type": "string", "description": "Spielprojekt (Abschaltungen aus rui.project.json policy.disable)"}},
                      "required": ["path"]}},
     {"name": "rui_render", "description": "Vorschau-Bilder wie in Roblox (eigener, gegen Studio vermessener Renderer). "
-                                          "devices: desktop, laptop, tablet, phone, phone-small, iphone16pro oder 'WxH[-touch]'. "
-                                          "play=true zeigt Topbar/Insets, zones=true die CoreGui-Sperrzonen.",
+                                          "devices: desktop, laptop, tablet, phone, phone-small, iphone16pro, tv (Gamepad) oder 'WxH[-touch|-gamepad]'. "
+                                          "play=true zeigt Topbar/Insets, zones=true die CoreGui-Sperrzonen. "
+                                          "pseudo=true: Texte 40 % laenger, textScale: groessere Schrift (abgeschnittene Texte im log), "
+                                          "vision: Farbsehschwaeche-Filter.",
      "inputSchema": {"type": "object", "properties": {
          "path": S, "devices": {"type": "array", "items": S, "default": ["desktop", "phone"]},
          "theme": {"type": "string", "description": "id eines Theme-StyleSheets, z. B. theme-light"},
          "play": {"type": "boolean"}, "zones": {"type": "boolean"},
-         "press": {"type": "string", "description": "ids im Press-Zustand, kommagetrennt"}},
+         "press": {"type": "string", "description": "ids im Press-Zustand, kommagetrennt"},
+         "pseudo": {"type": "boolean"}, "textScale": {"type": "number", "minimum": 1, "maximum": 2},
+         "vision": {"enum": ["protanopia", "deuteranopia", "tritanopia"]}},
          "required": ["path"]}},
     {"name": "rui_assets", "description": "Bilder eines Dokuments: action status (Tabelle), generate (ohne yes nur Plan und Kosten; Kosten nur mit Zustimmung der Person), "
                                           "upload (Open Cloud, Sperrdatei im Spielprojekt into), moderation (Pruefstatus aktualisieren).",
@@ -234,7 +238,8 @@ class Session:
         if name == "rui_validate":
             return core.validate(a["path"], bool(a.get("policy")), a.get("into")), []
         if name == "rui_render":
-            r = core.render(a["path"], a.get("devices"), a.get("theme"), bool(a.get("play")), bool(a.get("zones")), a.get("press"))
+            r = core.render(a["path"], a.get("devices"), a.get("theme"), bool(a.get("play")), bool(a.get("zones")), a.get("press"),
+                            None, bool(a.get("pseudo")), a.get("textScale"), a.get("vision"))
             imgs = [{"type": "image", "data": core.image_b64(i["out"]), "mimeType": "image/png"} for i in r["images"]]
             return r, imgs
         if name == "rui_assets":

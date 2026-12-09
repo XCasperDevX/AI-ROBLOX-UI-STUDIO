@@ -41,6 +41,17 @@ services.RunService = {
 		end,
 	},
 }
+local inputListeners = {}
+services.UserInputService = {
+	last = "Keyboard", GamepadEnabled = false, KeyboardEnabled = true, TouchEnabled = false,
+	GetLastInputType = function(self) return { Name = self.last } end,
+	GetImageForKeyCode = function(_, code) return "rbxasset://glyph/" .. tostring(code) end,
+	GetStringForKeyCode = function(_, code) return "" end,
+	LastInputTypeChanged = { Connect = function(_, fn)
+		table.insert(inputListeners, fn)
+		return { Disconnect = function() table.remove(inputListeners, table.find(inputListeners, fn)) end }
+	end },
+}
 local function step(dt)
 	for _, c in heartbeat do
 		if c.alive then
@@ -109,7 +120,8 @@ local Content = {
 
 local function loadRuntime()
 	local source = fs.readFile("export/react-luau/runtime/Runtime.luau")
-	local env = setmetatable({ game = game, Instance = { new = newInstance }, Content = Content }, { __index = _G })
+	local KeyCode = setmetatable({}, { __index = function(_, k) return "KeyCode." .. k end })
+	local env = setmetatable({ game = game, Instance = { new = newInstance }, Content = Content, Enum = { KeyCode = KeyCode } }, { __index = _G })
 	local chunk = luau.load(source, { debugName = "Runtime", environment = env })
 	return chunk()
 end
@@ -355,6 +367,36 @@ end)
 
 test("haptic: ohne HapticService kein Fehler", function()
 	Runtime.haptic("heavy", 0.1)
+end)
+
+test("inputKind und onInputKind: Wechsel Tastatur -> Gamepad -> Touch", function()
+	local uis = services.UserInputService
+	uis.last = "MouseMovement"
+	eq(Runtime.inputKind(), "keyboard")
+	local seen = {}
+	local conn = Runtime.onInputKind(function(k) table.insert(seen, k) end)
+	for _, name in { "Gamepad1", "Gamepad1", "Touch", "Focus" } do
+		for _, fn in inputListeners do
+			fn({ Name = name })
+		end
+	end
+	conn:Disconnect()
+	eq(table.concat(seen, ","), "gamepad,touch")
+	uis.last = "None"
+	uis.GamepadEnabled, uis.KeyboardEnabled = true, false
+	eq(Runtime.inputKind(), "gamepad")
+	uis.GamepadEnabled, uis.KeyboardEnabled, uis.last = false, true, "Keyboard"
+end)
+
+test("keyHint: Bild nur fuer Gamepad, Text nur fuer Tastatur, sichtbar je Geraet", function()
+	local h = { gamepad = "ButtonX", keyboard = "E" }
+	eq(Runtime.keyHint("gamepad", h, "image"), "rbxasset://glyph/KeyCode.ButtonX")
+	eq(Runtime.keyHint("keyboard", h, "image"), "")
+	eq(Runtime.keyHint("keyboard", h, "text"), "E")
+	eq(Runtime.keyHint("gamepad", h, "text"), "")
+	eq(Runtime.keyHint("touch", h, "visible"), false)
+	eq(Runtime.keyHint("gamepad", { keyboard = "E" }, "visible"), false)
+	eq(Runtime.keyHint("keyboard", h, "visible"), true)
 end)
 
 print(string.format("%d Tests, %d fehlgeschlagen", count, failures))

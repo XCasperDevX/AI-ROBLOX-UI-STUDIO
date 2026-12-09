@@ -116,6 +116,7 @@ Die `.rbxm` enthält die ScreenGui(s) und den Ordner `<Name>_Styles` (StyleSheet
 | V13 | Komponenten: bekannt, Variante bekannt, Eingaben bekannt und richtig typisiert, Pflicht-Eingaben vorhanden; Definitionen nur mit deklarierten Eingaben |
 | V14 | `repeat.virtual` nur in einem ScrollingFrame (direkt oder in einem Frame darin) mit UIGridLayout oder vertikalem UIListLayout, auf einer State-Variable, nicht in einer anderen Liste |
 | V16 | Effekte (`effects[]`): Ziel vorhanden und nicht in einer Liste, `press` nur auf Knöpfen, `slideIn` mit fester Position; `countUp` nur auf Zahl-Variablen des States, nicht zusammen mit `map` |
+| V17 | Gamepad: `gamepad.start` vorhanden, auswählbar, nicht in einer Liste; `$keyHint` nur auf Text, Bild oder Visible mit gültigem `Enum.KeyCode` |
 | W1–W13 | Warnungen: Regel ohne Treffer, StyleQuery-Kopplung, Textkontrast (WCAG), UIScale-Ursprung, Sperrzonen, Overlay-Reihenfolge, SortOrder Name bei wiederholten oder gleichnamigen Geschwistern, StyleSheet nicht verlinkt (W8), gleiche LayoutOrder (W9), deckendes Geschwister mit gleichem ZIndex ohne Layout (W10), Signale ohne `signals`-Deklaration (W11), fester Wert statt vorhandenem Token (W12), Instanz-Budget über 1500 pro UI oder 25 pro Listeneintrag (W13; `validate` und der Exportbericht nennen die Zahlen unter `instances`) |
 
 Wichtigste Designregel: Ein direkt gesetzter Property-Wert gewinnt in Roblox immer gegen StyleRules, Tweens setzen ebenfalls direkt. Themebare und responsive Werte gehören deshalb in Regeln, Animationen laufen über `UIScale` oder `CanvasGroup`.
@@ -138,7 +139,15 @@ Gutes Spielgefühl ohne handgeschriebene Animationen:
 - Actions `playSound` (`sound` = Asset der Art `sound` oder Name aus dem Ton-Satz, `volume`) und `haptic` (`strength` light/medium/heavy, `duration`; Gamepad-Vibration, wo unterstützt).
 - Ton-Satz in der Design-Datei: `"sounds": { "click": "rbxassetid://…", "purchase": "rbxassetid://…" }`. Knopf-Komponenten bekommen den Klick-Ton automatisch, `playSound` mit `"sound": "purchase"` wird zum Asset `sound-purchase`.
 - W23: eine Action-Kette wartet länger als 400 ms auf eine Animation, bevor die nächste Action läuft (Eingabe wirkt träge).
-- Runtime 1.2.0: `playSound`, `haptic`, `countUp`, `useCountUp`.
+- Runtime 1.2.0 (seit 1.3.0 auch Eingabegerät): `playSound`, `haptic`, `countUp`, `useCountUp`.
+
+## Gamepad, Fernseher und Barrierefreiheit (Ausbaustufe 12)
+
+- W24 Knopf mit dem Steuerkreuz nicht erreichbar (Näherung der Roblox-Auswahl, feste `NextSelection*` gehen vor), W25 Touch-Ziel unter 44 px auf `phone`, W26 Text unter 24 px auf dem Fernseher, W27 Text oder Knopf im Fernseher-Rand (5 %).
+- `"gamepad": { "start": "buy-btn" }`: der Navigator wählt das Element beim Öffnen aus und stellt beim Schliessen die vorige Auswahl wieder her.
+- Tasten-Hinweise: `{ "$keyHint": { "gamepad": "ButtonA", "keyboard": "Return" } }` auf `Image`, `Text` oder `Visible`, folgt dem zuletzt benutzten Gerät (Runtime 1.3.0: `inputKind`, `useInputKind`, `keyHint`).
+- Vorschau: Gerät `tv` (Gamepad), `--pseudo` (Texte 40 % länger), `--text-scale 1.3`, `--vision deuteranopia`. Abgeschnittene Texte stehen im Log.
+- Prüfliste und Details: [`docs/barrierefreiheit.md`](docs/barrierefreiheit.md).
 
 ## Reference-to-UI (`ref2ui/`)
 

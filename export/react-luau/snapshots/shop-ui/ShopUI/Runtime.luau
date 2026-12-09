@@ -9,7 +9,7 @@ local Runtime = {}
 
 -- Version der Runtime (SemVer). Exporte nennen die Mindestversion, die sie brauchen (Runtime.check).
 -- Gleiche Nummer in wally.toml. Neue Funktionen: Minor erhoehen; geaenderte Schnittstelle: Major.
-Runtime.version = "1.2.0"
+Runtime.version = "1.3.0"
 
 local function parseVersion(text: string): { number }
 	local out = {}
@@ -481,6 +481,97 @@ function Runtime.useCountUp(React: any, value: number, duration: number): number
 		return Runtime.countUp(from, value, duration, setShown)
 	end, { value })
 	return shown
+end
+
+-- ------------------------------------------------------------ Ausbaustufe 12: Eingabegeraet und Tasten-Hinweise
+
+local KEYBOARD_INPUTS = { Keyboard = true, MouseButton1 = true, MouseButton2 = true, MouseButton3 = true, MouseMovement = true, MouseWheel = true }
+local function kindOf(t: EnumItem): string?
+	local name = t.Name
+	if string.sub(name, 1, 7) == "Gamepad" then
+		return "gamepad"
+	elseif name == "Touch" then
+		return "touch"
+	elseif KEYBOARD_INPUTS[name] then
+		return "keyboard"
+	end
+	return nil
+end
+
+-- Zuletzt benutztes Eingabegeraet: "keyboard", "gamepad" oder "touch".
+function Runtime.inputKind(): string
+	local UserInputService = game:GetService("UserInputService")
+	local kind = kindOf(UserInputService:GetLastInputType())
+	if kind then
+		return kind
+	end
+	if UserInputService.GamepadEnabled and not UserInputService.KeyboardEnabled then
+		return "gamepad"
+	end
+	return if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled then "touch" else "keyboard"
+end
+
+-- Ruft onChange(kind) bei jedem Wechsel des Eingabegeraets auf. Gibt die Verbindung zurueck.
+function Runtime.onInputKind(onChange: (kind: string) -> ()): RBXScriptConnection
+	local UserInputService = game:GetService("UserInputService")
+	local last = Runtime.inputKind()
+	return UserInputService.LastInputTypeChanged:Connect(function(t: EnumItem)
+		local kind = kindOf(t)
+		if kind and kind ~= last then
+			last = kind
+			onChange(kind)
+		end
+	end)
+end
+
+-- React-Hook: Eingabegeraet als State.
+function Runtime.useInputKind(React: any): string
+	local kind, setKind = React.useState(Runtime.inputKind)
+	React.useEffect(function()
+		local conn = Runtime.onInputKind(setKind)
+		return function()
+			conn:Disconnect()
+		end
+	end, {})
+	return kind
+end
+
+export type KeyHint = { gamepad: string?, keyboard: string? }
+-- Wert eines Tasten-Hinweises: image = Roblox-Symbol des Gamepad-Knopfs (sonst ""),
+-- text = Taste der Tastatur (sonst ""), visible = es gibt einen Hinweis fuer das aktuelle Geraet.
+function Runtime.keyHint(kind: string, hint: KeyHint, mode: string): any
+	if mode == "visible" then
+		return (kind == "gamepad" and hint.gamepad ~= nil) or (kind == "keyboard" and hint.keyboard ~= nil)
+	end
+	if mode == "image" then
+		if kind ~= "gamepad" or not hint.gamepad then
+			return ""
+		end
+		local ok, image = pcall(function()
+			return game:GetService("UserInputService"):GetImageForKeyCode((Enum.KeyCode :: any)[hint.gamepad])
+		end)
+		return if ok and image then image else ""
+	end
+	if kind ~= "keyboard" or not hint.keyboard then
+		return ""
+	end
+	local ok, text = pcall(function()
+		return game:GetService("UserInputService"):GetStringForKeyCode((Enum.KeyCode :: any)[hint.keyboard])
+	end)
+	return if ok and text and text ~= "" then text else hint.keyboard
+end
+
+-- Gamepad-Startauswahl (fuer den Navigator): Element mit dem Tag RUI_SelectStart unter root auswaehlen.
+-- Gibt die vorige Auswahl zurueck, damit sie beim Schliessen wiederhergestellt werden kann.
+function Runtime.selectStart(root: Instance): GuiObject?
+	local previous = GuiService.SelectedObject
+	for _, d in root:GetDescendants() do
+		if d:HasTag("RUI_SelectStart") and d:IsA("GuiObject") then
+			GuiService.SelectedObject = d
+			break
+		end
+	end
+	return previous
 end
 
 return Runtime

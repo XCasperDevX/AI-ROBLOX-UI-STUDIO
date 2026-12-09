@@ -37,6 +37,7 @@ local services = {
 		end,
 	},
 	GuiService = { SelectedObject = nil },
+	UserInputService = { last = "Keyboard", GetLastInputType = function(self) return { Name = self.last } end },
 }
 local game = { GetService = function(_, n) return assert(services[n], n) end }
 
@@ -201,6 +202,57 @@ end)
 test("stop: alles ausgehaengt", function()
 	nav.stop()
 	eq(#playerGui:GetChildren(), 0)
+end)
+
+test("Gamepad: Startauswahl beim Oeffnen, vorige Auswahl beim Schliessen zurueck", function()
+	local function padModule(name)
+		return {
+			mount = function(folder)
+				local gui = roblox.Instance.new("ScreenGui")
+				gui.Name = name
+				local other = roblox.Instance.new("TextButton")
+				other.Name = "Other"
+				other.Parent = gui
+				local btn = roblox.Instance.new("TextButton")
+				btn.Name = "Start"
+				btn:AddTag("RUI_SelectStart")
+				btn.Parent = gui
+				gui.Parent = folder
+				return { unmount = function() gui:Destroy() end, patch = function() end }
+			end,
+		}
+	end
+	local pg = roblox.Instance.new("Folder")
+	local hudButton = roblox.Instance.new("TextButton")
+	hudButton.Parent = pg
+	local nav2 = Core.new({
+		uis = {
+			Shop = { kind = "page", module = function() return padModule("Shop") end },
+			Dialog = { kind = "modal", module = function() return padModule("Dialog") end },
+		},
+		transitions = {},
+	})
+	nav2.start(pg, {})
+	services.UserInputService.last = "Gamepad1"
+	services.GuiService.SelectedObject = hudButton
+	nav2.open("Shop")
+	taskLib.wait()
+	local shopStart = services.GuiService.SelectedObject
+	eq(shopStart and shopStart.Name, "Start", "Start im Shop")
+	nav2.open("Dialog")
+	taskLib.wait()
+	assert(services.GuiService.SelectedObject ~= shopStart and services.GuiService.SelectedObject.Name == "Start", "Start im Dialog")
+	nav2.close("Dialog")
+	eq(services.GuiService.SelectedObject, shopStart, "zurueck zum Shop")
+	nav2.close("Shop")
+	eq(services.GuiService.SelectedObject, hudButton, "zurueck zur Auswahl vor dem Shop")
+	-- Maus: keine Auswahl setzen
+	services.UserInputService.last = "MouseMovement"
+	services.GuiService.SelectedObject = nil
+	nav2.open("Shop")
+	taskLib.wait()
+	eq(services.GuiService.SelectedObject, nil, "keine Auswahl bei Maus")
+	nav2.stop()
 end)
 
 print(string.format("%d Tests, %d fehlgeschlagen", count, failures))
