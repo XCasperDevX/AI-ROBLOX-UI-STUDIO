@@ -91,6 +91,18 @@
           }
         }
       }
+    },
+    "flow": {
+      "type": "string",
+      "pattern": "\\.json$",
+      "description": "Bildschirm-Fluss des Spiels (relativ zum Projekt, z. B. ui.flow.json, Schema rui.flow.schema.json). Der Export legt daneben das Modul _Navigator an."
+    },
+    "format": {
+      "enum": [
+        "react-luau",
+        "luau"
+      ],
+      "description": "Exportziel fuer rui export --into und rui watch (Standard react-luau). luau: reines Luau ohne Pakete."
     }
   }
 }

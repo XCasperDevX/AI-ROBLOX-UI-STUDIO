@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/roswiss/SwissUI-Studio/schema/rui.flow.schema.json",
+  "title": "SwissUI-Studio Bildschirm-Fluss (ui.flow.json)",
+  "description": "Ausbaustufe 10: welche UIs ein Spiel hat, welche Art sie sind und welches Signal welche UI oeffnet. Daraus entsteht das Modul _Navigator (open, close, back, replace, toast).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["uis"],
+  "properties": {
+    "$schema": {"type": "string"},
+    "uis": {
+      "type": "object",
+      "description": "Name der UI (Modulname des Exports, z. B. ShopUI) -> Angaben",
+      "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["document", "kind"],
+        "properties": {
+          "document": {"type": "string", "description": "UI-Dokument, relativ zur Fluss-Datei"},
+          "kind": {
+            "enum": ["hud", "page", "modal", "toast"],
+            "description": "hud: immer sichtbar. page: hoechstens eine zugleich. modal: liegt darueber und sperrt Eingaben darunter. toast: kurze Meldung, schliesst nach duration."
+          },
+          "entry": {"type": "boolean", "description": "Wird vom Spiel direkt geoeffnet (zaehlt als erreichbar, W22)"},
+          "keep": {"type": "boolean", "description": "Beim Schliessen nicht aushaengen, nur ausblenden (Zustand bleibt). Standard: aushaengen."},
+          "duration": {"type": "number", "minimum": 0.5, "maximum": 30, "description": "Nur toast: Sekunden bis zum Schliessen"},
+          "initialSelection": {"type": "string", "description": "id des Elements, das beim Oeffnen fuer Gamepad ausgewaehlt ist (braucht debugIds oder Name, Stufe 12)"}
+        }
+      }
+    },
+    "transitions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["from", "signal"],
+        "properties": {
+          "from": {"type": "string", "description": "UI, die das Signal meldet"},
+          "signal": {"type": "string", "description": "Signal aus dem Dokument (signals oder fireSignal)"},
+          "open": {"type": "string", "description": "UI oeffnen"},
+          "replace": {"type": "string", "description": "oberste UI durch diese ersetzen"},
+          "close": {"type": "boolean", "description": "die meldende UI schliessen"},
+          "back": {"type": "boolean", "description": "die oberste UI schliessen"}
+        },
+        "oneOf": [
+          {"required": ["open"]}, {"required": ["replace"]}, {"required": ["close"]}, {"required": ["back"]}
+        ]
+      }
+    },
+    "toasts": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max": {"type": "integer", "minimum": 1, "maximum": 6, "description": "hoechstens gleichzeitig sichtbar (Standard 3)"},
+        "duration": {"type": "number", "minimum": 0.5, "maximum": 30, "description": "Sekunden (Standard 3)"},
+        "colors": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "info": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"},
+            "success": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"},
+            "error": {"type": "string", "pattern": "^#[0-9A-Fa-f]{6}$"}
+          }
+        }
+      }
+    },
+    "backKeys": {
+      "type": "array",
+      "items": {"type": "string"},
+      "description": "KeyCodes fuer Zurueck (Standard: ButtonB, Escape, Backspace)"
+    }
+  }
+}
