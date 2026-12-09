@@ -34,6 +34,7 @@ Das **Roblox UI Document** ist ein eigenes Format dieses Projekts, kein offiziel
 | `tools/` | `rui-live.mjs`: Heartbeat ohne Python | |
 | `e2e/` | Vergleich Browser gegen Roblox Studio, Schrift-Kalibrierung | teilweise |
 | `ref2ui/` | Reference-to-UI: baut eine Roblox-UI aus einem Bild nach (CLI und MCP-Tool) | Prototyp |
+| `refs/` | Referenz-Bibliothek roblox-ai: Stil-Vorbilder für die KI (`rui_refs`) und Prüfbilder für den ref2ui-Benchmark; Bilder nur lokal (`refs/README.md`) | neu |
 | `docs/e2e-reports/` | Berichte der bisherigen E2E-Läufe | |
 | `studio-plugin/` | Roblox-Studio-Plugin: Dokumente importieren, Live-Sync, KI folgen, Änderungen zurück ins Dokument | Version 0.1 |
 | `export/react-luau/` | Deterministischer React-Luau-Export (jsdotlua/react 17), Snapshot, Studio-Ladeskripte | aktiv |

@@ -1,0 +1,207 @@
+{
+ "source": "https://github.com/isaiahagi/roblox-ai",
+ "library_commit": "4a4710111bcea5dacad815818c133a7b2c8bbc3b",
+ "rights": "Die Screens gehoeren den jeweiligen Spielen und Autoren. Nur lokal als Pruefbild verwenden, nie committen, nie in Exporte oder Vorlagen uebernehmen.",
+ "screens": [
+  {
+   "id": "gag-seed-shop",
+   "category": "shop",
+   "path": "ui-styles/130-real-game-guis/popular-games/grow-a-garden/grow-a-garden-grow-a-garden-seed-shop-overview-369b83d3.webp",
+   "size": [
+    1920,
+    1080
+   ],
+   "sha256": "369b83d358268830e0f55a837c6d69a20afa03443bf9d064324963c3c8995669"
+  },
+  {
+   "id": "gag-gear-shop",
+   "category": "shop",
+   "path": "ui-styles/130-real-game-guis/popular-games/grow-a-garden/grow-a-garden-grow-a-garden-gear-shop-interface-110602c8.webp",
+   "size": [
+    1920,
+    1080
+   ],
+   "sha256": "110602c8d43698569e5d28ab0d09d1811bd4f23cf57a33e8bfe2818cff79ef9b"
+  },
+  {
+   "id": "99n-diamond-shop",
+   "category": "shop",
+   "path": "ui-styles/130-real-game-guis/popular-games/99-nights-in-the-forest/99-nights-in-the-forest-99-nights-in-the-forest-diamond-shop-57e70fea.webp",
+   "size": [
+    1920,
+    1080
+   ],
+   "sha256": "57e70feaef5175493f9b1d80c5aef834cacbcc7a0c716910ddc3ace31d02473d"
+  },
+  {
+   "id": "pvb-seed-shop",
+   "category": "shop",
+   "path": "ui-styles/130-real-game-guis/brainrot-games/plants-vs-brainrots/plants-vs-brainrots-plants-vs-brainrots-seed-shop-ui-ecfab839.webp",
+   "size": [
+    1920,
+    1080
+   ],
+   "sha256": "ecfab839e77b9827b28391f2361525f1968009bba0d613f4e28329ba933a9e4c"
+  },
+  {
+   "id": "pvb-inventory",
+   "category": "inventory",
+   "path": "ui-styles/130-real-game-guis/brainrot-games/plants-vs-brainrots/plants-vs-brainrots-plants-vs-brainrots-inventory-interface-68467372.webp",
+   "size": [
+    1920,
+    1080
+   ],
+   "sha256": "684673725bb75868a741c189f2f858a026fda904cb248befa035731c5159d99b"
+  },
+  {
+   "id": "sab-shop-locked",
+   "category": "shop",
+   "path": "ui-styles/130-real-game-guis/steal-games/steal-a-brainrot/steal-a-brainrot-steal-a-brainrot-shop-unlock-requirements-dd62251f.webp",
+   "size": [
+    1920,
+    1080
+   ],
+   "sha256": "dd62251f58c868daa90148108ac5c6b8b5f7f149f27d3c327a14893ad65e3245"
+  },
+  {
+   "id": "sab-rebirth",
+   "category": "menu",
+   "path": "ui-styles/130-real-game-guis/steal-games/steal-a-brainrot/steal-a-brainrot-steal-a-brainrot-rebirth-1-interface-07837419.webp",
+   "size": [
+    1460,
+    821
+   ],
+   "sha256": "078374197c21a461bd0d2c500f5d6b94cebfafc3cf72b946d5df0c6c6576bfe7"
+  },
+  {
+   "id": "fishit-store-codes",
+   "category": "shop",
+   "path": "ui-styles/130-real-game-guis/popular-games/fish-it/fish-it-roblox-fish-it-store-redeem-codes-ce50eccd.webp",
+   "size": [
+    1440,
+    810
+   ],
+   "sha256": "ce50eccd556d32702a0cc383985fa69e570a2ba011083e2d8520a0d746501c01"
+  },
+  {
+   "id": "community-pet-shop",
+   "category": "shop",
+   "path": "ui-styles/120-community-shops/roblox-pet-shop-interface-455344.webp",
+   "size": [
+    1920,
+    1093
+   ],
+   "sha256": "3b666a801dd523e446592dab139d65d49fec22bfa48db2c6e77f45971fae45e5"
+  },
+  {
+   "id": "community-shop-inventory",
+   "category": "shop",
+   "path": "ui-styles/120-community-shops/roblox-game-ui-shop-and-inventory-954435148353503252.webp",
+   "size": [
+    1920,
+    1047
+   ],
+   "sha256": "1735b5c0b89aae9314c254d51993e553bfefc99a1e75d381452d8676b79ffb8e"
+  },
+  {
+   "id": "community-avatar-inventory",
+   "category": "inventory",
+   "path": "ui-styles/121-community-inventories-trading/roblox-avatar-inventory-ui-2965775.webp",
+   "size": [
+    1920,
+    1269
+   ],
+   "sha256": "aa8c8ad022325e9202ca3d6c9e2d126bce3221d58e7dac23562063b77a5a7cab"
+  },
+  {
+   "id": "community-inventory-cartoon",
+   "category": "inventory",
+   "path": "ui-styles/121-community-inventories-trading/roblox-inventory-ui-overview-3262508.webp",
+   "size": [
+    1237,
+    979
+   ],
+   "sha256": "1973a6d204c09867f534a4a33d56fe5f292f30b22d627cea7bb9573ad061a28f"
+  },
+  {
+   "id": "community-inventory-cartoon-2",
+   "category": "inventory",
+   "path": "ui-styles/121-community-inventories-trading/cartoon-roblox-game-inventory-ui.webp",
+   "size": [
+    1400,
+    788
+   ],
+   "sha256": "ae1b0408d8cc9a0ee9793b23d65827ea32a56a1fca3696d4c7c3c48fa5cc69eb"
+  },
+  {
+   "id": "community-trading",
+   "category": "inventory",
+   "path": "ui-styles/121-community-inventories-trading/roblox-trading-gui-screenshot-1021962.webp",
+   "size": [
+    1062,
+    729
+   ],
+   "sha256": "fb9536559111df9aae09492505f43015d99b4465dfc817709505886788c61810"
+  },
+  {
+   "id": "community-daily-calendar",
+   "category": "reward",
+   "path": "ui-styles/122-community-menus-rewards/daily-rewards-calendar-ui-3579550.webp",
+   "size": [
+    1251,
+    633
+   ],
+   "sha256": "c6f6d035fcec1c9334adce6eb7c152b1a7959c5b335e889cb8d353e864930bb8"
+  },
+  {
+   "id": "community-daily-login",
+   "category": "reward",
+   "path": "ui-styles/122-community-menus-rewards/daily-login-reward-ui-1147126.webp",
+   "size": [
+    789,
+    618
+   ],
+   "sha256": "17d339e167328945b470238de7abf9d89cbb742972615c6fe2d1dfcb88df110c"
+  },
+  {
+   "id": "community-shop-settings",
+   "category": "menu",
+   "path": "ui-styles/122-community-menus-rewards/roblox-ui-design-showcase-311776.webp",
+   "size": [
+    1920,
+    1076
+   ],
+   "sha256": "d3b8621cbf087e1b50a2c1467ab30018e290b5cd6c1cf0dca8c0aedd3c145eb0"
+  },
+  {
+   "id": "community-main-menu-settings",
+   "category": "menu",
+   "path": "ui-styles/122-community-menus-rewards/roblox-main-menu-settings-ui-1522214.webp",
+   "size": [
+    902,
+    592
+   ],
+   "sha256": "0362d0cdabe3ba4b04ab299697bbda5ba8f36e875be3573f32748ecbb5f5d0b2"
+  },
+  {
+   "id": "scifi-concept",
+   "category": "hud",
+   "path": "ui-styles/124-community-fantasy-scifi/sci-fi-roblox-ui-concept-311776.webp",
+   "size": [
+    1920,
+    861
+   ],
+   "sha256": "380daef430f68983637bbd230d8074d15ecbdd6b8b30baa976c059e7c7e9039f"
+  },
+  {
+   "id": "fantasy-alfheim",
+   "category": "hud",
+   "path": "ui-styles/124-community-fantasy-scifi/grand-alfheim-roblox-game-ui.webp",
+   "size": [
+    1400,
+    788
+   ],
+   "sha256": "42bb1e369b44df27c467b374ed89aea983c5b1cd2a17079067265b71744227b7"
+  }
+ ]
+}

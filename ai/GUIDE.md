@@ -69,6 +69,7 @@ Warnungen (W1–W10) auch beheben: Regel ohne Treffer, Textkontrast unter WCAG p
 ## Gutes Game-UI-Design (das prüft kein Validator, aber die Person)
 
 - **Kein generisches KI-Design.** Frag nach oder leite aus dem Prompt ab: Genre, Stimmung, Zielgruppe. Ein Simulator-Shop sieht anders aus als ein Horror-Menü. Wähle eine eigene Farbpalette mit einer klaren Akzentfarbe, nicht immer Indigo.
+- **Stil-Vorbilder:** Vor einem neuen Design 2 bis 4 passende echte Roblox-UIs ansehen (`rui_refs` `search`, dann `view`/`palette`; ohne MCP `python ai/rui.py refs search <wörter>`). Nur Referenz, nichts kopieren: Farbrollen, Dichte, Abstände und Schriftcharakter ablesen und daraus eigene Tokens und ein eigenes Layout machen. Nie Bilder, Icons, Logos, Figuren oder Texte daraus übernehmen. Fehlt die Bibliothek, die Person `python ai/rui.py refs fetch` ausführen lassen.
 - **Klare Hierarchie:** ein Haupt-Call-to-Action pro Ansicht, gross und kontrastreich; Nebenaktionen zurückhaltend. Zahlen (Preise, Währung) gut lesbar und mit Icon.
 - **Abstände und Radien aus Tokens** (4/8/12/16/24/32), keine Zufallswerte. Schriften aus Tokens, höchstens zwei Familien.
 - **Responsiv:** Layout mit `UIListLayout`/`UIGridLayout`/`UIFlexItem`, `AutomaticSize`, `UISizeConstraint` und Scale-Werten. Touch-Ziele mindestens 44 px, auf `phone` (844×390) ist die Höhe knapp: dort per `@Touch`/`@Compact`-Regeln verdichten.

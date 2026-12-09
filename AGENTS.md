@@ -13,6 +13,10 @@ Kurzfassung des Ablaufs: Anleitung lesen → Dokument in `documents/` anlegen �
 
 Nie: HTML/CSS oder handgeschriebenes Luau als UI, erfundene Properties (nachschlagen mit `rui_lookup`), Beta-Features ohne `features[]`, Änderungen an `schema/examples/` (das sind Referenzen). Roblox Studio nur in einer leeren Test-Place, nie im Spiel der Person.
 
+## Stil-Vorbilder (Referenz-Bibliothek)
+
+Für Stil-Ideen darfst du echte Roblox-UIs aus der Bibliothek roblox-ai durchsuchen: MCP `rui_refs` (`search`, `view`, `palette`) oder `python ai/rui.py refs search <wörter>` (Anleitung: [`refs/README.md`](refs/README.md)). **Nur Referenz, nichts kopieren:** Stil ablesen und ein eigenes Design bauen; keine Ausschnitte, Icons, Logos, Figuren, Texte, kein 1:1-Layout eines fremden Spiels. Die Bilder nie committen und nie in Dokumente, Assets oder Exporte übernehmen. `python ai/rui.py refs bench` misst ref2ui an diesen Screens (Ergebnisse bleiben lokal).
+
 ## Live zusehen
 
 Die Web-App (`app/`, http://127.0.0.1:5173) zeigt der Person, welches Dokument eine KI gerade bearbeitet. Dafür meldest du dich mit `rui_live` (oder `python ai/rui.py live <dok> --thread "<deine KI>: <Aufgabe>" --focus <id> --note "<was du machst>"`): beim Start, nach jeder Änderung, mindestens alle 60 Sekunden, und am Ende mit `done`. `rui_new`, `rui_write` und `rui_patch` melden automatisch. Pipelines dürfen `.rui-live/<thread>.json` direkt schreiben (Format in `ai/rui_core.py`, Funktion `live`).
