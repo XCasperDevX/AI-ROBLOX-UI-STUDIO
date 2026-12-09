@@ -184,3 +184,41 @@ def test_lines_resolve_scene_and_uncovered():
     assert x == 20 and x + w == 300          # Länge: Vereinigung mit der Szenen-Box
     assert 57 <= y <= 61 and h <= 6          # Lage und Dicke aus der Messung
     assert not [u for u in lines.uncovered(found, scene) if u["id"] == d["id"]]
+
+
+def test_components_matte_exact():
+    """Farbe und Deckung gegen den Untergrund: zusammengesetzt ergibt sich wieder das beobachtete Bild."""
+    from ref2ui import components
+    rng = np.random.default_rng(3)
+    bg = rng.random((20, 30, 3)).astype(np.float32)
+    obs = bg.copy()
+    obs[5:15, 8:22] = rng.random((10, 14, 3)).astype(np.float32)
+    fg, a = components.matte(obs, bg)
+    back = a[..., None] * fg + (1 - a[..., None]) * bg
+    assert np.abs(back - obs)[a > 0].max() < 2e-3
+    assert a[0, 0] == 0 and a[5:15, 8:22].mean() > 0.9
+
+
+def test_components_share_identical_cards():
+    """Zwei gleiche Karten auf glattem Grund: exakte Zerlegung, eine geteilte Textur, fast verlustfrei."""
+    from ref2ui import components
+    H, W = 120, 260
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.dstack([0.10 + 0.0004 * xx, 0.08 + 0.0 * xx, 0.16 + 0.0005 * yy]).astype(np.float32)
+    card = np.zeros((60, 80, 3), np.float32)
+    card[:] = (0.55, 0.15, 0.25)
+    card[:3] = card[-3:] = card[:, :3] = card[:, -3:] = (0.95, 0.5, 0.6)
+    card[10:20, 10:70] = (0.2, 0.05, 0.1)
+    for x in (30, 150):
+        ref[30:90, x:x + 80] = card
+    nodes = [{"id": f"card-{i}", "kind": "panel", "box": [x, 30, 80, 60], "parent": None, "z": 1, "component": "Card", "variant": "red"}
+             for i, x in enumerate((30, 150))]
+    scene = {"version": 1, "image": {"width": W, "height": H}, "nodes": nodes}
+    params = {n["id"]: dict(zip("xywh", n["box"])) for n in nodes}
+    plate = components.component_plate(ref, scene, params)
+    layers, exact = components.decompose(ref, plate, scene, params)
+    assert components.fidelity(ref, exact)["fidelity"] > 0.999
+    textures = components.share(layers)
+    assert len(textures) == 1 and len(textures[0]["uses"]) == 2
+    img = components.assemble(plate, layers, textures)
+    assert components.fidelity(ref, img)["fidelity"] > 0.995

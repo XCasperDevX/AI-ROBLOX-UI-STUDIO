@@ -83,3 +83,20 @@ Heatmap) → critic (feste Prüfliste) → report + Gate.
   Playfair Display) laufen über ihre Asset-ID.
 - report.md nennt Text- und Flächen-Treue getrennt; Befunde tragen eine Fehlerart (color, layout, alignment,
   component, image, text).
+
+## Ab 0.5.0
+
+- **Schriften**: Der Schriftvergleich prüft alle Schnitte der Roblox-Schriften (`ref2ui/roblox_fonts.json`, 41 eingebaute
+  und 72 Creator-Store-Familien; neu erzeugen mit `python tools/build_roblox_fonts.py <roblox-fonts-ordner>`). Danach
+  werden Grösse, Lage und Kontur je Text am Rendering nachgemessen. `TextSize` ist in Roblox die Zeilenhöhe, nicht die
+  Geviertgrösse; der Renderer rechnet das je Schrift um.
+- **Schärfe-Angleich**: Unscharfe Vorlagen (Video-Standbilder) werden an den Flächenkanten vermessen. Nur für den
+  Vergleich werden die Renderings gleich unscharf gemacht. Im Bericht stehen beide Werte („UI roh“ und angeglichen).
+- **Komponenten (nur eigene Grafik)**: Container, die mehrfach oder als eigener Baustein vorkommen, bekommen in der Szene
+  `component` (z. B. `UnitCard`) und bei gleicher Form mit anderer Farbe `variant` (z. B. `mythic`). Die Stufe
+  `python -m ref2ui components <bild> --vision <szene> --own-assets --out <ordner>` rechnet jede Ebene exakt aus dem
+  Bild heraus (Farbe und Deckung), legt gleiche Instanzen zu einer Textur zusammen (Median, 9-Slice bei verschiedenen
+  Grössen) und setzt die UI nur aus diesen Texturen wieder zusammen. Lies `components.png` (Bogen aller Texturen) und
+  `components.json` (Treue je Komponente): Wird eine Komponente nicht geteilt, stimmt meist eine Box der Szene nicht
+  oder es ist wirklich eine andere Variante. Korrigiere dann die Szene, nie die Messwerte.
+  Reihenfolge der Person: zuerst muss diese Komponenten-Fassung 100 % erreichen, danach die native Fassung.

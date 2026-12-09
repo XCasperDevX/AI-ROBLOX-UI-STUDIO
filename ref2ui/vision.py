@@ -77,6 +77,11 @@ SCENE_SCHEMA = {
                                         " kommen dann aus der Messung; die Box gibt nur die sichtbare Länge vor."},
                 "bake_font": {"type": "string", "description": "Text als Bild backen (Schrift fehlt in Roblox): auto oder"
                                                               " Familie aus ref2ui/fonts, nur für Überschriften"},
+                "component": {"type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$",
+                              "description": "Wiederverwendbare Komponente: Container, die mehrfach oder als eigener Baustein"
+                                             " vorkommen (Karte, Knopf, Stat-Zeile, Pille). Gleiche Komponente = gleicher Name."},
+                "variant": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$",
+                            "description": "Variante der Komponente (z. B. mythic, legendary, danger): gleiche Form, andere Farbe/Textur"},
                 "font_role": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$",
                               "description": "Texte mit gleicher Schriftart teilen eine Rolle (z. B. title, label, tab)"},
             },

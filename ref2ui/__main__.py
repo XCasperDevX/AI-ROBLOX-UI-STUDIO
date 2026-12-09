@@ -6,6 +6,9 @@
       Gibt die drei Vision-Prompts samt Schema aus (für Claude-Instanzen ohne API-Zugang).
   lines <bild> [--out DIR]
       Linien-Analyse vor dem Schreiben der Szene: Raster-Overlays (overview.png, Kacheln) und lines.json.
+  components <bild> --vision SZENE.json --own-assets [--out DIR]
+      Nur die Komponenten-Stufe (schnell): eigene Grafik in wiederverwendbare Komponenten und Texturen zerlegen,
+      wieder zusammensetzen und messen. Ergebnis: components.json, components.png, assembled.png.
   validate <szene.json>
       Prüft eine Szene gegen das Schema.
 """
@@ -49,9 +52,20 @@ def main(argv=None):
     pl.add_argument("run")
     pl.add_argument("sheet")
     pl.add_argument("--layout")
+    co = sub.add_parser("components", help="Eigene Grafik in Komponenten und Texturen zerlegen und messen")
+    co.add_argument("image")
+    co.add_argument("--vision", required=True)
+    co.add_argument("--out")
+    co.add_argument("--own-assets", action="store_true", help="Pflicht: die Grafik gehört der Person")
     v = sub.add_parser("validate")
     v.add_argument("scene")
     a = ap.parse_args(argv)
+    if a.cmd == "components":
+        from . import components
+        out = a.out or str(Path("ref2ui-out") / Path(a.image).stem)
+        res = components.run_file(a.image, a.vision, out, a.own_assets)
+        print(json.dumps({k: res.get(k) for k in ("active", "reason", "total", "exact", "layers", "textures", "shared")}, ensure_ascii=False))
+        return 0 if res.get("active") else 2
     if a.cmd == "run":
         from . import pipeline
         out = a.out or str(Path("ref2ui-out") / Path(a.image).stem)
