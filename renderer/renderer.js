@@ -471,6 +471,11 @@
     "rbxasset://fonts/families/Arimo.json": { css: "'Arimo', sans-serif", substitute: false },
     "rbxasset://fonts/families/DenkOne.json": { css: "'Denk One', sans-serif", substitute: false },
     "rbxasset://fonts/families/Sarpanch.json": { css: "'Sarpanch', sans-serif", substitute: false },
+    // Schriften aus dem Creator Marketplace (Google Fonts, per Asset-ID geladen)
+    "rbxassetid://12187365769": { css: "'Libre Baskerville', serif", substitute: false },
+    "rbxassetid://12187366657": { css: "'Lora', serif", substitute: false },
+    "rbxassetid://12187606624": { css: "'PT Serif', serif", substitute: false },
+    "rbxassetid://12187374765": { css: "'Playfair Display', serif", substitute: false },
   };
   // Lokale Roblox-Schriften (aus der Studio-Installation, vom Render-Server registriert): exakte Glyphen.
   // Schlüssel "<family json>|<weight>" -> CSS-Familie. Fehlt eine Schnitt-Datei lokal, gilt FONT_MAP.

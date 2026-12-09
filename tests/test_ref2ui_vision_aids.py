@@ -1,0 +1,121 @@
+"""Vision-Hilfen: Bildgrösse, Mark-Grid, Zoom, Teilbereiche und die API-Schleife mit einem Schein-Client."""
+import io
+import json
+from types import SimpleNamespace as NS
+
+from PIL import Image
+
+from ref2ui import vision, vision_aids as va
+
+
+def test_resized_size_tiers():
+    assert va.resized_size(1920, 1080, *va.TIERS["standard"]) == (1456, 819)
+    assert va.resized_size(1920, 1080, *va.TIERS["high"]) == (1920, 1080)
+    assert va.tier_for("claude-opus-5-5") == "high"
+    w, h = va.resized_size(3840, 2160, *va.TIERS["high"])
+    assert w < 3840 and abs(w / h - 16 / 9) < 0.01
+
+
+def test_fit_and_scale_back():
+    im = Image.new("RGB", (3840, 2160))
+    small, f = va.fit_for_model(im, "claude-opus-5-5")
+    assert f > 1 and small.size[0] * f == 3840
+    sc = {"image": {"width": small.size[0], "height": small.size[1]}, "ignore": [],
+          "nodes": [{"id": "a", "box": [100, 50, 200, 100]}]}
+    out = va.scale_scene(sc, f, 3840, 2160)
+    assert out["image"] == {"width": 3840, "height": 2160}
+    assert abs(out["nodes"][0]["box"][0] - 100 * f) <= 1
+
+
+def test_mark_grid_and_zoom():
+    im = Image.new("RGB", (400, 300), (40, 40, 40))
+    g = va.mark_grid(im, step=100)
+    assert g.size == im.size and g.getpixel((100, 150)) != (40, 40, 40)
+    z = va.zoom_crop(im, [50, 50, 40, 20], max_side=400)
+    assert z.size == (320, 160)  # höchstens 8-fach
+    assert va._col(0) == "A" and va._col(27) == "AB"
+
+
+def test_regions_merge_offsets():
+    base = {"nodes": [{"id": "head", "kind": "group", "box": [0, 0, 400, 100], "parent": None, "z": 0},
+                      {"id": "body", "kind": "group", "box": [0, 120, 400, 300], "parent": None, "z": 0}]}
+    regs = va.regions(base, 400, 500)
+    assert [r["id"] for r in regs] == ["head", "body"]
+    part = {"nodes": [{"id": "body", "kind": "group", "box": [0, 0, 1, 1], "parent": None, "z": 0},
+                      {"id": "title", "kind": "text", "box": [20, 10, 100, 30], "parent": None, "z": 1}]}
+    m = va.merge_region(base, part, regs[1])
+    t = next(n for n in m["nodes"] if n["id"] == "title")
+    assert t["parent"] == "body" and t["box"][1] == 10 + regs[1]["box"][1]
+    assert next(n for n in m["nodes"] if n["id"] == "body")["box"] == [0, 120, 400, 300]
+
+
+def _scene(w, h, nodes):
+    return {"version": 1, "image": {"width": w, "height": h}, "font_family": "Merriweather", "ignore": [],
+            "background": {"description": "dunkel", "protected": False}, "nodes": nodes}
+
+
+class FakeClient:
+    """Erster Aufruf ruft zoom auf, danach kommt je Durchgang eine Szene."""
+    def __init__(self, w, h):
+        self.calls = []
+        self.w, self.h = w, h
+        self.messages = self
+
+    def create(self, **kw):
+        self.calls.append(kw)
+        if len(self.calls) == 1:
+            return NS(stop_reason="tool_use", content=[NS(type="tool_use", id="t1", name="zoom",
+                                                          input={"x": 10, "y": 10, "w": 50, "h": 30})])
+        nodes = [{"id": "panel", "kind": "group", "box": [10, 10, 200, 100], "parent": None, "z": 0},
+                 {"id": "title", "kind": "text", "box": [20, 20, 80, 20], "parent": "panel", "z": 1, "text": "Hi"}]
+        return NS(stop_reason="end_turn", content=[NS(type="text", text=json.dumps(_scene(self.w, self.h, nodes)))])
+
+
+def test_run_api_with_zoom_loop():
+    im = Image.new("RGB", (320, 200), (30, 30, 30))
+    buf = io.BytesIO(); im.save(buf, format="PNG")
+    fc = FakeClient(320, 200)
+    sc = vision.run_api(buf.getvalue(), 320, 200, client=fc)
+    assert [n["id"] for n in sc["nodes"]] == ["panel", "title"]
+    first = fc.calls[0]
+    assert first["tools"][0]["name"] == "zoom" and "tool_choice" not in first
+    assert sum(1 for b in first["messages"][0]["content"] if b["type"] == "image") == 2  # Bild + Mark-Grid
+    # zweiter Aufruf enthält das Zoom-Ergebnis als Bild im tool_result
+    tr = next(b for m in fc.calls[1]["messages"] if m["role"] == "user" for b in m["content"]
+              if isinstance(b, dict) and b["type"] == "tool_result")
+    assert tr["type"] == "tool_result" and tr["content"][0]["type"] == "image"
+    assert len(fc.calls) == 4  # layout (mit Zoom: 2) + components + details
+
+
+def test_refine_keeps_best_and_stops(tmp_path):
+    from ref2ui import refine
+    out = tmp_path / "run"
+    (out / "work").mkdir(parents=True)
+    Image.new("RGB", (320, 200)).save(out / "reference.png")
+    Image.new("RGB", (320, 200)).save(out / "compare.png")
+    nodes = [{"id": "panel", "kind": "group", "box": [10, 10, 200, 100], "parent": None, "z": 0}]
+    (out / "work" / "scene.json").write_text(json.dumps(_scene(320, 200, nodes)))
+    rep = lambda f, ok=True: {"gate": {"passed": ok}, "stages": {"score": {"ui": {"fidelity": f}}, "critic": []}}  # noqa: E731
+    (out / "report.json").write_text(json.dumps(rep(0.90)))
+    fids = iter([0.92, 0.91])
+
+    def run(img, o, sf):
+        r = rep(next(fids))
+        import pathlib
+        (pathlib.Path(o) / "work").mkdir(parents=True, exist_ok=True)
+        (pathlib.Path(o) / "work" / "scene.json").write_text(pathlib.Path(sf).read_text())
+        (pathlib.Path(o) / "report.json").write_text(json.dumps(r))
+        for n in ("reference.png", "compare.png"):
+            Image.new("RGB", (320, 200)).save(pathlib.Path(o) / n)
+        return r
+
+    class C:
+        def __init__(self):
+            self.messages = self
+
+        def create(self, **kw):
+            return NS(stop_reason="end_turn", content=[NS(type="text", text=json.dumps(_scene(320, 200, nodes)))])
+
+    res = refine.refine("x.png", str(out), rounds=3, client=C(), run=run, log=lambda *a: None)
+    assert res["ui_fidelity"] == 0.92 and res["best"].endswith("run-r1")
+    assert [h["round"] for h in res["history"]] == [0, 1, 2]  # Runde 2 schlechter: Abbruch

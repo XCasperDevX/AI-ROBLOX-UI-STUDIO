@@ -31,6 +31,9 @@ def write_markdown(r, path):
     L.append(f"| Bild-Slots (Export mit Ersatzbildern) | {pct((sc.get('slots_export') or {}).get('fidelity'))} | {(sc.get('slots_export') or {}).get('mean_de')} |")
     L.append(f"| Hintergrund (Export, Ersatzbild) | {pct((sc.get('background_export') or {}).get('fidelity'))} | {(sc.get('background_export') or {}).get('mean_de')} |")
     L.append(f"| Gesamtbild (Export) | {pct(sc['export_full']['fidelity'])} | {sc['export_full']['mean_de']} |")
+    for k, name in (("text", "davon Texte"), ("fill", "davon Flächen ohne Text")):
+        if sc.get(k):
+            L.append(f"| {name} | {pct(sc[k]['fidelity'])} | {sc[k]['mean_de']} |")
     L.append("")
     L.append(f"Geometrie: Median {sc['geometry_px']} px, Mittel {sc['geometry_px_mean']} px (Tintenbox der Texte, Kanten der Flächen).")
     L.append("")
@@ -59,7 +62,7 @@ def write_markdown(r, path):
     L.append("")
     L.append("## Befunde (Prüfliste)")
     for c in st["critic"]:
-        L.append(f"- [{c['severity']}] {c['node'] or '–'}: {c['message']}")
+        L.append(f"- [{c['severity']}/{c.get('category', 'component')}] {c['node'] or '–'}: {c['message']}")
     L.append("")
     L.append("![Vergleich: Referenz | Export / Messmodus | Heatmap](compare.png)")
     open(path, "w", encoding="utf8").write("\n".join(L) + "\n")

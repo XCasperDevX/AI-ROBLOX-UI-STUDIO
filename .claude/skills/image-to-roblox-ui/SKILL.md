@@ -71,3 +71,15 @@ Heatmap) → critic (feste Prüfliste) → report + Gate.
   (StyleQuery-Regeln `RefStage`, 5-%-Schritte). Auf Telefonen wird es entsprechend klein.
 - Gemalte Flächen (Reiter, Pinselstriche, Texturen) als `slot` mit `slot_kind: decor` beschreiben, nicht als
   `panel`: sie bekommen ein eigenes Ersatzbild (Farbfeld + Korn) und Texte darauf werden gegen das Bild gemessen.
+
+## Ab 0.4.0
+- Vision-Hilfen (bei API-Zugang automatisch): Bild in der Grösse, die das Modell ohne Verkleinern sieht
+  (Opus 5.5: bis 2576 px Kante / 4784 Bild-Token, 1920x1080 bleibt unverändert), Mark-Grid als zweites Bild,
+  Werkzeug `zoom(x, y, w, h)` und Teilbereiche je oberster Gruppe (DCGen).
+- Mehrrunden-Korrektur: `python -m ref2ui refine <bild> <ausgabe> [--rounds 3]`; ohne API `--prompt` und die
+  Szene selbst korrigieren, dann `run <bild> --vision <szene>`. Eine Runde zählt nur, wenn die UI-Treue steigt.
+- Schriften: `ROBLOX_FONTS_DIR` = Ordner mit den Roblox-Schriften (families/*.json), sonst gelten Google Fonts.
+  font_hints darf je Rolle eine Liste von Familien sein. Marketplace-Serifen (Libre Baskerville, Lora, PT Serif,
+  Playfair Display) laufen über ihre Asset-ID.
+- report.md nennt Text- und Flächen-Treue getrennt; Befunde tragen eine Fehlerart (color, layout, alignment,
+  component, image, text).

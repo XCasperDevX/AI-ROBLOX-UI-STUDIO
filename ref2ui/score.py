@@ -89,6 +89,16 @@ def evaluate(ref, fit_img, prev, scene, params, ignore, out, final_is_export=Fal
     res["ui_source"] = "export (hybrid)" if final_is_export else "native (fit)"
     res["areas"] = {k: region_stats(de_ui, m & valid & ~slot_mask) for k, m in masks.items()}
     res["areas"] = {k: v for k, v in res["areas"].items() if v}
+    # Text und Flächen getrennt: Kantenglättung der Schrift begrenzt die Text-Treue, das soll die
+    # Flächen-Treue nicht verdecken (und umgekehrt). Dazu je Baustein-Art.
+    def kind_mask(kinds, pad):
+        ns = [n for n in ui_nodes if n["kind"] in kinds]
+        return box_mask(ref.shape, [[params[n["id"]][k] for k in ("x", "y", "w", "h")] for n in ns], pad=pad) if ns else np.zeros(ref.shape[:2], bool)
+    tm = kind_mask(("text",), 2) & valid & ~slot_mask
+    res["text"] = region_stats(de_ui, tm)
+    res["fill"] = region_stats(de_ui, ui_mask & ~tm)
+    res["by_kind"] = {k: v for k in ("panel", "bar", "divider", "text")
+                      if (v := region_stats(de_ui, kind_mask((k,), 2) & valid & ~slot_mask))}
     res["slots_export"] = region_stats(de_exp, slot_mask & valid)
     res["export_full"] = region_stats(de_exp, valid)
     res["background_export"] = region_stats(de_exp, valid & ~box_mask(ref.shape, [n["box"] for n in scene["nodes"] if n["kind"] != "group"], pad=6))

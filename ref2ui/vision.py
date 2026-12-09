@@ -28,7 +28,7 @@ from pathlib import Path
 
 from . import config
 
-CACHE_DIR = Path(__file__).resolve().parent / "cache"
+CACHE_DIR = Path(os.environ.get("REF2UI_CACHE_DIR") or Path(__file__).resolve().parent / "cache")
 MODEL = "claude-opus-5-5"
 
 NODE_KINDS = ["group", "panel", "text", "bar", "divider", "slot"]
@@ -45,7 +45,7 @@ SCENE_SCHEMA = {
         "image": {"type": "object", "additionalProperties": False, "required": ["width", "height"],
                   "properties": {"width": {"type": "integer"}, "height": {"type": "integer"}}},
         "font_family": {"type": "string", "description": "Vermutete Roblox-Schrift, z. B. FredokaOne"},
-        "font_hints": {"type": "object", "additionalProperties": {"type": "string"},
+        "font_hints": {"type": "object", "additionalProperties": {"oneOf": [{"type": "string"}, {"type": "array", "minItems": 1, "items": {"type": "string"}}]},
                        "description": "Schriftfamilie je font_role, wenn eindeutig erkennbar (z. B. Serifen -> Merriweather). "
                                       "Das Font-Matching wählt dann nur noch Gewicht und Kursiv dieser Familie."},
         "ignore": {"type": "array", "items": {
@@ -142,30 +142,101 @@ def prompt_bundle(w: int, h: int) -> str:
     return "\n\n".join(parts) + "\n\nSchema:\n" + json.dumps(SCENE_SCHEMA, indent=1, ensure_ascii=False)
 
 
-def run_api(png_bytes: bytes, w: int, h: int) -> dict:
-    """Drei Durchgänge über die Claude-API; jeder sieht das Bild und das Ergebnis des vorigen."""
-    import anthropic  # pip install anthropic; Anmeldung: `ant auth login` oder ANTHROPIC_API_KEY
+ZOOM_TOOL = {
+    "name": "zoom",
+    "description": ("Zeigt einen Ausschnitt des Referenzbildes vergrössert, mit Raster und Achsen in Original-Pixeln."
+                    " Nutze es für Kanten, kleine Texte, Linien und Abstände, bevor du eine Box festlegst."),
+    "strict": True,
+    "input_schema": {"type": "object", "additionalProperties": False, "required": ["x", "y", "w", "h"],
+                     "properties": {k: {"type": "integer", "description": d} for k, d in
+                                    (("x", "links, Original-Pixel"), ("y", "oben, Original-Pixel"),
+                                     ("w", "Breite in Pixeln"), ("h", "Höhe in Pixeln"))}},
+}
+MAX_ZOOMS = 12  # Zoom-Aufrufe je Durchgang
 
-    client = anthropic.Anthropic()
-    img = {"type": "image", "source": {"type": "base64", "media_type": "image/png",
-                                       "data": base64.standard_b64encode(png_bytes).decode()}}
-    messages: list = []
-    result = None
-    for i, key in enumerate(("layout", "components", "details")):
-        content = ([img] if i == 0 else []) + [{"type": "text", "text": PROMPTS[key].format(w=w, h=h)}]
-        messages.append({"role": "user", "content": content})
+GRID_NOTE = ("Bild 1 ist die Referenz, Bild 2 dieselbe Referenz mit Raster (Mark-Grid): Achsen in Pixeln dieses Bildes,"
+             " Zellen benannt Zeile+Spalte (z. B. B7 = y 100..200, x 700..800). Lies Koordinaten am Raster ab."
+             " Mit dem Werkzeug zoom siehst du Ausschnitte vergrössert.")
+
+
+def _img_block(png_bytes: bytes) -> dict:
+    return {"type": "image", "source": {"type": "base64", "media_type": "image/png",
+                                         "data": base64.standard_b64encode(png_bytes).decode()}}
+
+
+def _ask(client, messages, im, max_zooms=MAX_ZOOMS) -> dict:
+    """Ein Durchgang mit Zoom-Werkzeug: Schleife bis zur Endantwort, die nach SCENE_SCHEMA geprüft wird.
+    tool_choice bleibt "auto" (erzwungene Werkzeugwahl ist mit adaptivem Denken nicht erlaubt)."""
+    from . import vision_aids as va
+    zooms = 0
+    while True:
         resp = client.messages.create(
-            model=MODEL,
-            max_tokens=16000,
+            model=MODEL, max_tokens=16000, tools=[ZOOM_TOOL],
             output_config={"effort": "high", "format": {"type": "json_schema", "schema": SCENE_SCHEMA}},
-            messages=messages,
-        )
+            messages=messages)
         if resp.stop_reason == "refusal":
-            raise RuntimeError(f"Vision-Durchgang {key} abgelehnt: {resp.stop_details}")
-        text = next(b.text for b in resp.content if b.type == "text")
-        result = json.loads(text)
+            raise RuntimeError(f"Vision-Durchgang abgelehnt: {getattr(resp, 'stop_details', None)}")
         messages.append({"role": "assistant", "content": resp.content})
-    return validate(result)
+        if resp.stop_reason != "tool_use":
+            text = next(b.text for b in resp.content if b.type == "text")
+            return json.loads(text)
+        results = []
+        for b in resp.content:
+            if b.type != "tool_use":
+                continue
+            zooms += 1
+            if b.name != "zoom" or zooms > max_zooms:
+                results.append({"type": "tool_result", "tool_use_id": b.id, "is_error": True,
+                                "content": "Zoom-Limit erreicht: bitte jetzt die Szene ausgeben."})
+                continue
+            crop = va.zoom_crop(im, [b.input["x"], b.input["y"], b.input["w"], b.input["h"]])
+            results.append({"type": "tool_result", "tool_use_id": b.id,
+                            "content": [_img_block(va.png(crop)), {"type": "text", "text": f"Ausschnitt {b.input}"}]})
+        messages.append({"role": "user", "content": results})
+
+
+def run_api(png_bytes: bytes, w: int, h: int, regions: bool = True, client=None) -> dict:
+    """Drei Durchgänge über die Claude-API (Layout, Komponenten, Details), jeder sieht das Bild und das Ergebnis
+    des vorigen. Hilfen (vision_aids): Bild in der Grösse, die das Modell ohne Verkleinern sieht, Mark-Grid,
+    Zoom-Werkzeug; mit regions=True werden Komponenten und Details je oberster Gruppe einzeln erfragt (DCGen)
+    und mit Versatz zusammengeführt. Boxen werden am Ende auf Original-Pixel zurückgerechnet."""
+    from PIL import Image
+    from . import vision_aids as va
+    if client is None:
+        import anthropic  # pip install anthropic; Anmeldung: `ant auth login` oder ANTHROPIC_API_KEY
+        client = anthropic.Anthropic()
+    orig = Image.open(io.BytesIO(png_bytes)).convert("RGB")
+    im, f = va.fit_for_model(orig, MODEL)
+    sw, sh = im.size
+    base = [_img_block(va.png(im)), _img_block(va.png(va.mark_grid(im))), {"type": "text", "text": GRID_NOTE}]
+    messages: list = [{"role": "user", "content": base + [{"type": "text", "text": PROMPTS["layout"].format(w=sw, h=sh)}]}]
+    scene = _ask(client, messages, im)
+    regs = va.regions(scene, sw, sh) if regions else []
+    if len(regs) >= 2:
+        for reg in regs:
+            x, y, rw, rh = reg["box"]
+            crop = im.crop((x, y, x + rw, y + rh))
+            note = (f"Teilbereich '{reg['id']}' ({rw}x{rh} px, Versatz x={x}, y={y} im Gesamtbild). Gib die Szene NUR für"
+                    f" diesen Ausschnitt aus, Boxen relativ zum Ausschnitt; die Gruppe '{reg['id']}' ist der Wurzelknoten.")
+            msgs = [{"role": "user", "content": [_img_block(va.png(crop)), _img_block(va.png(va.mark_grid(crop, step=50))),
+                                                 {"type": "text", "text": note + "\n\n" + PROMPTS["components"]}]}]
+            part = _ask(client, msgs, crop)
+            msgs.append({"role": "user", "content": [{"type": "text", "text": PROMPTS["details"]}]})
+            part = _ask(client, msgs, crop)
+            scene = va.merge_region(scene, part, reg)
+        # Abschluss: Gesamtsicht prüft Lücken zwischen den Bereichen und Schriftrollen
+        messages.append({"role": "user", "content": [{"type": "text", "text": (
+            "Die Teilbereiche wurden einzeln zerlegt; hier die zusammengeführte Szene. Ergänze, was zwischen den"
+            " Bereichen fehlt, vereinheitliche font_role und font_hints und gib die vollständige Szene aus.\n"
+            + json.dumps(scene, ensure_ascii=False))}]})
+        scene = _ask(client, messages, im)
+    else:
+        for key in ("components", "details"):
+            messages.append({"role": "user", "content": [{"type": "text", "text": PROMPTS[key].format(w=sw, h=sh)}]})
+            scene = _ask(client, messages, im)
+    if f != 1.0:
+        scene = va.scale_scene(scene, f, w, h)
+    return validate(scene)
 
 
 def load_scene(png_bytes: bytes, w: int, h: int, vision_file: str | None = None, refresh: bool = False) -> tuple[dict, str]:

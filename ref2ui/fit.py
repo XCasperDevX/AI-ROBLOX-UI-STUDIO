@@ -130,11 +130,19 @@ class Fitter:
                 batches.append([n["id"]])
         byid = {n["id"]: n for n in texts}
         iso_scenes = [dict(self.scene, nodes=[dict(byid[i], parent=None) for i in b]) for b in batches]
-        hints = {r: f for r, f in (self.scene.get("font_hints") or {}).items() if r in roles and f in config.FONT_WEIGHTS}
-        fams = list(config.FONT_CANDIDATES)
-        for f in hints.values():
-            if f not in fams:
-                fams.append(f)
+        # Hinweis je Rolle: eine Familie oder eine Liste von Familien (z. B. alle Serifen)
+        hints = {}
+        for r, f in (self.scene.get("font_hints") or {}).items():
+            fl = [x for x in ([f] if isinstance(f, str) else f) if x in config.FONT_WEIGHTS]
+            if r in roles and fl:
+                hints[r] = fl
+        fams = config.font_candidates()
+        if hints and all(r in hints for r in roles):  # alle Rollen festgelegt: nur diese Familien rendern
+            fams = [f for f in fams if any(f in fl for fl in hints.values())]
+        for fl in hints.values():
+            for f in fl:
+                if f not in fams:
+                    fams.append(f)
         for fam in fams:
             for f in config.font_variants(fam):
                 self.font = dict(f)
@@ -146,7 +154,7 @@ class Fitter:
                     for n in sc["nodes"]:
                         cand_ink[n["id"]] = self._ink(iso, params[n["id"]], *pads[n["id"]])
                 for r, m in masks.items():
-                    if r in hints and hints[r] != fam:
+                    if r in hints and fam not in hints[r]:
                         continue
                     shapes = [self._shape_err(ref_ink[n["id"]], cand_ink[n["id"]]) for n in roles[r]]
                     shapes = [s for s in shapes if s is not None]

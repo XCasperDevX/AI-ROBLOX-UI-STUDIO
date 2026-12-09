@@ -37,6 +37,17 @@ FONT_FAMILY = {
     "Sarpanch": "rbxasset://fonts/families/Sarpanch.json",
     "Merriweather": "rbxasset://fonts/families/Merriweather.json",
     "RobotoCondensed": "rbxasset://fonts/families/RobotoCondensed.json",
+    "Guru": "rbxasset://fonts/families/Guru.json",
+    "AccanthisADFStd": "rbxasset://fonts/families/AccanthisADFStd.json",
+    "RomanAntique": "rbxasset://fonts/families/RomanAntique.json",
+    "Balthazar": "rbxasset://fonts/families/Balthazar.json",
+    "Fondamento": "rbxasset://fonts/families/Fondamento.json",
+    "GrenzeGotisch": "rbxasset://fonts/families/GrenzeGotisch.json",
+    # Creator Marketplace (Font.fromId), in Studio geprüft 2026-12-09
+    "LibreBaskerville": "rbxassetid://12187365769",
+    "Lora": "rbxassetid://12187366657",
+    "PTSerif": "rbxassetid://12187606624",
+    "PlayfairDisplay": "rbxassetid://12187374765",
 }
 
 

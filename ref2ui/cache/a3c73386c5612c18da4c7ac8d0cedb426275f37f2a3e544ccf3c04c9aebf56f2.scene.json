@@ -6,8 +6,22 @@
  },
  "font_family": "Merriweather",
  "font_hints": {
-  "display": "Merriweather",
-  "label": "Merriweather",
+  "display": [
+   "Merriweather",
+   "LibreBaskerville",
+   "Lora",
+   "PTSerif",
+   "PlayfairDisplay",
+   "Guru"
+  ],
+  "label": [
+   "Merriweather",
+   "LibreBaskerville",
+   "Lora",
+   "PTSerif",
+   "PlayfairDisplay",
+   "Guru"
+  ],
   "tab": "RobotoCondensed",
   "small": "Arimo"
  },
@@ -563,16 +577,29 @@
    "font_role": "label"
   },
   {
-   "id": "audio-row2-bar",
-   "kind": "bar",
+   "id": "audio-row2-bar-frame",
+   "kind": "panel",
    "box": [
     1062,
-    394,
-    188,
-    12
+    393,
+    187,
+    15
    ],
    "parent": "audio-row2",
    "z": 3,
+   "description": "dünner hellgrauer Rahmen um die Spur, innen durchsichtig"
+  },
+  {
+   "id": "audio-row2-bar",
+   "kind": "bar",
+   "box": [
+    1065,
+    397,
+    180,
+    7
+   ],
+   "parent": "audio-row2",
+   "z": 4,
    "description": "dunkle Spur, goldene Füllung bis etwa 63 %"
   },
   {
@@ -661,16 +688,29 @@
    "font_role": "label"
   },
   {
-   "id": "audio-row3-bar",
-   "kind": "bar",
+   "id": "audio-row3-bar-frame",
+   "kind": "panel",
    "box": [
     1062,
-    448,
-    188,
-    12
+    447,
+    187,
+    15
    ],
    "parent": "audio-row3",
    "z": 3,
+   "description": "dünner hellgrauer Rahmen um die Spur, innen durchsichtig"
+  },
+  {
+   "id": "audio-row3-bar",
+   "kind": "bar",
+   "box": [
+    1065,
+    451,
+    180,
+    7
+   ],
+   "parent": "audio-row3",
+   "z": 4,
    "description": "dunkle Spur, goldene Füllung bis etwa 63 %"
   },
   {
@@ -1138,16 +1178,29 @@
    "font_role": "label"
   },
   {
-   "id": "graphics-row2-bar",
-   "kind": "bar",
+   "id": "graphics-row2-bar-frame",
+   "kind": "panel",
    "box": [
     1062,
-    697,
-    188,
-    12
+    696,
+    187,
+    15
    ],
    "parent": "graphics-row2",
    "z": 3,
+   "description": "dünner hellgrauer Rahmen um die Spur, innen durchsichtig"
+  },
+  {
+   "id": "graphics-row2-bar",
+   "kind": "bar",
+   "box": [
+    1065,
+    700,
+    180,
+    7
+   ],
+   "parent": "graphics-row2",
+   "z": 4,
    "description": "dunkle Spur, goldene Füllung bis etwa 63 %"
   },
   {
@@ -1236,16 +1289,29 @@
    "font_role": "label"
   },
   {
-   "id": "graphics-row3-bar",
-   "kind": "bar",
+   "id": "graphics-row3-bar-frame",
+   "kind": "panel",
    "box": [
     1062,
-    751,
-    188,
-    12
+    750,
+    187,
+    15
    ],
    "parent": "graphics-row3",
    "z": 3,
+   "description": "dünner hellgrauer Rahmen um die Spur, innen durchsichtig"
+  },
+  {
+   "id": "graphics-row3-bar",
+   "kind": "bar",
+   "box": [
+    1065,
+    754,
+    180,
+    7
+   ],
+   "parent": "graphics-row3",
+   "z": 4,
    "description": "dunkle Spur, goldene Füllung bis etwa 63 %"
   },
   {

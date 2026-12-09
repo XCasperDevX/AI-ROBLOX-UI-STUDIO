@@ -31,6 +31,11 @@ def main(argv=None):
     li = sub.add_parser("lines")
     li.add_argument("image")
     li.add_argument("--out")
+    rf = sub.add_parser("refine", help="Mehrrunden-Korrektur der Szene auf einem fertigen Lauf")
+    rf.add_argument("image")
+    rf.add_argument("out")
+    rf.add_argument("--rounds", type=int, default=3)
+    rf.add_argument("--prompt", action="store_true", help="nur den Auftrag der nächsten Runde ausgeben (ohne API)")
     v = sub.add_parser("validate")
     v.add_argument("scene")
     a = ap.parse_args(argv)
@@ -59,6 +64,15 @@ def main(argv=None):
         print(json.dumps({"out": str(out.resolve()), "overview": "overview.png", "tiles": [t["file"] for t in data["tiles"]],
                           "dark": sum(l["kind"] == "dark" for l in found), "light": sum(l["kind"] == "light" for l in found)},
                          ensure_ascii=False))
+        return 0
+    if a.cmd == "refine":
+        from . import refine
+        if a.prompt:
+            text, imgs = refine.round_prompt(Path(a.out), 1)
+            print("Bilder: " + ", ".join(str(p) for p in imgs) + "\n\n" + text)
+            return 0
+        res = refine.refine(a.image, a.out, a.rounds)
+        print(json.dumps(res, ensure_ascii=False))
         return 0
     if a.cmd == "validate":
         from . import vision

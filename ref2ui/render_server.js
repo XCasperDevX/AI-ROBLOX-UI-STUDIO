@@ -60,7 +60,7 @@ const path = require("path"); const fs = require("fs"); const url = require("url
     }
     // alle Vorschau-Schriften laden, damit das erste Rendering stimmt
     await page.evaluate(async () => {
-      const fams = ["Fredoka", "Montserrat", "Luckiest Guy", "Bangers", "Nunito", "Oswald", "Ubuntu", "Titillium Web", "Merriweather", "Roboto Condensed", "Roboto", "Arimo", "Denk One", "Sarpanch"];
+      const fams = ["Fredoka", "Montserrat", "Luckiest Guy", "Bangers", "Nunito", "Oswald", "Ubuntu", "Titillium Web", "Merriweather", "Roboto Condensed", "Roboto", "Arimo", "Denk One", "Sarpanch", "Libre Baskerville", "Lora", "PT Serif", "Playfair Display"];
       await Promise.all(fams.flatMap((f) => [400, 600, 700, 800, 900].flatMap((wt) => ["", "italic "].map((st) => document.fonts.load(`${st}${wt} 40px '${f}'`).catch(() => null)))));
     });
     pages[k] = page;
