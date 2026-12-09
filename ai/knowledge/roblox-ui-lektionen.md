@@ -74,3 +74,24 @@ Nicht übernommen: deren Ablauf „erst HTML, dann nach Roblox“. Bei uns gilt 
   Drücken und Loslassen auf derselben Instanz).
 - Feste Zeilenzahl im Mock verschluckt Daten: Listen müssen wachsen oder scrollen.
 - Solange ein Panel offen ist, keine Klicks in die Welt; der Abdunkel-Hintergrund ist Active.
+
+## Tipps aus der Community (ui-resources.com/tips)
+
+Eigene Formulierung der Tipps, keine Bilder übernommen. Danke an Uno, Stuxfian, T3C, Mamba und designeducation.
+Der Validator prüft sie als W16 bis W20, W3 prüft den Kontrast schon länger.
+
+- **Verschachtelte Ecken** (Uno): innerer UICorner-Radius = äusserer Radius − Abstand dazwischen. Gleicher Radius
+  innen und aussen ergibt einen ungleichen Spalt an der Ecke (W16).
+- **Gleiches Padding** (Uno): links und rechts gleich, am besten auf allen Seiten gleich (W17).
+- **UIAspectRatioConstraint sparsam** (Stuxfian): eine pro Abschnitt auf dem obersten Frame, damit Grössen auf
+  allen Geräten stimmen, dazu Text, der skalieren muss. Nicht unter einem Vorfahren mit eigener Constraint, nicht
+  überall: unübersichtlich und kostet Leistung (W18).
+- **Kontrast und Farbanzahl** (T3C, Mamba): Text muss sich klar vom Hintergrund abheben (W3, WCAG 4.5:1, grosse
+  Schrift 3:1). Wenige Farben, nur das Wichtigste sticht heraus. Kein gesättigter Farbton auf seinem Nachbarn
+  (Rot auf Orange, Grün auf Gelb) (W19).
+- **Weiches Schwarz** statt #000000 für dunkle Flächen, z. B. #121212, #191919, #1D1F21, #0B1215, #101720,
+  #222428 (W20). Scrims dürfen schwarz sein.
+- **Farbharmonie** (designeducation): komplementär (gegenüber auf dem Farbkreis, für Kontrast, z. B. Hauptaktion),
+  analog (Nachbarn, ruhig und harmonisch), triadisch (drei gleich verteilte Töne, lebendig, sparsam einsetzen),
+  monochrom (ein Ton in Helligkeitsstufen, gut für Flächen). Warme Farben wirken energisch, kalte beruhigend.
+  Tokens so wählen: eine Grundfarbe, eine Akzentfarbe nach einer Harmonie, der Rest neutral.

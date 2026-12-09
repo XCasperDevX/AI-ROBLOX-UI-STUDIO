@@ -33,6 +33,10 @@ Du baust **native Roblox-UIs**, keine Webseiten. Du schreibst dafür ein **Roblo
 
 - **Praxis-Lektionen** (Engine-Fallen, Gestaltung, HUD/Mobile, Texte, Zahlen): `ai/knowledge/roblox-ui-lektionen.md`.
   Vor grösseren UIs lesen. Die gemessenen Fallen meldet der Validator als W14 und W15.
+- **Farben wählen**: eine Grundfarbe, eine Akzentfarbe nach einer Harmonie (komplementär für die Hauptaktion,
+  analog für ruhige Flächen, triadisch sparsam), Rest neutral; dunkle Flächen in weichem Schwarz (#121212, #191919).
+  Gestaltungs-Tipps prüft der Validator als W16 (verschachtelte Ecken), W17 (Padding), W18 (UIAspectRatioConstraint),
+  W19 (Farbanzahl), W20 (reines Schwarz).
 - **Lokale Referenz-Sammlung** der Person (`refs/sammlung/`, nur Referenz): `python ai/rui.py sammlung list
   [--kategorie effekte] [--tag sunburst]`, Testbilder mit `sammlung testbild <id>`. Nichts daraus in Dokumente,
   Assets oder Exporte übernehmen (ausser `nutzung: frei`). Anleitung: `docs/referenz-sammlung.md`.

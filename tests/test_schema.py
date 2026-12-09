@@ -153,3 +153,63 @@ def test_w15_scale_on_scroll_axis(tmp_path):
     assert "W15 grid: grid-layout.CellSize" in out, out
     code, out = _inventory_with(tmp_path)
     assert "W15" not in out, out
+
+
+# ---------------------------------------------------------------- W16-W20 Gestaltungs-Tipps (ui-resources.com/tips)
+def _u(s, o):
+    return {"$type": "UDim", "value": [s, o]}
+
+
+def _u2(*v):
+    return {"$type": "UDim2", "value": list(v)}
+
+
+def _c(h):
+    return {"$type": "Color3", "value": h}
+
+
+def _tip_doc(tmp_path, inner_radius=24, pad_right=12, inner_arc=True, colors=(), card_color="#000000"):
+    doc = copy.deepcopy(load(ROOT / "ai" / "templates" / "blank.json"))
+    inner = {"id": "inner", "className": "Frame", "properties": {"Size": _u2(1, 0, 1, 0), "BackgroundColor3": _c("#1D1F21")},
+             "children": [{"id": "inner-corner", "className": "UICorner", "properties": {"CornerRadius": _u(0, inner_radius)}}]}
+    if inner_arc:
+        inner["children"].append({"id": "inner-arc", "className": "UIAspectRatioConstraint", "properties": {}})
+    card = {"id": "card", "className": "Frame",
+            "properties": {"Size": _u2(0, 400, 0, 300), "Position": _u2(0, 100, 0, 100), "BackgroundColor3": _c(card_color),
+                           "BackgroundTransparency": 0},
+            "children": [
+                {"id": "card-corner", "className": "UICorner", "properties": {"CornerRadius": _u(0, 24)}},
+                {"id": "card-pad", "className": "UIPadding", "properties": {
+                    "PaddingLeft": _u(0, 12), "PaddingRight": _u(0, pad_right), "PaddingTop": _u(0, 12), "PaddingBottom": _u(0, 12)}},
+                {"id": "card-arc", "className": "UIAspectRatioConstraint", "properties": {}},
+                inner]}
+    for i, col in enumerate(colors):
+        card["children"].append({"id": f"dot{i}", "className": "Frame", "properties": {
+            "Size": _u2(0, 10, 0, 10), "Position": _u2(0, 20 * i, 0, 0), "BackgroundColor3": _c(col)}})
+    def named(n):
+        n.setdefault("name", "".join(x.capitalize() for x in n["id"].split("-")))
+        for ch in n.get("children", []):
+            named(ch)
+    named(card)
+    root = (doc.get("screens") or [doc["root"]])[0]
+    root["children"].append(card)
+    p = tmp_path / "tips.json"
+    p.write_text(json.dumps(doc), encoding="utf-8")
+    return run_validator(p)
+
+
+def test_w16_to_w20_fire(tmp_path):
+    code, out = _tip_doc(tmp_path, pad_right=30, colors=("#FF0000", "#FFD400", "#00C853", "#2962FF", "#AA00FF"))
+    assert code == 0, out
+    assert "W16 inner: Ecke 24 px in card (Ecke 24 px, Abstand 12 px)" in out and "= 12 px" in out, out
+    assert "W17 card: Padding links/rechts ungleich (12 / 30 px)" in out, out
+    assert "W18 inner: UIAspectRatioConstraint, obwohl card" in out, out
+    assert "W19 6 verschiedene Farbtoene" in out, out  # 5 Punkte + Knopffarbe der Vorlage
+    assert "W20 reines Schwarz #000000 als Flaeche bei card" in out, out
+
+
+def test_w16_to_w20_quiet_when_followed(tmp_path):
+    code, out = _tip_doc(tmp_path, inner_radius=12, inner_arc=False, colors=("#6366F1", "#22C55E"), card_color="#121212")
+    assert code == 0, out
+    for rule in ("W16", "W17", "W18", "W19", "W20"):
+        assert rule not in out, out
