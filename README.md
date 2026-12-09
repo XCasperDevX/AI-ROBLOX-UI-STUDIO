@@ -102,7 +102,7 @@ python3 -m pytest
 | V11 | Vertrag: `fireSignal` nennt ein in `signals` deklariertes Signal, Nutzdaten passen zu den Feldern; `required` nur an externen Variablen |
 | V12 | Design-Datei (`imports`) vorhanden und gültig, keine StyleSheet-id doppelt, `themes` nur an einer Stelle |
 | V13 | Komponenten: bekannt, Variante bekannt, Eingaben bekannt und richtig typisiert, Pflicht-Eingaben vorhanden; Definitionen nur mit deklarierten Eingaben |
-| W1–W12 | Warnungen: Regel ohne Treffer, StyleQuery-Kopplung, Textkontrast (WCAG), UIScale-Ursprung, Sperrzonen, Overlay-Reihenfolge, SortOrder Name bei wiederholten oder gleichnamigen Geschwistern, StyleSheet nicht verlinkt (W8), gleiche LayoutOrder (W9), deckendes Geschwister mit gleichem ZIndex ohne Layout (W10), Signale ohne `signals`-Deklaration (W11), fester Wert statt vorhandenem Token (W12) |
+| W1–W13 | Warnungen: Regel ohne Treffer, StyleQuery-Kopplung, Textkontrast (WCAG), UIScale-Ursprung, Sperrzonen, Overlay-Reihenfolge, SortOrder Name bei wiederholten oder gleichnamigen Geschwistern, StyleSheet nicht verlinkt (W8), gleiche LayoutOrder (W9), deckendes Geschwister mit gleichem ZIndex ohne Layout (W10), Signale ohne `signals`-Deklaration (W11), fester Wert statt vorhandenem Token (W12), Instanz-Budget über 1500 pro UI oder 25 pro Listeneintrag (W13; `validate` und der Exportbericht nennen die Zahlen unter `instances`) |
 
 Wichtigste Designregel: Ein direkt gesetzter Property-Wert gewinnt in Roblox immer gegen StyleRules, Tweens setzen ebenfalls direkt. Themebare und responsive Werte gehören deshalb in Regeln, Animationen laufen über `UIScale` oder `CanvasGroup`.
 

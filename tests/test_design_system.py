@@ -220,3 +220,14 @@ def test_gallery_doc(game):
     assert not [e for e in r["errors"] if not e.startswith("V10")], r["errors"]
     names = [c["name"] for c in gdoc["root"]["children"][0]["children"] if c["className"] == "Frame"]
     assert names == ["PrimaryButton_standard", "PrimaryButton_danger"]
+
+
+# ---------------------------------------------------------------- Ausbaustufe 6: Instanz-Budget (W13)
+
+def test_instance_budget():
+    inv = core.validate("schema/examples/inventory-ui.json")
+    assert inv["instances"]["lists"]["card"] == {"perEntry": 69, "entries": 10}
+    assert inv["instances"]["total"] > 800
+    assert any(w.startswith("W13 card: 69") for w in inv["warnings"])
+    shop = core.validate("schema/examples/shop-ui.json")
+    assert shop["instances"]["total"] == 31 and not any(w.startswith("W13") for w in shop["warnings"])

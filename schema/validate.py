@@ -32,6 +32,7 @@ Regeln
   W11 fireSignal ohne Abschnitt signals: Vertrag zum Spiel ist untypisiert (Uebergangsregel)
   V12 Import: Design-Datei (imports) fehlt/ungueltig, StyleSheet-id doppelt, themes an zwei Stellen
   W12 fester Wert (Color3, Font, UDim) statt eines Tokens mit genau diesem Wert
+  W13 Instanz-Budget: mehr als 1500 Instanzen pro UI (Listen mit Mock-Daten gezaehlt) oder mehr als 25 pro Listeneintrag
   W10 Geschwister ohne Layout ueberlappen sich mit gleichem ZIndex, eines deckt: Stapelung haengt nur an der Reihenfolge im Baum
 """
 import json
@@ -155,6 +156,7 @@ class Ctx:
         self.profile = profile
         self.active_queries = None  # None = statische Pruefung, jede Query kann aktiv sein
         self.errors, self.warnings = [], []
+        self.stats = {}
         self.nodes, self.parent = {}, {}
         self.screens = doc.get("screens") or [doc["root"]]
         for screen in self.screens:
@@ -537,12 +539,66 @@ def semantic(ctx):
     rule_list = [(s, r, rule_complex.get(r["id"], [])) for s, r, _ in all_rules if s["id"] in active]
     design_checks(ctx, rule_list, themes)
     token_hints(ctx, themes[0])
+    instance_budget(ctx)
     stacking_checks(ctx, rule_list, themes[0])
     if ctx.profile:
         safe_area_checks(ctx, rule_list, themes[0])
     # doppelte Meldungen entfernen, Reihenfolge behalten
     ctx.errors = list(dict.fromkeys(ctx.errors))
     ctx.warnings = list(dict.fromkeys(ctx.warnings))
+
+
+# ---------------------------------------------------------------- W13 Instanz-Budget
+BUDGET_UI = 1500
+BUDGET_ENTRY = 25
+
+
+def _list_len(ctx, node):
+    """Laenge der Liste hinter repeat (Mock, sonst default; verschachtelt: Feld eines Eintrags)."""
+    path = node["repeat"]["$state"].split(".")
+    variables = ctx.doc.get("state", {}).get("variables", {})
+    if path[0] in variables:
+        v = variables[path[0]]
+        data = v.get("mock", v.get("default"))
+    else:
+        data = (ctx.repeat_of.get(path[0]) or [None])[0]
+    for part in path[1:]:
+        data = data.get(part) if isinstance(data, dict) else None
+    return len(data) if isinstance(data, list) else 0
+
+
+def _count(ctx, node, entries):
+    """(Instanzen des Teilbaums, wobei repeat-Kinder mal Listenlaenge zaehlen)."""
+    own = 1
+    for ch in node.get("children", []):
+        sub = _count(ctx, ch, entries)
+        if "repeat" in ch:
+            n = _list_len(ctx, ch)
+            entries.append((ch["id"], sub, n))
+            own += sub * n
+        else:
+            own += sub
+    if node.get("styleLink"):
+        own += 1  # StyleLink
+    return own
+
+
+def instance_budget(ctx):
+    stats = {"screens": {}, "lists": {}}
+    total = 0
+    for sg in ctx.screens:
+        entries = []
+        n = _count(ctx, sg, entries)
+        total += n
+        stats["screens"][sg["id"]] = n
+        for rid, per, length in entries:
+            stats["lists"][rid] = {"perEntry": per, "entries": length}
+            if per > BUDGET_ENTRY:
+                ctx.warn("W13", f"{rid}: {per} Instanzen pro Listeneintrag (Budget {BUDGET_ENTRY}); bei langen Listen teuer. Eintrag vereinfachen")
+    stats["total"] = total
+    if total > BUDGET_UI:
+        ctx.warn("W13", f"UI hat {total} Instanzen (Budget {BUDGET_UI}, Listen mit Mock-Daten gezaehlt). Weniger Dekor-Ebenen oder Listen kuerzen")
+    ctx.stats = stats
 
 
 # ---------------------------------------------------------------- W12 fester Wert statt Token

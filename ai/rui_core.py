@@ -227,6 +227,7 @@ def validate(path):
     errs = [f"SCHEMA {'/'.join(str(x) for x in e.absolute_path) or '(root)'}: {e.message[:300]}"
             for e in jsonschema.Draft202012Validator(schema).iter_errors(doc)]
     warns = []
+    stats = None
     if not errs:
         doc, errs = _design().resolve(doc, p)
     if not errs:
@@ -234,7 +235,8 @@ def validate(path):
         ctx = v.Ctx(doc, _registry(), _load_json(prof) if prof else None)
         v.semantic(ctx)
         errs, warns = ctx.errors, ctx.warnings
-    return {"ok": not errs, "errors": errs, "warnings": warns,
+        stats = ctx.stats or None
+    return {"ok": not errs, "errors": errs, "warnings": warns, "instances": stats,
             "summary": ("OK" if not errs else f"{len(errs)} Fehler") + f", {len(warns)} Warnungen"}
 
 
@@ -483,6 +485,7 @@ def export(path, format="react-luau", out_dir=None, into=None, packages=None, as
             if fail_on_contract_change:
                 raise RuiError("Vertrag geaendert, nichts geschrieben:\n  " + "\n  ".join(contract["changes"]))
         res = x.write_export(target, files)
+        res["instances"] = validate(rel(p)).get("instances")  # Exportbericht: Instanzzahl pro UI und Listeneintrag
         if design_files:
             dres = x.write_export(os.path.join(out, x.DESIGN_MODULE), design_files)
             res["design"] = {"out": rel(os.path.join(out, x.DESIGN_MODULE)), **dres}
