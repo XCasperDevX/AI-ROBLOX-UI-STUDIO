@@ -29,3 +29,6 @@ studio-plugin/build/
 *.gen.png
 # Token des lokalen Bild-Servers
 image-server/token.txt
+
+# Lokale Referenz-Sammlung (von Hand geladen, nur Referenz, nie einchecken)
+refs/sammlung/

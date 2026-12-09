@@ -111,3 +111,45 @@ def test_w10_gone_with_explicit_zindex(tmp_path):
 def test_w10_not_for_layout_children(tmp_path):
     code, out = _mutated(tmp_path, lambda d: None)
     assert "W10" not in out, out
+
+
+def _walk(n):
+    yield n
+    for c in n.get("children", []):
+        yield from _walk(c)
+
+
+def _node(doc, nid):
+    for s in doc.get("screens") or [doc["root"]]:
+        for n in _walk(s):
+            if n["id"] == nid:
+                return n
+    raise KeyError(nid)
+
+
+def test_w14_reset_on_spawn(tmp_path):
+    """Gemessene Engine-Falle (roclicks-skills ROBLOX_FACTS): ResetOnSpawn baut die UI beim Respawn neu."""
+    def m(doc):
+        for s in doc.get("screens") or [doc["root"]]:
+            s.get("properties", {}).pop("ResetOnSpawn", None)
+    code, out = _inventory_with(tmp_path, m)
+    assert code == 0, out
+    assert "W14 " in out and "ResetOnSpawn" in out, out
+    code, out = _inventory_with(tmp_path)
+    assert "W14" not in out, out
+
+
+def test_w15_scale_on_scroll_axis(tmp_path):
+    """Scale auf der Scroll-Achse bei AutomaticCanvasSize -> W15; Scale quer zur Achse ist erlaubt."""
+    def m(doc):
+        _node(doc, "xp-bar")["properties"]["Size"] = {"$type": "UDim2", "value": [1, 0, 0.2, 0]}
+        for sh in doc["stylesheets"]:
+            for r in sh.get("rules", []):
+                if r["id"] == "r-grid-layout":
+                    r["properties"]["CellSize"] = {"$type": "UDim2", "value": [0.25, -15, 0.4, 0]}
+    code, out = _inventory_with(tmp_path, m)
+    assert code == 0, out
+    assert "W15 details: xp-bar.Size" in out, out
+    assert "W15 grid: grid-layout.CellSize" in out, out
+    code, out = _inventory_with(tmp_path)
+    assert "W15" not in out, out

@@ -30,6 +30,13 @@ Gleiche Funktionen wie der MCP-Server. Ausgabe als JSON (ausser guide).
   python ai/rui.py live <dok.json> --thread "<KI und Aufgabe>" [--focus id] [--note "..."]
   python ai/rui.py live --thread "<...>" --done
   python ai/rui.py studio status|import|push|measure|select|remove [<dok.json>] [--target id]   Roblox Studio ueber das Plugin
+  python ai/rui.py sammlung einlesen [--quelle URL --urheber NAME --lizenz TEXT]   Downloads aus refs/sammlung/eingang/ einsortieren
+  python ai/rui.py sammlung add <datei> --kategorie K [--quelle URL] [--urheber NAME] [--lizenz TEXT] [--tags a,b] [--titel T] [--nutzung referenz|frei]
+  python ai/rui.py sammlung setze <id> [--quelle ...] [--urheber ...] [--lizenz ...] [--tags ...] [--nutzung ...]
+  python ai/rui.py sammlung list [--kategorie K] [--tag T] [--suche S] [--offen]
+  python ai/rui.py sammlung credits [--out <pfad.md>]     Urheber-Liste aus dem Manifest
+  python ai/rui.py sammlung testbild <id>                 Pfad + ref2ui-Befehl
+  python ai/rui.py sammlung pruefen                       nichts aus der Sammlung im Repo/Export?
   python ai/rui.py prompt                                  Komplett-Prompt zum Einfuegen in Chat-KIs ohne Dateizugriff
 """
 import json
@@ -38,8 +45,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rui_core as core  # noqa: E402
+import rui_sammlung as sammlung  # noqa: E402
 
-FLAGS = {"policy", "play", "zones", "done", "debug-ids", "fail-on-contract-change", "yes"}
+FLAGS = {"offen", "policy", "play", "zones", "done", "debug-ids", "fail-on-contract-change", "yes"}
 
 
 def parse(argv):
@@ -78,6 +86,31 @@ def prompt_pack():
         example.strip(),
         "```",
     ])
+
+
+def sammlung_cmd(pos, opt):
+    sub = pos[0] if pos else "list"
+    tags = opt["tags"].split(",") if opt.get("tags") else None
+    if sub == "einlesen":
+        return sammlung.einlesen(quelle=opt.get("quelle"), urheber=opt.get("urheber"), lizenz=opt.get("lizenz"))
+    if sub == "add":
+        return sammlung.add(pos[1], opt.get("kategorie"), quelle=opt.get("quelle"), urheber=opt.get("urheber"),
+                            lizenz=opt.get("lizenz"), tags=tags, titel=opt.get("titel"),
+                            nutzung=opt.get("nutzung", "referenz"))
+    if sub == "setze":
+        return sammlung.setze(pos[1], quelle=opt.get("quelle"), urheber=opt.get("urheber"), lizenz=opt.get("lizenz"),
+                              tags=tags, titel=opt.get("titel"), nutzung=opt.get("nutzung"),
+                              kategorie=None)
+    if sub == "list":
+        return sammlung.liste(kategorie=opt.get("kategorie"), tag=opt.get("tag"), suche=opt.get("suche"),
+                              nur_offen=bool(opt.get("offen")))
+    if sub == "credits":
+        return sammlung.credits(out=opt.get("out"))
+    if sub == "testbild":
+        return sammlung.testbild(pos[1])
+    if sub == "pruefen":
+        return sammlung.pruefen()
+    raise sammlung.SammlungError("sammlung einlesen|add|setze|list|credits|testbild|pruefen")
 
 
 def main(argv):
@@ -186,12 +219,14 @@ def main(argv):
                 print("--into <Spielprojekt> fehlt", file=sys.stderr)
                 return 2
             r = core.remove(pos[0], opt["into"])
+        elif cmd == "sammlung":
+            r = sammlung_cmd(pos, opt)
         elif cmd == "live":
             r = core.live(opt.get("thread"), pos[0] if pos else None, opt.get("focus"), opt.get("note"), opt.get("done", False))
         else:
             print(f"Unbekannter Befehl '{cmd}'.\n{__doc__}", file=sys.stderr)
             return 2
-    except core.RuiError as e:
+    except (core.RuiError, sammlung.SammlungError) as e:
         print(json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False, indent=1))
         return 1
     except IndexError:

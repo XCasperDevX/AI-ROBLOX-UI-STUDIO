@@ -36,6 +36,9 @@ Regeln
       externe Verweise, Handel, Freitext; siehe POLICY_RULES
   W13 Instanz-Budget: mehr als 1500 Instanzen pro UI (Listen mit Mock-Daten gezaehlt) oder mehr als 25 pro Listeneintrag
   W10 Geschwister ohne Layout ueberlappen sich mit gleichem ZIndex, eines deckt: Stapelung haengt nur an der Reihenfolge im Baum
+  W14 ScreenGui ohne ResetOnSpawn = false: Roblox baut die UI bei jedem Respawn neu, Zustand geht verloren
+  W15 ScrollingFrame mit AutomaticCanvasSize: Kind oder Grid-Zelle mit Scale-Anteil auf der Scroll-Achse
+      (Scale rechnet gegen die Canvas, die sich nach den Kindern richtet: Zeilen fallen zusammen oder wachsen)
 """
 import json
 import os
@@ -545,6 +548,7 @@ def semantic(ctx):
     design_checks(ctx, rule_list, themes)
     token_hints(ctx, themes[0])
     instance_budget(ctx)
+    engine_traps(ctx, rule_list, themes[0])
     stacking_checks(ctx, rule_list, themes[0])
     if ctx.profile:
         safe_area_checks(ctx, rule_list, themes[0])
@@ -783,6 +787,46 @@ def instance_budget(ctx):
     if total > BUDGET_UI:
         ctx.warn("W13", f"UI hat {total} Instanzen (Budget {BUDGET_UI}, Listen mit Mock-Daten gezaehlt). Weniger Dekor-Ebenen oder Listen kuerzen")
     ctx.stats = stats
+
+
+# ---------------------------------------------------------------- W14/W15 gemessene Engine-Fallen
+# Quelle: roclicks-skills, roblox-ui-maker/ROBLOX_FACTS.md (MIT, third_party/roclicks-skills/), geprueft 2026-12-09
+UI_HELPERS = {"UIPadding", "UIStroke", "UIGradient", "UICorner", "UIScale", "UISizeConstraint", "StyleQuery",
+              "UIShadow", "UIAspectRatioConstraint", "UITextSizeConstraint", "UIFlexItem", "UIListLayout",
+              "UIGridLayout", "UIPageLayout", "UITableLayout"}
+
+
+def _enum_value(prop):
+    return prop.get("value") if isinstance(prop, dict) else None
+
+
+def engine_traps(ctx, rule_list, theme):
+    """W14/W15 mit den wirksamen Werten (StyleRules im Basiszustand, direkte Werte gewinnen)."""
+    for sg in ctx.screens:
+        if sg.get("className") == "ScreenGui" and styled(ctx, sg, rule_list, theme).get("ResetOnSpawn") is not False:
+            ctx.warn("W14", f"{sg['id']}: ResetOnSpawn ist nicht false; Roblox baut die UI bei jedem Respawn neu "
+                            "(offene Fenster, Scroll-Position und Zustand gehen verloren). ResetOnSpawn: false setzen")
+    for n in ctx.nodes.values():
+        if n.get("className") != "ScrollingFrame":
+            continue
+        auto = _enum_value(styled(ctx, n, rule_list, theme).get("AutomaticCanvasSize")) or "None"
+        axes = [i for i, a in ((1, "X"), (3, "Y")) if a in auto]
+        if not axes:
+            continue
+        for c in n.get("children", []):
+            props = styled(ctx, c, rule_list, theme)
+            key = "CellSize" if c.get("className") == "UIGridLayout" else "Size"
+            if c.get("className") in UI_HELPERS and key != "CellSize":
+                continue
+            v = props.get(key)
+            val = v.get("value") if isinstance(v, dict) and v.get("$type") == "UDim2" else None
+            if not isinstance(val, list) or len(val) != 4:
+                continue
+            bad = [("X", "Y")[i == 3] for i in axes if isinstance(val[i - 1], (int, float)) and val[i - 1] != 0]
+            if bad:
+                ctx.warn("W15", f"{n['id']}: {c['id']}.{key} hat Scale auf der Scroll-Achse {'/'.join(bad)} bei "
+                                f"AutomaticCanvasSize {auto}; Scale rechnet gegen die Canvas, Zeilen fallen zusammen "
+                                "oder wachsen endlos. Feste Offset-Groesse (oder AutomaticSize) verwenden")
 
 
 # ---------------------------------------------------------------- W12 fester Wert statt Token

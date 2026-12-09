@@ -29,6 +29,14 @@ Du baust **native Roblox-UIs**, keine Webseiten. Du schreibst dafür ein **Roblo
 - Roblox Studio: Instances-Export nur in einer leeren Test-Place ausführen, nie in einem echten Spiel der Person, ausser sie sagt es ausdrücklich.
 - Studio-Plugin (`studio-plugin/`): `rui_studio import` baut das Dokument in Studio auf, Live-Sync hält es danach bei jeder Änderung aktuell. `measure` liefert echte Studio-Werte (AbsolutePosition/Size, TextBounds) je `rui_id`. Hat die Person in Studio etwas verschoben oder umgefärbt, holt `rui_studio push` das als Patch ins Dokument. Import/Entfernen gehen nur in ungespeicherten Places oder in Places, die die Person im Plugin freigegeben hat; meldet das Plugin „nicht freigegeben“, die Person fragen, nicht umgehen.
 
+## Wissen und Referenzen
+
+- **Praxis-Lektionen** (Engine-Fallen, Gestaltung, HUD/Mobile, Texte, Zahlen): `ai/knowledge/roblox-ui-lektionen.md`.
+  Vor grösseren UIs lesen. Die gemessenen Fallen meldet der Validator als W14 und W15.
+- **Lokale Referenz-Sammlung** der Person (`refs/sammlung/`, nur Referenz): `python ai/rui.py sammlung list
+  [--kategorie effekte] [--tag sunburst]`, Testbilder mit `sammlung testbild <id>`. Nichts daraus in Dokumente,
+  Assets oder Exporte übernehmen (ausser `nutzung: frei`). Anleitung: `docs/referenz-sammlung.md`.
+
 ## Aufbau des Dokuments
 
 ```text
