@@ -35,6 +35,32 @@ jobs:
           python -I export/react-luau/export_react_luau.py schema/examples/shop-ui.json --out export/react-luau/snapshots/shop-ui
           git diff --exit-code export/react-luau/snapshots
 
+  luau:
+    name: Luau (Lune) – Runtime-Tests und .rbxm-Export
+    runs-on: ubuntu-latest
+    env:
+      LUNE_VERSION: "0.11.2"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Lune aus dem Cache
+        id: lune-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cargo/bin/lune
+          key: lune-${{ runner.os }}-${{ env.LUNE_VERSION }}
+      - name: Lune bauen (crates.io, nur ohne Cache)
+        if: steps.lune-cache.outputs.cache-hit != 'true'
+        run: cargo install lune --version "$LUNE_VERSION" --locked
+      - name: Luau-Tests der Runtime
+        run: ~/.cargo/bin/lune run tests/luau/runtime.spec.luau
+      - name: Modelldatei-Export (.rbxm/.rbxmx)
+        run: python -m pytest -v tests/test_rbxm_export.py
+
   app:
     name: Web-App (Typecheck und Build)
     runs-on: ubuntu-latest

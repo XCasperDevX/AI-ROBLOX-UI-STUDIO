@@ -12,6 +12,12 @@ im genannten Ordner. Wer etwas aus SwissUI-Studio weitergibt, gibt diese Lizenzt
 | Wissensdateien des Skills `roblox-ui-maker` | RoClicks ([roclicks.gg](https://roclicks.gg), [roclicks-skills](https://github.com/zriptic/roclicks-skills)) | MIT | `third_party/roclicks-skills/LICENSE` |
 | `vfxtex.py` (Texturen mit numpy zeichnen), daraus unsere Effekte in `assets/fx/` | RoClicks, nach roblox-animation-vfx von TabooHarmony ([Roqer](https://github.com/S4US/Roqer)) | MIT | `third_party/roclicks-skills/roblox-vfx/LICENSE`, `LICENSE-ROQER-SKILLS.txt` |
 
+## Werkzeuge, die SwissUI-Studio aufruft (nicht im Repository)
+
+| Werkzeug | Von | Lizenz | Wofür |
+|---|---|---|---|
+| [Lune](https://github.com/lune-org/lune) 0.11 | Filip Tibell und Mitwirkende (lune-org) | MPL-2.0 | Baut `.rbxm`/`.rbxmx` aus dem UI Document (`tools/lune/build_rbxm.luau`) und führt die Luau-Tests der React-Luau-Runtime aus (`tests/luau/`). Wird separat installiert (`rokit add lune-org/lune` oder `cargo install lune --locked`), liegt nicht im Repo. |
+
 ## Vom Werkzeug geladen (nicht im Repository, jederzeit neu ladbar)
 
 `python assets/tools/open_icons.py fetch` lädt diese Icon-Sets in festen Versionen aus der npm-Registry.

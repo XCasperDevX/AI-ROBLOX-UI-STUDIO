@@ -87,6 +87,17 @@ python3 -I schema/validate.py schema/examples/shop-ui.json
 python3 -m pytest
 ```
 
+Optional [Lune](https://lune-org.github.io/docs) (MPL-2.0, `rokit add lune-org/lune` oder `cargo install lune --locked`):
+
+```bash
+# Modelldatei für Roblox Studio (Insert from File) oder Rojo
+python ai/rui.py export schema/examples/shop-ui.json --format rbxm     # oder rbxmx
+# Luau-Tests der React-Luau-Runtime
+lune run tests/luau/runtime.spec.luau
+```
+
+Die `.rbxm` enthält die ScreenGui(s) und den Ordner `<Name>_Styles` (StyleSheets mit Regeln, Tokens, Themes). Listen sind mit den Mock-Daten gefüllt. Was Lune nicht speichern kann (Übergänge von StyleRules, Enum-Bedingungen von StyleQuery, Beta-Klassen wie ParticleEmitter2D), steht als Warnung im Exportbericht. Ohne Lune werden diese Tests übersprungen; die CI (Job „Luau (Lune)“) führt sie immer aus.
+
 ### Validator-Regeln
 
 | Regel | Prüft |
