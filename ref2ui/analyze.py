@@ -14,6 +14,7 @@ Der Nachbau (z. B. React-Luau) arbeitet nur mit spec.json. Die Gegenprobe hier z
 from __future__ import annotations
 
 import json
+import math
 import os
 from pathlib import Path
 
@@ -36,22 +37,148 @@ def _load(run, t):
     return tex, seen
 
 
-def _text_info(run, tid):
+def _edge_depth(lum, ok, body, rows, side, far):
+    """Dunkler Saum über (side -1) oder unter (+1) den Zeichen: Helligkeit je Abstand 1..9 von der Tintenkante,
+    nur in Spalten, in denen ein Zeichen bis an die Kante reicht. far = Helligkeit der Fläche dahinter.
+    Liefert (Dicke, Pixelmaske): Dicke = wie weit der Saum dunkler bleibt als die Mitte zwischen Saum und Fläche."""
+    edge = rows[0] if side < 0 else rows[-1]
+    near = body[max(edge - 2, 0):edge + 3].any(0)
+    prof, masks = [], []
+    for d in range(1, 10):
+        y = edge + side * d
+        if y < 0 or y >= lum.shape[0]:
+            break
+        m = near & ok[y]
+        if m.sum() < 4:
+            break
+        prof.append(float(np.median(lum[y][m])))
+        row = np.zeros(lum.shape, bool)
+        row[y] = m
+        masks.append(row)
+    if len(prof) < 3:
+        return 0, None
+    low = min(prof[:4])
+    if low > far - 18:
+        return 0, None
+    half = (low + far) / 2.0
+    thick = 0
+    for d, p in enumerate(prof):
+        if p > half and d > 0:
+            break
+        if p <= half:
+            thick = d + 1
+    return thick, (np.any(masks[:thick], 0) if thick else None)
+
+
+def text_measure(a, box):
+    """Schrift in einem Bild vermessen (a: RGBA 0..255, box: Kasten des Textes darin).
+
+    Die Zeichen sind die Helligkeitsklasse (Otsu), von der im Inneren mehr übrig bleibt, wenn alles wegfällt, was am
+    Rand des Kastens hängt. Daraus: Kasten der Tinte (ohne Kontur), Farbe (oben/unten, falls Verlauf), Kontur (Farbe,
+    Dicke aus dem Saum über den Zeichen) und Schatten (Saum unten dicker als oben).
+    """
+    H, W = a.shape[:2]
+    pad = 10                                                     # Umfeld für Kontur und Hintergrund
+    x0, y0 = max(0, int(box[0]) - pad), max(0, int(box[1]) - pad)
+    x1, y1 = min(W, int(math.ceil(box[0] + box[2])) + pad), min(H, int(math.ceil(box[1] + box[3])) + pad)
+    sub = a[y0:y1, x0:x1]
+    ok = sub[..., 3] > 200
+    inner = np.zeros(ok.shape, bool)                             # der Kasten selbst (+2 px)
+    inner[max(int(box[1]) - 2 - y0, 0):int(math.ceil(box[1] + box[3])) + 2 - y0, max(int(box[0]) - 2 - x0, 0):int(math.ceil(box[0] + box[2])) + 2 - x0] = True
+    if (ok & inner).sum() < 16:
+        return {}
+    lum = sub[..., 0] * 0.299 + sub[..., 1] * 0.587 + sub[..., 2] * 0.114
+    thr, _ = cv2.threshold(lum[ok & inner].astype(np.uint8).reshape(-1, 1), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+
+    def glyphs(cls):
+        """Teile einer Klasse, die ganz im Kasten liegen (Zeichen), ohne Krümel."""
+        n, lab, st, _ = cv2.connectedComponentsWithStats((cls & ok).astype(np.uint8), connectivity=8)
+        if n < 2:
+            return np.zeros(ok.shape, bool)
+        keep = np.zeros(n, bool)
+        for i in range(1, n):
+            comp = lab == i
+            keep[i] = st[i, cv2.CC_STAT_AREA] >= 3 and (comp & inner).sum() >= 0.9 * comp.sum()
+        out = keep[lab]
+        if out.any():                                            # Krümel weit unter der Grösse der Zeichen fallen weg
+            big = max(st[i, cv2.CC_STAT_AREA] for i in range(1, n) if keep[i])
+            for i in range(1, n):
+                if keep[i] and st[i, cv2.CC_STAT_AREA] < 0.03 * big:
+                    out[lab == i] = False
+        return out
+    light, dark = glyphs(lum > thr), glyphs(lum <= thr)
+    light_text = light.sum() >= dark.sum()
+    body = light if light_text else dark
+    if body.sum() < 8:
+        return {}
+    ring = None
+    if not light_text:
+        # helle Zeichen mit dunkler Kontur auf heller Fläche: das Dunkle ist nur der Saum, die Zeichen sind sein Inneres
+        ff = (~dark).astype(np.uint8)
+        canvas = np.pad(ff, 1, constant_values=1)
+        cv2.floodFill(canvas, np.zeros((canvas.shape[0] + 2, canvas.shape[1] + 2), np.uint8), (0, 0), 2)
+        holes = (canvas[1:-1, 1:-1] == 1) & ok
+        if holes.sum() >= 0.6 * dark.sum() and float(np.median(lum[holes])) > thr:
+            ring, body, light_text = dark, holes, True
+    rows, cols = np.where(body.any(1))[0], np.where(body.any(0))[0]
+    core = cv2.erode(body.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    core = core if core.sum() >= 12 else body
+    rgb = sub[..., :3]
+    out = {"color": S._hex(np.median(rgb[core], 0)), "ink_height": int(rows[-1] - rows[0] + 1),
+           "ink_box": [int(x0 + cols[0]), int(y0 + rows[0]), int(cols[-1] - cols[0] + 1), int(rows[-1] - rows[0] + 1)]}
+    yy = np.where(core)[0]
+    if yy.max() - yy.min() >= 8:                                 # Verlauf von oben nach unten?
+        cut = np.percentile(yy, [30, 70])
+        ys = np.arange(core.shape[0])[:, None]
+        top, bot = np.median(rgb[core & (ys <= cut[0])], 0), np.median(rgb[core & (ys >= cut[1])], 0)
+        if float(np.abs(top - bot).max()) >= 22:
+            out["gradient"] = {"top": S._hex(top), "bottom": S._hex(bot)}
+    if ring is not None:
+        edge = (cv2.dilate(body.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0) & ~body
+        out["outline"] = {"color": S._hex(np.median(rgb[ring], 0)), "thickness": int(max(1, round(ring.sum() / max(edge.sum(), 1))))}
+        out["outline_color"] = out["outline"]["color"]
+    elif light_text:
+        dist = cv2.distanceTransform((~body).astype(np.uint8), cv2.DIST_L2, 3)
+        away = ok & (dist > 5.0)
+        if away.sum() >= 20:
+            far = float(np.median(lum[away]))                    # fast schwarze Fläche dahinter: eine Kontur wäre nicht zu unterscheiden
+            up, m_up = _edge_depth(lum, ok, body, rows, -1, far)
+            down, m_dn = _edge_depth(lum, ok, body, rows, +1, far)
+            if up and far >= 35 and up <= max(3, round(0.25 * out["ink_height"])) and float(np.median(lum[core])) - far >= 40:
+                out["outline"] = {"color": S._hex(np.median(rgb[m_up], 0)), "thickness": int(up)}
+                out["outline_color"] = out["outline"]["color"]
+                if 2 <= down - up <= 6:
+                    out["shadow"] = {"dy": int(down - up), "color": S._hex(np.median(rgb[m_dn], 0))}
+    return out
+
+
+def _text_info(run, tid, place=None, box=None):
+    """Text vermessen: am Bild der Vorlage im Kasten der Szene (die Text-Textur des Laufs trägt Reste der Umgebung)."""
+    ref = run / "reference.png"
+    if ref.exists() and box:
+        a = _ref_rgba(ref)
+        return text_measure(a, box)
     f = run / "assets" / "components" / f"text-{tid}.png"
-    if not f.exists():
+    if not f.exists() or not place:
         return {}
     a = np.asarray(Image.open(f).convert("RGBA")).astype(np.float32)
-    m = a[..., 3] > 200
-    if m.sum() < 8:
-        return {}
-    rows = np.where((a[..., 3] > 128).any(1))[0]
-    lum = a[..., :3].max(-1)
-    body = m & (lum >= np.percentile(lum[m], 60))                # Schriftfarbe: die helle Mehrheit, nicht die Kontur
-    out = {"color": S._hex(np.median(a[..., :3][body], 0)), "ink_height": int(rows[-1] - rows[0] + 1)}
-    dark = m & (lum <= np.percentile(lum[m], 15))
-    if dark.sum() > 8 and float(lum[body].mean() - lum[dark].mean()) > 80:
-        out["outline_color"] = S._hex(np.median(a[..., :3][dark], 0))
+    box = box or [place["x"], place["y"], place["w"], place["h"]]
+    out = text_measure(a, [box[0] - place["x"], box[1] - place["y"], box[2], box[3]])
+    if out.get("ink_box"):
+        out["ink_box"][0] += int(place["x"])
+        out["ink_box"][1] += int(place["y"])
     return out
+
+
+_REF = {}
+
+
+def _ref_rgba(path):
+    key = str(path)
+    if key not in _REF:
+        _REF.clear()
+        _REF[key] = np.asarray(Image.open(path).convert("RGBA")).astype(np.float32)
+    return _REF[key]
 
 
 def analyze(run, scene_path, out=None, log=print):
@@ -87,7 +214,7 @@ def analyze(run, scene_path, out=None, log=print):
         if n["kind"] == "text":
             texts.append({**base, "box": [int(round(v)) for v in n["box"]], "text": n.get("text", ""), "align": n.get("align"),
                           "font": {"family": scene.get("font_hints", {}).get(n.get("font_role"), scene.get("font_family")), "role": n.get("font_role")},
-                          **_text_info(run, n["id"])})
+                          **_text_info(run, n["id"], p, n["box"])})
         elif n["kind"] == "slot" and p and (tex_by.get(p["texture"]) or {}).get("veil"):
             v = tex_by[p["texture"]]["veil"]                     # Schleier über dem Scroll-Bereich: reiner Verlauf, also Zahlen
             inst.append({**base, "component": "Veil", "status": "beschrieben",
@@ -120,7 +247,7 @@ def analyze(run, scene_path, out=None, log=print):
     if pv.get("fidelity") is not None:
         log(f"[analyze] Vorschau allein aus der Spez: {pv['fidelity'] * 100:.1f} % der gemessenen Fläche treffen die Vorlage "
             f"(ohne Texte und Bilder, {pv['covered'] * 100:.0f} % des Bildes)")
-    return {"out": str(out), "files": [str(f) for f in files], "preview": {k: v for k, v in pv.items() if k != "files"},
+    return {"out": str(out), "files": [str(f) for f in files], "preview": {k: v for k, v in pv.items() if k not in ("files", "mask")},
             "components": {k: {"status": e["status"], **(e.get("check") or {})} for k, e in comps.items()}}
 
 
@@ -254,6 +381,7 @@ def preview(doc, out, reference=None):
         m = covered & ~holes
         de = L.delta_e(L.srgb_to_lab(pv / 255.0), L.srgb_to_lab(ref / 255.0))
         res.update({"fidelity": round(float((de[m] < 8).mean()), 4) if m.any() else None, "covered": round(float(m.mean()), 3)})
+        res["mask"] = m
         side = Image.new("RGB", (W, H * 2 + 60), (10, 10, 14))
         dd = ImageDraw.Draw(side)
         dd.text((10, 6), "Vorlage", fill=(235, 235, 240), font=C._font(16))
@@ -365,9 +493,13 @@ def markdown(doc):
             vis = [k for k in pts if k["a"] > 0.03]
             if vis:
                 o.append(f"- Rahmen {s_} (Abstand zur Kante, innen positiv): " + ", ".join(f"{k['c']} mit Deckung {k['a']} bei {k['d']}" for k in vis) + ".")
-    o += ["", "## Texte", "", "| id | Text | Kasten x,y,b,h | Schrift | Farbe | Höhe der Zeichen |", "|---|---|---|---|---|---|"]
+    o += ["", "## Texte", "", "Tinte = Kasten der Zeichen ohne Kontur (x, y, Breite, Höhe). Kontur = Farbe und Dicke in px. Schatten = Versatz nach unten.",
+          "", "| id | Text | Tinte x,y,b,h | Schrift | Farbe | Kontur | Schatten |", "|---|---|---|---|---|---|---|"]
     for t in doc["texts"]:
-        o.append(f"| {t['id']} | {t['text']} | {t['box']} | {t['font']['family']} ({t['font']['role']}) | {t.get('color', '–')} | {t.get('ink_height', '–')} |")
+        g, ol, sh = t.get("gradient"), t.get("outline"), t.get("shadow")
+        o.append(f"| {t['id']} | {t['text']} | {t.get('ink_box') or t['box']} | {t['font']['family']} ({t['font']['role']}) | "
+                 f"{(g['top'] + ' → ' + g['bottom'] + ' (oben → unten)') if g else t.get('color', '–')} | "
+                 f"{(ol['color'] + ', ' + str(ol['thickness']) + ' px') if ol else '–'} | {(str(sh['dy']) + ' px, ' + sh['color']) if sh else '–'} |")
     o += ["", "## Bilder und Icons (nicht aus Zahlen baubar)", ""]
     for i in doc["images"]:
         o.append(f"- {i['id']}: {i['box']}, {i['description'] or i.get('component') or i['slot']}")

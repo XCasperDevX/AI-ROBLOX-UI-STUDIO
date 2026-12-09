@@ -500,8 +500,9 @@ def bar_spec(tex, seen=None):
     return sp
 
 
-def bar_draw(sp, value=None):
-    """Balken allein aus der Spez: RGBA 0..255, ausserhalb der Kapsel durchsichtig (bis auf den Schein)."""
+def bar_parts(sp, value=None):
+    """Die drei Teile eines Balkens allein aus der Spez, je RGBA 0..255 in voller Grösse:
+    Schiene, Füllung (bis zur Grenze, weiches Ende) und Glanz (oder None). So baut der Nachbau funktionale Ebenen."""
     w, h = sp["size"]
     c = sp["capsule"]
     x0, x1, yc, R = c["x0"], c["x1"], c["yc"], c["radius"]
@@ -512,7 +513,7 @@ def bar_draw(sp, value=None):
     # Schiene
     v, sin, rho = _capsule(w, h, x0, x1, yc, R)
     tr = _across([{"v": p["v"], "f": _rgb(p["c"])} for p in sp["track"]["across"]], v, sin)
-    out = np.concatenate([tr, (np.clip(R - rho + 0.5, 0, 1) * 255.0)[..., None]], -1)
+    track = np.concatenate([tr, (np.clip(R - rho + 0.5, 0, 1) * 255.0)[..., None]], -1)
     # Füllung: gleiche Kapsel, rechts an der Grenze weich abgeschnitten, Farbe = Verlauf über ihre Länge
     fa = _across([{"v": p["v"], "f": p["f"] + [p["a"]]} for p in sp["fill"]["across"]], v, sin)
     n = max(2, int(math.ceil(xb)))
@@ -520,23 +521,33 @@ def bar_draw(sp, value=None):
     gx = np.stack([np.interp(np.arange(w) + 0.5, np.arange(n) + 0.5, grad[:, k]) for k in range(3)], 1)
     vmax = max(abs(p["v"]) for p in sp["fill"]["across"])
     cut = np.clip((xb - x) / sp["fill"]["end_softness"] + 0.5, 0, 1) * np.where(vmax > 1.05, v <= vmax, np.clip(R - rho + 0.5, 0, 1))
-    out = L._over(np.concatenate([fa[..., :3] * gx[None], (fa[..., 3] * cut * 255.0)[..., None]], -1), out)
+    fill = np.concatenate([fa[..., :3] * gx[None], (fa[..., 3] * cut * 255.0)[..., None]], -1)
     g = sp.get("glint")
+    glint = None
     if g and g["kind"] == "comet":
         dx, dy = x - xb - g["dx"], y - yc - g["dy"]
         a = g["a"] * np.exp(-0.5 * (dx / np.where(dx < 0, g["left"], g["right"])) ** 2) * np.exp(-0.5 * (dy / np.where(dy < 0, g["up"], g["down"])) ** 2)
         a = a * (x >= x0)
-        out = L._over(np.concatenate([np.broadcast_to(np.array(_rgb(g["c"]), float), (h, w, 3)), (a * 255.0)[..., None]], -1), out)
+        glint = np.concatenate([np.broadcast_to(np.array(_rgb(g["c"]), float), (h, w, 3)), (a * 255.0)[..., None]], -1)
     elif g and g["kind"] == "star":
         a = _star(x, y, {**g, "x": xb + g["dx"], "y": yc + g["dy"]}) * (x >= x0)
-        out = L._over(np.concatenate([np.broadcast_to(np.array(_rgb(g["c"]), float), (h, w, 3)), (a * 255.0)[..., None]], -1), out)
+        glint = np.concatenate([np.broadcast_to(np.array(_rgb(g["c"]), float), (h, w, 3)), (a * 255.0)[..., None]], -1)
     elif g and g["kind"] == "bead":
         bw, bh, br = g["width"], g["height"], g["radius"]
         cx, cy = xb + g["dx"], yc + g["dy"]
         qx, qy = np.abs(x - cx) - (bw / 2 - br), np.abs(y - cy) - (bh / 2 - br)
         d = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - br
         col = _lin(np.clip(y[:, 0] - (cy - bh / 2), 0, bh), [r["y"] + 0.5 for r in g["rows"]], [_rgb(r["c"]) for r in g["rows"]])
-        out = L._over(np.concatenate([np.broadcast_to(col[:, None], (h, w, 3)), (np.clip(0.5 - d, 0, 1) * 255.0)[..., None]], -1), out)
+        glint = np.concatenate([np.broadcast_to(col[:, None], (h, w, 3)), (np.clip(0.5 - d, 0, 1) * 255.0)[..., None]], -1)
+    return track, fill, glint
+
+
+def bar_draw(sp, value=None):
+    """Balken allein aus der Spez: RGBA 0..255, ausserhalb der Kapsel durchsichtig (bis auf den Schein)."""
+    track, fill, glint = bar_parts(sp, value)
+    out = L._over(fill, track)
+    if glint is not None:
+        out = L._over(glint, out)
     return np.clip(out, 0, 255)
 
 

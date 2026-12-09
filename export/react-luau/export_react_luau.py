@@ -323,14 +323,27 @@ class Exporter:
     def asset_uri(self, asset_id):
         return f"Assets[{lstr(asset_id)}]"
 
+    def num(self, x):
+        """Zahl in UDim/UDim2. In einer Komponente darf dort eine Zahl-Eingabe stehen ({"$input": name}),
+        z. B. Size.X.Scale = Wert eines Balkens."""
+        if isinstance(x, dict) and set(x) == {"$input"}:
+            local = getattr(self, "input_local", {})
+            if x["$input"] not in local:
+                raise ExportError(f"$input '{x['$input']}' ausserhalb einer Komponente")
+            expr, itype = local[x["$input"]]
+            if itype != "number":
+                raise ExportError(f"$input '{x['$input']}' in UDim/UDim2 muss vom Typ number sein")
+            return expr
+        return lnum(x)
+
     def typed(self, v, pinfo=None, mode="node"):
         """TypedValue -> Luau-Ausdruck. mode: node | style | token | plain."""
         t = v["$type"]
         a = v.get("value")
         if t == "UDim":
-            return f"UDim.new({lnum(a[0])}, {lnum(a[1])})"
+            return f"UDim.new({self.num(a[0])}, {self.num(a[1])})"
         if t == "UDim2":
-            return f"UDim2.new({', '.join(lnum(x) for x in a)})"
+            return f"UDim2.new({', '.join(self.num(x) for x in a)})"
         if t == "Vector2":
             return f"Vector2.new({lnum(a[0])}, {lnum(a[1])})"
         if t == "Vector3":

@@ -77,6 +77,12 @@ def main(argv=None):
     an.add_argument("run")
     an.add_argument("--scene", required=True)
     an.add_argument("--out", default=None)
+    sb = sub.add_parser("spec-build", help="Nachbau allein aus spec.json: UI-Dokument, Texturen per Code, Messung gegen die Vorlage")
+    sb.add_argument("spec")
+    sb.add_argument("--out", required=True)
+    sb.add_argument("--name", default="SpecUI")
+    sb.add_argument("--reference", default=None, help="Vorlage, nur zum Messen des fertigen Renderings")
+    sb.add_argument("--no-render", action="store_true")
     ct = sub.add_parser("contact", help="Kontaktbögen: alle Zwischenbilder eines Laufs beschriftet")
     ct.add_argument("run")
     ct.add_argument("--out")
@@ -87,6 +93,11 @@ def main(argv=None):
     if a.cmd == "analyze":
         from . import analyze
         res = analyze.analyze(a.run, a.scene, a.out)
+        print(json.dumps(res, ensure_ascii=False))
+        return 0
+    if a.cmd == "spec-build":
+        from . import spec_build
+        res = spec_build.build(a.spec, a.out, a.name, render=not a.no_render, reference=a.reference)
         print(json.dumps(res, ensure_ascii=False))
         return 0
     if a.cmd == "contact":
