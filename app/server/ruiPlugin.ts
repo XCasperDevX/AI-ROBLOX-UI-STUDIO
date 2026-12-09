@@ -182,7 +182,7 @@ export function ruiPlugin(): Plugin {
     const name = (doc.meta && doc.meta.name) || path.basename(file, ".json");
     return [
       `-- ${name}: native Instances aus dem Roblox UI Document`,
-      "-- Erzeugt von AI Roblox UI Studio. In Roblox Studio als Script in ServerScriptService einfuegen",
+      "-- Erzeugt von SwissUI-Studio. In Roblox Studio als Script in ServerScriptService einfuegen",
       "-- und einmal per Run (F8) oder ueber die Befehlszeile ausfuehren. Legt die ScreenGui(s) in StarterGui",
       "-- und die StyleSheets in ReplicatedStorage an. Danach kann das Script geloescht werden.",
       "local HttpService = game:GetService(\"HttpService\")",

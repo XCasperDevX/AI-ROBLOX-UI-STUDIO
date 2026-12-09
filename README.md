@@ -1,4 +1,4 @@
-# AI Roblox UI Studio
+# SwissUI-Studio
 
 KI-gestützte Webplattform, die aus Prompts professionelle, native Roblox-UIs erzeugt, sie im Browser live zeigt, visuell bearbeiten lässt und als native Instances oder React Luau exportiert.
 
@@ -51,14 +51,14 @@ Das Studio hat keine fest eingebaute KI: Claude, ChatGPT/Codex, Cursor, Copilot,
 
 Gib deiner KI (Claude Code, Codex, Cursor, Copilot, Gemini …) diesen Satz:
 
-> Klone https://github.com/XCasperDevX/AI-ROBLOX-UI-STUDIO, lies AGENTS.md und richte das Projekt nach dem Abschnitt „Auf einem neuen Rechner“ im README ein.
+> Klone https://github.com/roswiss/SwissUI-Studio, lies AGENTS.md und richte das Projekt nach dem Abschnitt „Auf einem neuen Rechner“ im README ein.
 
 Was die KI dann tut (oder du selbst):
 
 1. Voraussetzungen: Git, Python 3.11+, Node.js 20+. Optional Roblox Studio mit Studio-MCP für Vergleiche (nur in einer leeren Test-Place).
 2. `start.cmd` (Windows, Doppelklick) bzw. `./start.sh` (macOS/Linux) ausführen. Beim ersten Start legt das Skript `.venv` an, installiert `requirements.txt` und die Web-App (`app/`), danach öffnet sich http://127.0.0.1:5173.
 3. Prüfen: `python -m pytest` (alle grün) und `python ai/rui.py help`.
-4. Die KI-Anbindung (MCP-Server `roblox-ui-studio` und `ref2ui`) ist in `.mcp.json` und den KI-Ordnern schon eingetragen; beim ersten Start der KI zustimmen. Details pro KI: [`ai/README.md`](ai/README.md).
+4. Die KI-Anbindung (MCP-Server `swissui-studio` und `ref2ui`) ist in `.mcp.json` und den KI-Ordnern schon eingetragen; beim ersten Start der KI zustimmen. Details pro KI: [`ai/README.md`](ai/README.md).
 5. **Bilder (Icons, Rahmen, Hintergründe):** Die KI zeigt dir zuerst Vergleichsbilder (unten) und fragt dann, wie du Bilder erzeugen willst (drei Wege):
    - **Selbst mit ChatGPT** (gratis im Rahmen deines ChatGPT-Abos): du fügst die Prompts aus `assets/PROMPTS.md` in ChatGPT ein und speicherst die Bilder als `assets/raw/<id>.png`. Einrichten: `python assets/tools/generate.py --set-backend manual`.
    - **OpenAI-API** (automatisch, kostet pro Bild, eigenes API-Guthaben nötig, ChatGPT Plus zählt nicht): `python assets/tools/generate.py --set-backend openai`, dann `--set-key` und den Schlüssel selbst im Terminal einfügen. Schritt für Schritt: [`docs/openai-bilder.md`](docs/openai-bilder.md).
@@ -99,7 +99,8 @@ python3 -m pytest
 | V7 | Keypoints 0..1 aufsteigend |
 | V8 | Kein Konflikt zwischen direkt gesetzten Werten oder Tweens und StyleRules |
 | V9 | Tokens in jedem Theme auflösbar, alle Themes mit gleichem Token-Satz |
-| W1–W7 | Warnungen: Regel ohne Treffer, StyleQuery-Kopplung, Textkontrast (WCAG), UIScale-Ursprung, Sperrzonen, Overlay-Reihenfolge, SortOrder Name bei wiederholten oder gleichnamigen Geschwistern |
+| V11 | Vertrag: `fireSignal` nennt ein in `signals` deklariertes Signal, Nutzdaten passen zu den Feldern; `required` nur an externen Variablen |
+| W1–W11 | Warnungen: Regel ohne Treffer, StyleQuery-Kopplung, Textkontrast (WCAG), UIScale-Ursprung, Sperrzonen, Overlay-Reihenfolge, SortOrder Name bei wiederholten oder gleichnamigen Geschwistern, StyleSheet nicht verlinkt (W8), gleiche LayoutOrder (W9), deckendes Geschwister mit gleichem ZIndex ohne Layout (W10), Signale ohne `signals`-Deklaration (W11) |
 
 Wichtigste Designregel: Ein direkt gesetzter Property-Wert gewinnt in Roblox immer gegen StyleRules, Tweens setzen ebenfalls direkt. Themebare und responsive Werte gehören deshalb in Regeln, Animationen laufen über `UIScale` oder `CanvasGroup`.
 
@@ -140,3 +141,7 @@ Damit der Workflow Pull Requests öffnen darf, muss unter *Settings → Actions 
 ## Status
 
 Stand Dezember 2026, Roblox 0.749.0.7491426. Schema v2 ist in Studio gegen die native Darstellung getestet (StyleQuery, GuiState, Theme-Wechsel). Der React-Luau-Export nutzt jsdotlua/react 17.
+
+## Lizenz
+
+Proprietär, alle Rechte vorbehalten (siehe [`LICENSE`](LICENSE)). SwissUI-Studio darf nur über den offiziellen Weg bezogen werden. Ändern, Weiterentwickeln, Weiterverbreiten und Forken nur mit schriftlicher Zustimmung des Rechteinhabers.

@@ -1,9 +1,10 @@
 {
-  "name": "rui-studio-app",
+  "name": "swissui-studio-app",
   "private": true,
+  "license": "UNLICENSED",
   "version": "0.1.0",
   "type": "module",
-  "description": "AI Roblox UI Studio: Web-App mit Live-Vorschau (Roblox-Renderer), Instance-Baum, Properties und Export",
+  "description": "SwissUI-Studio: Web-App mit Live-Vorschau (Roblox-Renderer), Instance-Baum, Properties und Export",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

@@ -116,6 +116,6 @@ def test_mcp_stdio_roundtrip():
 def test_client_configs_point_to_server():
     for f in (".mcp.json", ".cursor/mcp.json", ".gemini/settings.json"):
         cfg = json.load(open(os.path.join(ROOT, f), encoding="utf-8"))
-        assert cfg["mcpServers"]["roblox-ui-studio"]["args"][-1].endswith("ai/rui_mcp.py")
+        assert cfg["mcpServers"]["swissui-studio"]["args"][-1].endswith("ai/rui_mcp.py")
     vs = json.load(open(os.path.join(ROOT, ".vscode/mcp.json"), encoding="utf-8"))
-    assert vs["servers"]["roblox-ui-studio"]["args"][-1].endswith("ai/rui_mcp.py")
+    assert vs["servers"]["swissui-studio"]["args"][-1].endswith("ai/rui_mcp.py")

@@ -80,7 +80,7 @@ def test_stylesheets_are_native_instances_not_props():
     body = app.split("local function App", 1)[1]
     assert '"$' not in body
     assert "BackgroundColor3" not in body  # kommt nur aus StyleRules
-    assert 'StyleLink = e("StyleLink"' in body
+    assert 'e("StyleLink", { key = "StyleLink"' in body
 
 
 def test_unknown_property_rejected():
@@ -142,3 +142,48 @@ def test_repeat_items_get_layout_order():
     _, files, _ = export(doc())
     assert "LayoutOrder = index," in files["App.luau"]
     assert "SortOrder = Enum.SortOrder.LayoutOrder" in files["App.luau"]
+
+
+INVENTORY = ROOT / "schema" / "examples" / "inventory-ui.json"
+
+
+def _children_open_lines(app):
+    """Zeilen, die eine Kinder-Tabelle als Dictionary mit Namen als Schluessel oeffnen (Issue #7)."""
+    import re
+    return [ln for ln in app.splitlines() if re.match(r"^\s*[A-Za-z_][A-Za-z0-9_]* = e\(", ln)]
+
+
+@pytest.mark.parametrize("example", [EXAMPLE, INVENTORY], ids=["shop", "inventory"])
+def test_children_are_lists_in_document_order(example):
+    """Issue #7: Kinder als Liste in Dokument-Reihenfolge, jedes Element mit key, keine Namens-Schluessel."""
+    d = json.loads(example.read_text(encoding="utf-8"))
+    _, files, _ = export(d)
+    app = files["App.luau"]
+    assert _children_open_lines(app) == []
+    assert "return e(React.Fragment, nil, {" in app
+    # Reihenfolge der keys im Code = Reihenfolge der Knoten im Dokument (repeat-Knoten: key "<Name>_" .. key)
+    keys = [m for m in __import__("re").findall(r'key = "([^"]+)"', app)]
+
+    def names(n):
+        yield n["name"]
+        for c in n.get("children", []):
+            yield from names(c)
+    expected = [x for s in (d.get("screens") or [d["root"]]) for x in names(s)]
+    got = [k for k in keys if k != "StyleLink"]
+    # doppelte Namen haben key <Name>_<id>
+    got = [k.split("_", 1)[0] if k not in expected else k for k in got]
+    assert got == expected
+
+
+def test_inventory_backdrop_before_content():
+    """Der Backdrop des Inventars steht vor dem Inhalt (Safe) und wird damit zuerst geparentet."""
+    _, files, _ = export(json.loads(INVENTORY.read_text(encoding="utf-8")))
+    app = files["App.luau"]
+    assert app.index('key = "Backdrop"') < app.index('key = "Safe"')
+
+
+def test_runtime_children_and_list_return_arrays():
+    rt = (EXPORT_DIR / "runtime" / "Runtime.luau").read_text(encoding="utf-8")
+    assert "table.insert(out, child)" in rt
+    assert "table.insert(out, render(item, index))" in rt
+    assert "out[key]" not in rt

@@ -1,4 +1,4 @@
-# Roblox-UIs bauen mit AI Roblox UI Studio – Anleitung für jede KI
+# Roblox-UIs bauen mit SwissUI-Studio – Anleitung für jede KI
 
 Du baust **native Roblox-UIs**, keine Webseiten. Du schreibst dafür ein **Roblox UI Document**: JSON mit echten Roblox-Klassen und -Properties, StyleSheets, Tokens, State, Actions und Animationen. Daraus macht das Tool die Browser-Vorschau, native Instances für Roblox Studio und React Luau. Schreibe nie HTML, CSS oder Luau von Hand für die UI.
 
@@ -45,6 +45,8 @@ Regeln: `{ "id", "selector", "properties", "rules": [verschachtelt], "priority" 
 
 **State und Aktionen:** Variablen mit `type`, `default`, `source` (`local`/`external`, externe mit `mock`). Auf Knoten `{"$state":"coins","format":"{value} Coins"}` oder mit `map`. Actions: `setState`, `toggleState`, `playAnimation`, `setTheme`, `fireSignal` (für Spiel-Code, z. B. `PurchaseRequested`).
 
+**Vertrag mit dem Spiel:** Jedes Signal im Abschnitt `signals` deklarieren, mit den Feldern seiner Nutzdaten: `"signals": {"PurchaseRequested": {"fields": {"itemId": "string"}}}` (Typen wie bei `itemShape`). Die `payload` jeder `fireSignal`-Aktion muss genau diese Felder haben (V11). Externe Variablen, ohne die die UI keinen Sinn ergibt, bekommen `"required": true`. Fehlt `signals`, warnt der Validator (W11).
+
 ## Regeln, die der Validator erzwingt (sonst Fehler)
 
 1. **Direkter Wert schlägt Regel.** Ein Property, das direkt auf dem Knoten steht (oder von einem Tween gesetzt wird), schaltet jede StyleRule für dieses Property ab. Themebare und responsive Werte (Farben, Schriften, Grössen, die sich je nach Gerät ändern) gehören **nur in Regeln** (V8).
@@ -55,7 +57,7 @@ Regeln: `{ "id", "selector", "properties", "rules": [verschachtelt], "priority" 
 6. **CoreGui-Sperrzonen (V10):** Interaktive UI darf nicht unter Roblox-Topbar, Chat, Thumbstick oder Sprungknopf liegen. Interaktive ScreenGuis: `ScreenInsets = CoreUISafeInsets`. Vollflächige Abdunklung: eigene ScreenGui mit `ScreenInsets = None` und tieferem `DisplayOrder`. Vollbild-Menüs schalten auf Touch die Steuerung aus, solange sie offen sind: `"services": {"GuiService": {"TouchControlsEnabled": {"$state":"menuOpen","map":{"cases":[{"when":true,"value":false}],"default":true}}}}` und die ScreenGui mit `"Enabled": {"$state":"menuOpen"}`.
 7. **Beta-Features** (z. B. `particle-emitter-2d`, `animated-images`) nur mit Eintrag in `features[]` (id aus `api-registry/feature-status.json`, mit `status`). Sie gelten nie als produktionsreif; sag das der Person.
 
-Warnungen (W1–W7) auch beheben: Regel ohne Treffer, Textkontrast unter WCAG pro Theme, UIScale ohne AnchorPoint 0.5, `SortOrder Name` bei wiederholten Elementen (immer `LayoutOrder` nehmen).
+Warnungen (W1–W10) auch beheben: Regel ohne Treffer, Textkontrast unter WCAG pro Theme, UIScale ohne AnchorPoint 0.5, `SortOrder Name` bei wiederholten Elementen (immer `LayoutOrder` nehmen), W10: ein deckender Hintergrund ohne eigenen ZIndex über Geschwistern (per Regel `ZIndex = 0` geben).
 
 ## Gutes Game-UI-Design (das prüft kein Validator, aber die Person)
 

@@ -1,6 +1,6 @@
 {
   "mcpServers": {
-    "roblox-ui-studio": {
+    "swissui-studio": {
       "command": "python",
       "args": ["ai/rui_mcp.py"]
     }

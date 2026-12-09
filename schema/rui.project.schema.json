@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/roswiss/SwissUI-Studio/schema/rui.project.schema.json",
+  "title": "SwissUI-Studio Spielprojekt (rui.project.json)",
+  "description": "Liegt im Wurzelordner eines Spielprojekts (z. B. Rojo). Sagt dem Tool, wohin Exporte gehen und mit welchen Optionen.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "exportDir"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "exportDir": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Zielordner fuer Exporte, relativ zum Projekt, z. B. src/client/UI. Jede UI bekommt dort einen Unterordner."
+    },
+    "packages": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Luau-Ausdruck fuer den Ordner mit React und ReactRoblox. Standard: ReplicatedStorage.Packages."
+    },
+    "assetMap": {
+      "type": "string",
+      "description": "JSON-Datei (relativ zum Projekt) mit Asset-ID -> rbxassetid://..."
+    },
+    "debugIds": {
+      "type": "boolean",
+      "description": "rui_id-Attribute fuer Messungen setzen"
+    },
+    "documents": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "UI-Dokumente fuer rui watch, relativ zum Projekt oder absolut"
+    },
+    "runtime": {
+      "enum": [
+        "embedded"
+      ],
+      "description": "Vorbereitet fuer das Runtime-Paket (Ausbaustufe 8). Heute nur embedded."
+    },
+    "bindingDir": {
+      "type": "string",
+      "description": "Ordner fuer Anbindungs-Geruest (rui binding), relativ zum Projekt. Standard: exportDir."
+    },
+    "bindingTemplate": {
+      "type": "string",
+      "description": "Eigene Vorlage fuer rui binding (relativ zum Projekt). Platzhalter: {{Module}}, {{RequirePath}}, {{Props}}, {{Signals}}."
+    }
+  }
+}

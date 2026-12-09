@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MCP-Server fuer AI Roblox UI Studio: jede KI mit MCP-Unterstuetzung kann damit Roblox-UIs bauen.
+"""MCP-Server fuer SwissUI-Studio: jede KI mit MCP-Unterstuetzung kann damit Roblox-UIs bauen.
 
 Ohne Zusatzpakete (nur Python 3.10+ und die requirements.txt des Repos).
 
@@ -17,11 +17,11 @@ import traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rui_core as core  # noqa: E402
 
-SERVER = {"name": "roblox-ui-studio", "version": "0.1.0"}
+SERVER = {"name": "swissui-studio", "version": "0.1.0"}
 PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 
 INSTRUCTIONS = (
-    "AI Roblox UI Studio: baut native Roblox-UIs als 'Roblox UI Document' (JSON). "
+    "SwissUI-Studio: baut native Roblox-UIs als 'Roblox UI Document' (JSON). "
     "Fester Ablauf: 1) rui_guide einmal lesen. 2) rui_documents, dann rui_new (Vorlage) oder bestehendes Dokument lesen. "
     "3) rui_live melden, damit die Person in der Web-App zusieht. 4) Aendern mit rui_patch (klein) oder rui_write (ganz); "
     "beide pruefen automatisch. Fehler beheben, bis ok=true. 5) rui_render fuer desktop und phone, Bilder ansehen und verbessern. "
@@ -63,8 +63,11 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "description": "z. B. UIListLayout, FillDirection"},
                                                       "filter": {"type": "string", "description": "nur Properties, die das enthalten"}},
                      "required": ["name"]}},
-    {"name": "rui_export", "description": "Export: 'react-luau' (ModuleScripts, jsdotlua/react) oder 'instances' (Luau-Script, das in Studio native Instances anlegt). Nur wenn die Person es will.",
-     "inputSchema": {"type": "object", "properties": {"path": S, "format": {"type": "string", "enum": ["react-luau", "instances"]}},
+    {"name": "rui_export", "description": "Export: 'react-luau' (ModuleScripts, jsdotlua/react) oder 'instances' (Luau-Script, das in Studio native Instances anlegt). Nur wenn die Person es will. "
+                                          "into = Pfad eines freigegebenen Spielprojekts (rui.project.json): schreibt direkt in dessen exportDir, nur geaenderte Dateien.",
+     "inputSchema": {"type": "object", "properties": {"path": S, "format": {"type": "string", "enum": ["react-luau", "instances"]},
+                                                      "into": {"type": "string", "description": "Spielprojekt (von der Person mit 'rui project add' freigegeben)"},
+                                                      "debugIds": {"type": "boolean"}},
                      "required": ["path", "format"]}},
     {"name": "rui_live", "description": "Der Person in der Web-App (127.0.0.1:5173) zeigen, woran du arbeitest. Beim Start, nach jeder Aenderung (spaetestens alle 60 s) und am Ende mit done=true.",
      "inputSchema": {"type": "object", "properties": {
@@ -188,7 +191,8 @@ class Session:
         if name == "rui_lookup":
             return core.lookup(a["name"], a.get("filter")), []
         if name == "rui_export":
-            return core.export(a["path"], a.get("format") or "react-luau"), []
+            return core.export(a["path"], a.get("format") or "react-luau", into=a.get("into"),
+                               debug_ids=a.get("debugIds")), []
         if name == "rui_live":
             return core.live(self.thread(a), a.get("path"), a.get("focus"), a.get("note"), bool(a.get("done"))), []
         if name == "rui_image":

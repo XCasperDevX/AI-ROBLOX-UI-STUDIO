@@ -30,7 +30,7 @@ REGISTRY_FILE = os.path.join(HERE, "ui-registry.json")
 
 
 def fetch(name, dest):
-    req = urllib.request.Request(BASE + name, headers={"User-Agent": "ai-roblox-ui-studio-registry-sync"})
+    req = urllib.request.Request(BASE + name, headers={"User-Agent": "swissui-studio-registry-sync"})
     with urllib.request.urlopen(req, timeout=120) as r, open(dest, "wb") as f:
         f.write(r.read())
 

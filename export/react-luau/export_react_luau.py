@@ -3,7 +3,7 @@
 
 Aufruf:
     python3 -I export/react-luau/export_react_luau.py <dokument.json> --out <ordner>
-        [--packages LUAU-AUSDRUCK] [--asset-map uris.json] [--debug-ids]
+        [--packages LUAU-AUSDRUCK] [--asset-map uris.json] [--debug-ids] [--fail-on-contract-change]
         [--registry PFAD] [--schema PFAD]
 
 Erzeugt <ordner>/<Name>/ als Rojo-kompatibles ModuleScript mit:
@@ -14,6 +14,10 @@ Erzeugt <ordner>/<Name>/ als Rojo-kompatibles ModuleScript mit:
     Mock.luau          Beispieldaten fuer externe State-Variablen
     Localization.luau  LocalizationTable (nur wenn das Dokument LocalizedStrings hat)
     Runtime.luau       kleine Laufzeit-Hilfen (unveraendert kopiert)
+    Contract.luau      Vertrag mit dem Spiel: externe Variablen, Signale, Beta-Features, Vertrags-Hash
+    Manifest.luau      Dokument-Hash, Exporter- und API-Version, Dateiliste (einzige Datei mit dem Hash)
+
+Schreiben: nur Dateien mit geaendertem Inhalt, atomar (erst .tmp, dann umbenennen), siehe write_export().
 
 Grundsaetze:
 - Deterministisch: gleicher Inhalt ergibt byte-gleichen Output (Objekt-Schluessel werden
@@ -30,7 +34,7 @@ import os
 import re
 import sys
 
-EXPORTER_VERSION = "0.1.0"
+EXPORTER_VERSION = "0.2.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 DEFAULT_PACKAGES = 'game:GetService("ReplicatedStorage"):WaitForChild("Packages")'
@@ -405,8 +409,8 @@ class Exporter:
         meta = self.doc["meta"]
         lines = [
             f"-- {self.module}/{file}: {purpose}",
-            f"-- Erzeugt von ai-roblox-ui-studio React-Luau-Export {EXPORTER_VERSION} (jsdotlua/react 17).",
-            f"-- Quelle: Roblox UI Document {lstr(meta['name'])}, sha256 {self.doc_hash[:16]}, Roblox API {meta.get('apiVersion', 'unbekannt')}.",
+            f"-- Erzeugt von swissui-studio React-Luau-Export {EXPORTER_VERSION} (jsdotlua/react 17).",
+            f"-- Quelle: Roblox UI Document {lstr(meta['name'])}, Roblox API {meta.get('apiVersion', 'unbekannt')}. Hash des Dokuments: Manifest.luau.",
             "-- Nicht von Hand aendern: das Dokument bearbeiten und neu exportieren.",
         ]
         return "\n".join(lines) + "\n"
@@ -606,17 +610,47 @@ class Exporter:
                 self.item_types[name] = tname
         if self.item_types:
             c.line()
-        c.line("export type Props = {")
+        # Nutzdaten je Signal (Issue #11): typisiert, wenn das Dokument signals deklariert
+        declared = self.doc.get("signals")
+        self.payload_types = {}
+        for sig in self.signals():
+            fields = (declared or {}).get(sig, {}).get("fields") if declared is not None else None
+            tname = pascal(sig) + "Payload"
+            if fields is None:
+                c.line(f"export type {tname} = {{ [string]: any }}")
+            elif fields:
+                c.line(f"export type {tname} = {{ " + ", ".join(f"{lkey(k)}: {self.luau_type(t)}" for k, t in sorted(fields.items())) + " }")
+            else:
+                c.line(f"export type {tname} = {{}}")
+            self.payload_types[sig] = tname
+        if self.payload_types:
+            c.line()
+        ext = [n for n in sorted(self.vars) if self.vars[n].get("source", "local") == "external"]
+        c.line("-- Vertrag nach aussen: was das Spiel uebergibt (Variablen) und was die UI meldet (on<Signal>).")
+        c.line("export type ExternalProps = {")
+        c.indent()
+        for name in ext:
+            opt = "" if self.vars[name].get("required") else "?"
+            c.line(f"{lkey(name)}: {self.var_type(name)}{opt},")
+        for sig in self.signals():
+            c.line(f"{lkey('on' + sig)}: ((payload: {self.payload_types[sig]}) -> ())?,")
+        c.dedent()
+        c.line("}")
+        c.line()
+        c.line("-- Fuer handle.patch: nur die genannten Werte aendern sich.")
+        c.line("export type ExternalPatch = {")
+        c.indent()
+        for name in ext:
+            c.line(f"{lkey(name)}: {self.var_type(name)}?,")
+        for sig in self.signals():
+            c.line(f"{lkey('on' + sig)}: ((payload: {self.payload_types[sig]}) -> ())?,")
+        c.dedent()
+        c.line("}")
+        c.line()
+        c.line("export type Props = ExternalProps & {")
         c.indent()
         c.line("styles: Styles.Handle,")
         c.line("localization: LocalizationTable?,")
-        for name in sorted(self.vars):
-            var = self.vars[name]
-            if var.get("source", "local") != "external":
-                continue
-            c.line(f"{lkey(name)}: {self.var_type(name)}?,")
-        for sig in self.signals():
-            c.line(f"{lkey('on' + sig)}: ((payload: {{ [string]: any }}) -> ())?,")
         c.dedent()
         c.line("}")
         c.line()
@@ -911,7 +945,7 @@ class Exporter:
 
     def gen_element(self, c, node, scope, keyinfo, trailing=","):
         key, explicit_name = keyinfo
-        self.gen_host(c, node, scope, key, explicit_name, trailing)
+        self.gen_host(c, node, scope, lstr(key), explicit_name, trailing)
 
     def gen_repeat(self, c, node, scope, lead):
         r = node["repeat"]
@@ -929,11 +963,15 @@ class Exporter:
         inner["$suffix"] = f"{scope['$suffix']} .. {part}" if "$suffix" in scope else part
         c.line(f"{lead}Runtime.list({self.var_local[r['$state']]}, function({item_var}: {self.item_types.get(r['$state'], 'any')}, {idx_var}: number)")
         c.indent()
-        c.line(f"return {lstr(node['name'] + '_')} .. tostring({keyexpr}),")
-        self.gen_host(c, node, inner, None, True, "", item=(keyexpr, idx_var))
+        key_expr = f"{lstr(node['name'] + '_')} .. tostring({keyexpr})"
+        self.gen_host(c, node, inner, key_expr, True, "", item=(keyexpr, idx_var), lead="return ")
         c.dedent()
 
-    def gen_host(self, c, node, scope, key, explicit_name, trailing, item=None):
+    def gen_host(self, c, node, scope, key, explicit_name, trailing, item=None, lead=""):
+        """key: Luau-Ausdruck fuer den React-Key (wird zum Instance-Namen, ausser Name ist explizit).
+        Kinder werden als Liste in Dokument-Reihenfolge erzeugt (Issue #7): Geschwister mit gleichem
+        ZIndex stapelt Roblox nach ihrer Reihenfolge im Baum, eine Tabelle mit Namen als Schluessel
+        haette in Luau keine feste Reihenfolge."""
         cls = node["className"]
         where = node["id"]
         if self.reg and not self.cls(cls):
@@ -992,71 +1030,88 @@ class Exporter:
             ref_expr = ("inline", init_body)
         children = node.get("children", [])
         link = node.get("styleLink")
-        has_body = bool(props or special or events or ref_expr)
+        props.insert(0, ("key", key))
         has_children = bool(children) or bool(link)
-        open_kw = "" if key is None else f"{lkey(key)} = "
-        if not has_body and not has_children:
-            c.line(f"{open_kw}e({lstr(cls)}){trailing}")
-            return
-        if has_body:
-            c.line(f"{open_kw}e({lstr(cls)}, {{")
-            c.indent()
-            for k, v in props:
-                c.line(f"{lkey(k)} = {v},")
-            for k, v in special:
-                c.line(f"{k} = {v},")
-            for ev in sorted(events):
-                ids, anim_ids = events[ev]
-                c.line(f"[React.Event.{ev}] = function()")
-                c.indent()
-                spawn = bool(ids) and self.needs_spawn(ids)
-                if spawn:
-                    c.line("task.spawn(function()")
-                    c.indent()
-                self.actions_code(c, ids, scope, f"{where}.events.{ev}")
-                for aid in anim_ids:
-                    c.line(f"playAnimation({lstr(aid)})")
-                if spawn:
-                    c.dedent()
-                    c.line("end)")
-                c.dedent()
-                c.line("end,")
-            if isinstance(ref_expr, tuple):
-                c.line("ref = function(instance: Instance?)")
-                c.indent()
-                c.line("if instance then")
-                c.indent()
-                for ln in ref_expr[1]:
-                    c.line(ln)
-                c.dedent()
-                c.line("end")
-                c.dedent()
-                c.line("end,")
-            elif ref_expr:
-                c.line(f"ref = {ref_expr},")
-            c.dedent()
-            if not has_children:
-                c.line(f"}}){trailing}")
-                return
-            prefix = "}, "
-        else:
-            prefix = f"{open_kw}e({lstr(cls)}, nil, "
-        keys = self.child_keys([ch for ch in children if "repeat" not in ch])
-        repeats = [ch for ch in children if "repeat" in ch]
-        c.line(prefix + ("Runtime.children({" if repeats else "{"))
+        c.line(f"{lead}e({lstr(cls)}, {{")
         c.indent()
-        if link:
-            c.line(f"StyleLink = e(\"StyleLink\", {{ StyleSheet = props.styles.sheets[{lstr(link)}] }}),")
-        for ch in children:
-            if "repeat" not in ch:
-                self.gen_element(c, ch, scope, keys[ch["id"]])
+        for k, v in props:
+            c.line(f"{lkey(k)} = {v},")
+        for k, v in special:
+            c.line(f"{k} = {v},")
+        for ev in sorted(events):
+            ids, anim_ids = events[ev]
+            c.line(f"[React.Event.{ev}] = function()")
+            c.indent()
+            spawn = bool(ids) and self.needs_spawn(ids)
+            if spawn:
+                c.line("task.spawn(function()")
+                c.indent()
+            self.actions_code(c, ids, scope, f"{where}.events.{ev}")
+            for aid in anim_ids:
+                c.line(f"playAnimation({lstr(aid)})")
+            if spawn:
+                c.dedent()
+                c.line("end)")
+            c.dedent()
+            c.line("end,")
+        if isinstance(ref_expr, tuple):
+            c.line("ref = function(instance: Instance?)")
+            c.indent()
+            c.line("if instance then")
+            c.indent()
+            for ln in ref_expr[1]:
+                c.line(ln)
+            c.dedent()
+            c.line("end")
+            c.dedent()
+            c.line("end,")
+        elif ref_expr:
+            c.line(f"ref = {ref_expr},")
         c.dedent()
-        if not repeats:
+        if not has_children:
             c.line(f"}}){trailing}")
             return
-        for i, ch in enumerate(repeats):
-            self.gen_repeat(c, ch, scope, "}, " if i == 0 else "end), ")
-        c.line(f"end))){trailing}")
+        keys = self.child_keys([ch for ch in children if "repeat" not in ch])
+        link_line = f"e(\"StyleLink\", {{ key = \"StyleLink\", StyleSheet = props.styles.sheets[{lstr(link)}] }})," if link else None
+        if not any("repeat" in ch for ch in children):
+            c.line("}, {")
+            c.indent()
+            if link_line:
+                c.line(link_line)
+            for ch in children:
+                self.gen_element(c, ch, scope, keys[ch["id"]])
+            c.dedent()
+            c.line(f"}}){trailing}")
+            return
+        # Feste und wiederholte Kinder in Dokument-Reihenfolge als Abschnitte aneinanderhaengen
+        segments = []
+        if link_line:
+            segments.append(["fixed", []])
+        for ch in children:
+            if "repeat" in ch:
+                segments.append(["repeat", ch])
+            elif segments and segments[-1][0] == "fixed":
+                segments[-1][1].append(ch)
+            else:
+                segments.append(["fixed", [ch]])
+        c.line("}, Runtime.children(")
+        c.indent()
+        for i, (kind, part) in enumerate(segments):
+            sep = "," if i < len(segments) - 1 else ""
+            if kind == "fixed":
+                c.line("{")
+                c.indent()
+                if link_line and i == 0:
+                    c.line(link_line)
+                for ch in part:
+                    self.gen_element(c, ch, scope, keys[ch["id"]])
+                c.dedent()
+                c.line("}" + sep)
+            else:
+                self.gen_repeat(c, part, scope, "")
+                c.line("end)" + sep)
+        c.dedent()
+        c.line(f")){trailing}")
 
     # ---------------------------------------------------------- weitere Module
     def gen_assets(self):
@@ -1124,6 +1179,9 @@ class Exporter:
 
     def gen_init(self, has_loc):
         m = self.module
+        ext = [n for n in sorted(self.vars) if self.vars[n].get("source", "local") == "external"]
+        required = [n for n in ext if self.vars[n].get("required")]
+        popt = "" if required else "?"
         c = Code()
         c.line(f"local Packages = {self.packages}")
         c.line("local React = require(Packages.React)")
@@ -1131,34 +1189,61 @@ class Exporter:
         c.line()
         c.line("local App = require(script.App)")
         c.line("local Styles = require(script.Styles)")
+        c.line("local Contract = require(script.Contract)")
         if has_loc:
             c.line("local Localization = require(script.Localization)")
         c.line()
         c.line(f"local {m} = {{}}")
         c.line(f"{m}.App = App")
         c.line(f"{m}.Styles = Styles")
+        c.line(f"{m}.Contract = Contract")
         c.line(f"{m}.name = {lstr(self.doc['meta']['name'])}")
         c.line(f"{m}.features = {{ {', '.join(lstr(f['id'] + ':' + f['status']) for f in self.doc.get('features', []))} }}")
+        c.line()
+        c.line("export type ExternalProps = App.ExternalProps")
+        c.line("export type ExternalPatch = App.ExternalPatch")
+        for sig in self.signals():
+            c.line(f"export type {self.payload_types[sig]} = App.{self.payload_types[sig]}")
         c.line()
         c.line("export type Handle = {")
         c.indent()
         c.line("styles: Styles.Handle,")
-        c.line("update: (props: { [string]: any }?) -> (),")
+        c.line(f"update: (props: ExternalProps{popt}) -> (),")
+        c.line("patch: (changes: ExternalPatch) -> (),")
         c.line("setTheme: (themeId: string) -> (),")
         c.line("unmount: () -> (),")
         c.dedent()
         c.line("}")
         c.line()
+        c.line("-- Pflichtwerte (required im Dokument): fehlt einer, warnt mount/update einmal pro Name.")
+        c.line("local REQUIRED = { " + ", ".join(lstr(n) for n in required) + " }" if required else "local REQUIRED: { string } = {}")
+        c.line("local warned: { [string]: boolean } = {}")
+        c.line("local function checkRequired(values: { [string]: any })")
+        c.indent()
+        c.line("for _, name in REQUIRED do")
+        c.indent()
+        c.line("if values[name] == nil and not warned[name] then")
+        c.indent()
+        c.line("warned[name] = true")
+        c.line(f"warn(string.format(\"[{m}] Pflichtwert '%s' fehlt, die UI zeigt den Vorgabewert\", name))")
+        c.dedent()
+        c.line("end")
+        c.dedent()
+        c.line("end")
+        c.dedent()
+        c.line("end")
+        c.line()
         c.line("-- Haengt die UI in target ein (im Spiel: PlayerGui). props = externe State-Werte und on<Signal>-Callbacks.")
         c.line("-- StyleSheets landen in styleParent (Standard: ReplicatedStorage), damit StyleLinks sie finden.")
-        c.line(f"function {m}.mount(target: Instance, props: {{ [string]: any }}?, styleParent: Instance?): Handle")
+        c.line(f"function {m}.mount(target: Instance, props: ExternalProps{popt}, styleParent: Instance?): Handle")
         c.indent()
         c.line("local styles = Styles.build(styleParent or game:GetService(\"ReplicatedStorage\"))")
         c.line("local localization = " + ("Localization.build()" if has_loc else "nil :: LocalizationTable?"))
         c.line("local root = ReactRoblox.createRoot(Instance.new(\"Folder\"))")
-        c.line("local current: { [string]: any } = props or {}")
+        c.line("local current: { [string]: any } = table.clone((props or {}) :: any)")
         c.line("local function render()")
         c.indent()
+        c.line("checkRequired(current)")
         c.line("local appProps = table.clone(current)")
         c.line("appProps.styles = styles")
         c.line("appProps.localization = localization")
@@ -1168,9 +1253,21 @@ class Exporter:
         c.line("render()")
         c.line("local handle = {} :: Handle")
         c.line("handle.styles = styles")
-        c.line("function handle.update(newProps: { [string]: any }?)")
+        c.line("-- Ersetzt alle Props.")
+        c.line(f"function handle.update(newProps: ExternalProps{popt})")
         c.indent()
-        c.line("current = newProps or {}")
+        c.line("current = table.clone((newProps or {}) :: any)")
+        c.line("render()")
+        c.dedent()
+        c.line("end")
+        c.line("-- Aendert nur die genannten Werte, alle anderen bleiben.")
+        c.line("function handle.patch(changes: ExternalPatch)")
+        c.indent()
+        c.line("for key, value in changes :: any do")
+        c.indent()
+        c.line("current[key] = value")
+        c.dedent()
+        c.line("end")
         c.line("render()")
         c.dedent()
         c.line("end")
@@ -1195,7 +1292,75 @@ class Exporter:
         c.line("end")
         c.line()
         c.line(f"return {m}")
-        return self.header("init.luau", "Einstieg: mount(), App, Styles.") + "\n" + c.text()
+        return self.header("init.luau", "Einstieg: mount(), App, Styles, Contract.") + "\n" + c.text()
+
+    # ---------------------------------------------------------- Vertrag (Issue #11)
+    def contract(self):
+        """Vertrag der UI (Issue #11): externe Variablen, Signale, Beta-Features. Layout gehoert nicht dazu,
+        deshalb aendert eine reine Layout-Aenderung den Vertrags-Hash nicht."""
+        variables = {}
+        for name in sorted(self.vars):
+            v = self.vars[name]
+            if v.get("source", "local") != "external":
+                continue
+            entry = {"type": v["type"], "required": bool(v.get("required"))}
+            if v.get("itemShape"):
+                entry["itemShape"] = dict(sorted(v["itemShape"].items()))
+            variables[name] = entry
+        declared = self.doc.get("signals")
+        signals = {}
+        for sig in self.signals():
+            fields = (declared or {}).get(sig, {}).get("fields") if declared is not None else None
+            signals[sig] = None if fields is None else dict(sorted(fields.items()))
+        features = sorted(f"{f['id']}:{f['status']}" for f in self.doc.get("features", []) if f["status"] != "release")
+        body = {"variables": variables, "signals": signals, "features": features}
+        return {"hash": canonical_hash(body), **body}
+
+    def gen_contract(self):
+        con = self.contract()
+        c = Code()
+        c.line("-- contract-json: " + json.dumps(con, sort_keys=True, ensure_ascii=False, separators=(",", ":")))
+        c.line("return {")
+        c.indent()
+        c.line(f"hash = {lstr(con['hash'])},")
+        c.line("variables = {")
+        c.indent()
+        for name, v in con["variables"].items():
+            extra = ""
+            if "itemShape" in v:
+                extra = ", itemShape = { " + ", ".join(f"{lkey(k)} = {lstr(t)}" for k, t in v["itemShape"].items()) + " }"
+            c.line(f"{lkey(name)} = {{ type = {lstr(v['type'])}, required = {'true' if v['required'] else 'false'}{extra} }},")
+        c.dedent()
+        c.line("},")
+        c.line("signals = {")
+        c.indent()
+        for sig, fields in con["signals"].items():
+            if fields is None:
+                c.line(f"{lkey(sig)} = false, -- nicht deklariert (untypisiert)")
+            else:
+                c.line(f"{lkey(sig)} = {{ " + ", ".join(f"{lkey(k)} = {lstr(t)}" for k, t in fields.items()) + " },")
+        c.dedent()
+        c.line("},")
+        c.line("features = { " + ", ".join(lstr(f) for f in con["features"]) + " },")
+        c.dedent()
+        c.line("}")
+        return self.header("Contract.luau", "Vertrag zwischen UI und Spiel: Variablen, Signale, Beta-Features.") + "\n" + c.text()
+
+    def gen_manifest(self, names):
+        """Einzige Datei mit dem Hash des Dokuments (Issue #10): aendert sich nur das Dokument, nicht der
+        Inhalt der anderen Dateien, bleiben diese byte-gleich und werden nicht neu geschrieben."""
+        meta = self.doc["meta"]
+        c = Code()
+        c.line("return {")
+        c.indent()
+        c.line(f"document = {lstr(meta['name'])},")
+        c.line(f"documentHash = {lstr(self.doc_hash)},")
+        c.line(f"exporter = {lstr(EXPORTER_VERSION)},")
+        c.line(f"robloxApi = {lstr(str(meta.get('apiVersion', 'unbekannt')))},")
+        c.line("files = { " + ", ".join(lstr(n) for n in names) + " },")
+        c.dedent()
+        c.line("}")
+        return self.header("Manifest.luau", "Herkunft des Exports (Dokument-Hash, Versionen, Dateien).") + "\n" + c.text()
 
     def export(self):
         self.doc_hash = canonical_hash(self.doc)
@@ -1209,12 +1374,125 @@ class Exporter:
             files["Localization.luau"] = self.gen_localization()
             # RootLocalizationTable auf jeder ScreenGui (direkt, kollidiert mit keiner Regel)
         files["init.luau"] = self.gen_init(has_loc)
+        files["Contract.luau"] = self.gen_contract()
         with open(os.path.join(HERE, "runtime", "Runtime.luau"), encoding="utf-8") as f:
             files["Runtime.luau"] = f.read().replace("\r\n", "\n")
+        files["Manifest.luau"] = self.gen_manifest(sorted(list(files) + ["Manifest.luau"]))
         for f in self.doc.get("features", []):
             if f["status"] != "release":
                 self.warn(f"Feature {f['id']} ist {f['status']}: im Export enthalten, aber nicht produktionsreif")
         return dict(sorted(files.items()))
+
+
+def write_atomic(path, text):
+    """Erst in eine versteckte Nachbardatei schreiben, dann umbenennen: ein Beobachter wie Rojo sieht nie
+    eine halb geschriebene Datei. Unbekannte Endungen (.tmp) synchronisiert Rojo nicht."""
+    d = os.path.dirname(path)
+    os.makedirs(d, exist_ok=True)
+    tmp = os.path.join(d, "." + os.path.basename(path) + ".tmp")
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+def write_export(target, files):
+    """Schreibt einen Export in target (Issue #10). Gemeinsamer Schreibweg fuer CLI, rui und MCP.
+    - nur Dateien mit geaendertem Inhalt werden geschrieben (Rojo sieht nur echte Aenderungen)
+    - .luau-Dateien, die es im neuen Export nicht mehr gibt, werden einzeln entfernt
+    - der Ordner selbst wird nie geloescht
+    Gibt {"written": [...], "unchanged": [...], "removed": [...]} zurueck."""
+    os.makedirs(target, exist_ok=True)
+    out = {"written": [], "unchanged": [], "removed": []}
+    for name in sorted(os.listdir(target)):
+        if name.endswith(".luau") and name not in files:
+            os.remove(os.path.join(target, name))
+            out["removed"].append(name)
+    for name, text in files.items():
+        path = os.path.join(target, name)
+        try:
+            with open(path, encoding="utf-8", newline="") as f:
+                same = f.read() == text
+        except FileNotFoundError:
+            same = False
+        if same:
+            out["unchanged"].append(name)
+        else:
+            write_atomic(path, text)
+            out["written"].append(name)
+    return out
+
+
+def parse_contract(text):
+    for line in text.splitlines():
+        if line.startswith("-- contract-json: "):
+            return json.loads(line[len("-- contract-json: "):])
+    return None
+
+
+def contract_diff(old, new):
+    """Unterschiede zweier Vertraege: neue, entfernte, geaenderte und vermutlich umbenannte Variablen und Signale."""
+    out = {"changed": old["hash"] != new["hash"], "oldHash": old["hash"], "newHash": new["hash"]}
+    for part in ("variables", "signals"):
+        a, b = old.get(part, {}), new.get(part, {})
+        removed = sorted(set(a) - set(b))
+        added = sorted(set(b) - set(a))
+        changed = sorted(k for k in set(a) & set(b) if a[k] != b[k])
+        renamed = []
+        for r in list(removed):
+            same = [x for x in added if b[x] == a[r]]
+            if len(same) == 1:
+                renamed.append({"from": r, "to": same[0]})
+                removed.remove(r)
+                added.remove(same[0])
+        out[part] = {"added": added, "removed": removed, "changed": changed, "renamed": renamed}
+    fa, fb = set(old.get("features", [])), set(new.get("features", []))
+    out["features"] = {"added": sorted(fb - fa), "removed": sorted(fa - fb)}
+    return out
+
+
+def contract_changes(target, files):
+    """Vergleicht den neuen Vertrag mit dem vorhandenen im Zielordner. None, wenn es noch keinen gibt."""
+    path = os.path.join(target, "Contract.luau")
+    if not os.path.exists(path) or "Contract.luau" not in files:
+        return None
+    with open(path, encoding="utf-8") as f:
+        old = parse_contract(f.read())
+    new = parse_contract(files["Contract.luau"])
+    if old is None or new is None:
+        return None
+    return contract_diff(old, new)
+
+
+def format_contract_changes(diff):
+    lines = []
+    for part, label in (("variables", "Variable"), ("signals", "Signal")):
+        d = diff[part]
+        lines += [f"{label} neu: {x}" for x in d["added"]]
+        lines += [f"{label} entfernt: {x}" for x in d["removed"]]
+        lines += [f"{label} geaendert: {x}" for x in d["changed"]]
+        lines += [f"{label} umbenannt? {r['from']} -> {r['to']}" for r in d["renamed"]]
+    lines += [f"Beta-Feature neu: {x}" for x in diff["features"]["added"]]
+    lines += [f"Beta-Feature entfernt: {x}" for x in diff["features"]["removed"]]
+    return lines
+
+
+def remove_export(target):
+    """Entfernt einen Export so, wie Rojo es vertraegt: erst die Dateien einzeln, zuletzt den leeren Ordner.
+    Fremde Dateien bleiben liegen, dann bleibt auch der Ordner stehen."""
+    out = {"removed": [], "kept": [], "folderRemoved": False}
+    if not os.path.isdir(target):
+        return out
+    for name in sorted(os.listdir(target)):
+        p = os.path.join(target, name)
+        if os.path.isfile(p) and (name.endswith(".luau") or (name.startswith(".") and name.endswith(".tmp"))):
+            os.remove(p)
+            out["removed"].append(name)
+        else:
+            out["kept"].append(name)
+    if not out["kept"]:
+        os.rmdir(target)
+        out["folderRemoved"] = True
+    return out
 
 
 def export_document(doc, registry=None, schema=None, **opts):
@@ -1247,7 +1525,7 @@ def main(argv):
         "registry": os.path.join(ROOT, "api-registry", "ui-registry.json"),
         "out": None, "packages": DEFAULT_PACKAGES, "asset-map": None,
     }
-    flags = {"debug-ids": False}
+    flags = {"debug-ids": False, "fail-on-contract-change": False}
     pos = []
     it = iter(argv)
     for a in it:
@@ -1271,16 +1549,18 @@ def main(argv):
         print("FEHLER", e)
         return 1
     target = os.path.join(args["out"], module)
-    os.makedirs(target, exist_ok=True)
-    for name in os.listdir(target):
-        if name.endswith(".luau") and name not in files:
-            os.remove(os.path.join(target, name))
-    for name, text in files.items():
-        with open(os.path.join(target, name), "w", encoding="utf-8", newline="\n") as f:
-            f.write(text)
+    diff = contract_changes(target, files)
+    if diff and diff["changed"]:
+        for ln in format_contract_changes(diff):
+            print("VERTRAG", ln)
+        if flags["fail-on-contract-change"]:
+            print("FEHLER Vertrag geaendert (--fail-on-contract-change), nichts geschrieben")
+            return 3
+    res = write_export(target, files)
     for w in warnings:
         print("WARNUNG", w)
-    print(f"OK {target} ({len(files)} Dateien, {len(warnings)} Warnungen)")
+    print(f"OK {target} ({len(files)} Dateien: {len(res['written'])} geschrieben, {len(res['unchanged'])} unveraendert, "
+          f"{len(res['removed'])} entfernt; {len(warnings)} Warnungen)")
     return 0
 
 

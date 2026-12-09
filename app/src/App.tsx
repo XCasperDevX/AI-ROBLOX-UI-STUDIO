@@ -165,7 +165,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar">
-        <div className="brand"><span className="logo">◆</span> AI Roblox UI Studio</div>
+        <div className="brand"><span className="logo">◆</span> SwissUI-Studio</div>
         <select className="doc-select" value={docId ?? ""} onChange={(e) => setDocId(e.target.value)} title="Dokument wählen">
           {groups.map(([root, list]) => (
             <optgroup key={root} label={root}>

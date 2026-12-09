@@ -1,4 +1,4 @@
--- Laufzeit-Hilfen fuer den React-Luau-Export von ai-roblox-ui-studio.
+-- Laufzeit-Hilfen fuer den React-Luau-Export von swissui-studio.
 -- Wird unveraendert in jeden Export kopiert. Kein React noetig: nur native Instances.
 
 local GuiService = game:GetService("GuiService")
@@ -54,24 +54,26 @@ function Runtime.tags(parts: { any }): string
 	return table.concat(out, " ")
 end
 
--- Kinder-Tabellen zusammenfuehren (feste Kinder + wiederholte Kinder).
-function Runtime.children(...: { [string]: any }): { [string]: any }
+-- Kinder-Listen in Reihenfolge aneinanderhaengen (feste Kinder und wiederholte Kinder).
+-- Kinder sind Listen, keine Tabellen mit Namen als Schluessel: nur so legt React die Instances
+-- in Dokument-Reihenfolge an, und Roblox stapelt Geschwister mit gleichem ZIndex danach (Issue #7).
+-- Jedes Element traegt seinen React-Key als Prop `key`, React Roblox setzt ihn als Instance-Namen.
+function Runtime.children(...: { any }): { any }
 	local out = {}
 	for i = 1, select("#", ...) do
 		local part = select(i, ...)
-		for key, child in part do
-			out[key] = child
+		for _, child in part do
+			table.insert(out, child)
 		end
 	end
 	return out
 end
 
--- Wiederholt ein Element pro Listeneintrag. render gibt (key, element) zurueck.
-function Runtime.list(items: { any }?, render: (item: any, index: number) -> (string, any)): { [string]: any }
+-- Wiederholt ein Element pro Listeneintrag, in Listen-Reihenfolge. render gibt das Element mit `key` zurueck.
+function Runtime.list(items: { any }?, render: (item: any, index: number) -> any): { any }
 	local out = {}
 	for index, item in items or {} do
-		local key, element = render(item, index)
-		out[key] = element
+		table.insert(out, render(item, index))
 	end
 	return out
 end
