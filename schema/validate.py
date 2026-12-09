@@ -35,7 +35,17 @@ Regeln
   P1-P7 Regel-Pruefungen (nur mit rui validate --policy): Zufallskaeufe, Preis, Schliessen, Countdown,
       externe Verweise, Handel, Freitext; siehe POLICY_RULES
   W13 Instanz-Budget: mehr als 1500 Instanzen pro UI (Listen mit Mock-Daten gezaehlt) oder mehr als 25 pro Listeneintrag
+  V14 repeat.virtual: nur in einem ScrollingFrame (direkt oder in einem Frame darin) mit UIGridLayout oder vertikalem UIListLayout, auf einer
+      Variable des States (nicht in einer anderen Liste)
   W10 Geschwister ohne Layout ueberlappen sich mit gleichem ZIndex, eines deckt: Stapelung haengt nur an der Reihenfolge im Baum
+  W14 ScreenGui ohne ResetOnSpawn = false: Roblox baut die UI bei jedem Respawn neu, Zustand geht verloren
+  W16 Verschachtelte Ecken: innerer UICorner-Radius weicht von (aeusserer Radius - Abstand) ab (Tipp von Uno)
+  W17 UIPadding links/rechts ungleich, ausser ScrollingFrame (Tipp von Uno)
+  W18 UIAspectRatioConstraint unter einem Vorfahren, der schon eine hat (ausser Text), oder mehr als 6 pro UI (Tipp von Stuxfian)
+  W19 Zu viele bunte Farben im Basis-Theme (mehr als 4 Farbtoene; Tipps von T3C und Mamba)
+  W20 Reines Schwarz #000000 als (fast) deckende Flaechenfarbe, Scrims ausgenommen: weiches Schwarz wie #121212 oder #191919 wirkt ruhiger
+  W15 ScrollingFrame mit AutomaticCanvasSize: Kind oder Grid-Zelle mit Scale-Anteil auf der Scroll-Achse
+      (Scale rechnet gegen die Canvas, die sich nach den Kindern richtet: Zeilen fallen zusammen oder wachsen)
 """
 import json
 import os
@@ -231,6 +241,16 @@ def check_value_type(ctx, where, pinfo, value):
     if isinstance(value, dict) and ("$token" in value or "$state" in value):
         return
     t, cat = pinfo["type"], pinfo.get("typeCategory")
+    if isinstance(value, dict) and "$keyHint" in value:
+        if t not in ("bool", "string", "Content", "ContentId"):
+            ctx.err("V17", f"{where}: $keyHint nur auf Text, Bild (Content) oder Visible, nicht auf {t}")
+        enum = ((ctx.reg or {}).get("enums") or {}).get("KeyCode")
+        if enum:
+            names = {i["name"] if isinstance(i, dict) else i for i in enum.get("items", [])}
+            for k, code in value["$keyHint"].items():
+                if names and code not in names:
+                    ctx.err("V17", f"{where}: Enum.KeyCode.{code} gibt es nicht ({k})")
+        return
     if cat == "Enum":
         if not (isinstance(value, dict) and value.get("$type") == "Enum"):
             ctx.err("V2", f"{where}: erwartet Enum.{t}")
@@ -433,6 +453,12 @@ def semantic(ctx):
             ctx.err("V6", f"Animation '{a['animation']}' unbekannt")
         if a.get("kind") == "setTheme" and a["theme"] not in (th or {}).get("available", []):
             ctx.err("V6", f"Theme '{a['theme']}' nicht in themes.available")
+        if a.get("kind") == "playSound":
+            asset = next((x for x in doc.get("assets", []) if x["id"] == a["sound"]), None)
+            if asset is None:
+                ctx.err("V6", f"Action {a['id']}: Ton '{a['sound']}' ist kein Asset (oder Ton-Name ohne sounds in der Design-Datei)")
+            elif asset.get("kind") != "sound":
+                ctx.err("V6", f"Action {a['id']}: Asset '{a['sound']}' ist {asset.get('kind')}, nicht sound")
     if th:
         for t in [th["default"], *th["available"]]:
             if ctx.sheets.get(t, {}).get("role") != "theme":
@@ -468,6 +494,18 @@ def semantic(ctx):
                     ctx.err("V9", f"Sheet '{s['id']}': Token '{t}' nicht aufloesbar" + (f" mit Theme '{theme}'" if theme else ""))
 
     contract_checks(ctx)
+    brief = doc.get("brief")
+    if brief:
+        if brief["primaryAction"] not in ctx.nodes:
+            ctx.err("V6", f"brief.primaryAction '{brief['primaryAction']}' ist kein Element")
+        variables = doc.get("state", {}).get("variables", {})
+        for name in brief["inputs"]:
+            if variables.get(name, {}).get("source") != "external":
+                ctx.err("V11", f"brief.inputs nennt '{name}', aber es gibt keine Variable mit source external")
+        declared = set(doc.get("signals") or {})
+        for sig in brief["signals"]:
+            if sig not in declared:
+                ctx.err("V11", f"brief.signals nennt '{sig}', aber signals deklariert es nicht")
 
     # V4, V8, W1 Regeln
     query_names = {n["name"] for n in ctx.nodes.values() if n["className"] == "StyleQuery"}
@@ -540,11 +578,16 @@ def semantic(ctx):
     for s in ctx.sheets.values():
         if s.get("rules") and s["id"] not in active and s["id"] not in ctx.imported:
             ctx.warn("W8", f"StyleSheet '{s['id']}' hat Regeln, ist aber nicht verlinkt (styleLink fehlt?): keine Regel wirkt")
+    juice_checks(ctx)
+    access_checks(ctx, [(s, r, rule_complex.get(r["id"], [])) for s, r, _ in all_rules if s["id"] in active], themes[0])
     rule_list = [(s, r, rule_complex.get(r["id"], [])) for s, r, _ in all_rules if s["id"] in active]
     ctx.rule_list, ctx.theme0 = rule_list, themes[0]
     design_checks(ctx, rule_list, themes)
     token_hints(ctx, themes[0])
+    virtual_checks(ctx)
     instance_budget(ctx)
+    engine_traps(ctx, rule_list, themes[0])
+    design_tips(ctx, rule_list, themes[0])
     stacking_checks(ctx, rule_list, themes[0])
     if ctx.profile:
         safe_area_checks(ctx, rule_list, themes[0])
@@ -758,6 +801,8 @@ def _count(ctx, node, entries):
         sub = _count(ctx, ch, entries)
         if "repeat" in ch:
             n = _list_len(ctx, ch)
+            if ch["repeat"].get("virtual"):
+                n = min(n, VIRTUAL_WINDOW)
             entries.append((ch["id"], sub, n))
             own += sub * n
         else:
@@ -765,6 +810,210 @@ def _count(ctx, node, entries):
     if node.get("styleLink"):
         own += 1  # StyleLink
     return own
+
+
+VIRTUAL_WINDOW = 30  # W13 zaehlt virtuelle Listen mit hoechstens so vielen gebauten Eintraegen
+
+
+# ---------------------------------------------------------- Ausbaustufe 12: Gamepad, Touch, Fernseher
+TV_VIEWPORT = {"id": "tv", "size": [1920, 1080], "input": "Gamepad", "topInset": 58}
+TOUCH_VIEWPORT = {"id": "phone-844", "size": [844, 390], "input": "Touch", "topInset": 58}
+TOUCH_MIN = 44      # px, kleinste Seite eines Touch-Ziels (Apple HIG 44 pt; Roblox-Viewport auf Phones in pt)
+TV_TEXT_MIN = 24    # px bei 1080p, Lesbarkeit aus 2-3 m (10-Fuss-UI); eigene Faustregel
+TV_SAFE = 0.05      # Rand, den manche Fernseher abschneiden (5 % je Seite)
+DIRS = {"Up": (0, -1), "Down": (0, 1), "Left": (-1, 0), "Right": (1, 0)}
+
+
+def selectable(ctx, n):
+    if n["className"] not in ("TextButton", "ImageButton", "TextBox") and not ctx.is_a(n["className"], "GuiButton"):
+        return False
+    return n.get("properties", {}).get("Selectable") is not False
+
+
+def predict_next(rects, cur, d):
+    """Naeherung der automatischen Gamepad-Auswahl von Roblox: naechstes Element in Richtung d,
+    Abstand in Richtung plus doppelter seitlicher Versatz. Nicht exakt (Issue #14, Stufe 12, Messung in Studio)."""
+    dx, dy = DIRS[d]
+    cx, cy = cur[0] + cur[2] / 2, cur[1] + cur[3] / 2
+    best, score = None, None
+    for i, r in enumerate(rects):
+        if r is cur:
+            continue
+        ox, oy = r[0] + r[2] / 2 - cx, r[1] + r[3] / 2 - cy
+        along = ox * dx + oy * dy
+        if along <= 1:
+            continue
+        side = abs(ox * dy) + abs(oy * dx)
+        s = along + 2 * side
+        if score is None or s < score:
+            best, score = i, s
+    return best
+
+
+def access_checks(ctx, rule_list, theme):
+    doc = ctx.doc
+    gp = doc.get("gamepad") or {}
+    start = gp.get("start")
+    if start:
+        n = ctx.nodes.get(start)
+        if n is None:
+            ctx.err("V17", f"gamepad.start: {start} gibt es nicht")
+        elif not selectable(ctx, n):
+            ctx.err("V17", f"gamepad.start: {start} ({n['className']}) ist nicht auswaehlbar (TextButton, ImageButton, TextBox, Selectable nicht false)")
+        elif any("repeat" in a for a in _ancestors(ctx, n)) or "repeat" in n:
+            ctx.err("V17", f"gamepad.start: {start} liegt in einer Liste; ein festes Element waehlen")
+    # Layout pro Profil
+    def layout(vp):
+        ctx.active_queries = set()
+        lay = Layout(ctx, rule_list, theme, vp)
+        for sg in ctx.screens:
+            lay.screen(sg)
+        ctx.active_queries = None
+        return lay.rects
+
+    def screen_of(n):
+        while ctx.parent.get(n["id"]) is not None:
+            n = ctx.parent[n["id"]]
+        return n["id"]
+
+    # W24: Erreichbarkeit mit dem Steuerkreuz (Fernseher-Profil)
+    tv = layout(TV_VIEWPORT)
+    by_screen = {}
+    for n, r, clip in tv:
+        vis = intersect(r, clip) if clip else None
+        if vis and selectable(ctx, n):
+            by_screen.setdefault(screen_of(n), []).append((n, vis))
+    for sid, items in by_screen.items():
+        if len(items) < 2:
+            continue
+        rects = [v for _, v in items]
+        index = {}
+        for i, (n, _) in enumerate(items):
+            index.setdefault(n["id"], i)
+        first = index.get(start) if start in ctx.nodes and screen_of(ctx.nodes[start]) == sid else None
+        if first is None:
+            first = min(range(len(items)), key=lambda i: (rects[i][1], rects[i][0]))
+        seen, todo = {first}, [first]
+        while todo:
+            i = todo.pop()
+            n = items[i][0]
+            for d in DIRS:
+                fixed = n.get("properties", {}).get(f"NextSelection{d}")
+                if isinstance(fixed, dict) and fixed.get("$type") == "Ref":
+                    j = index.get(fixed.get("node"))
+                else:
+                    j = predict_next(rects, rects[i], d)
+                if j is not None and j not in seen:
+                    seen.add(j)
+                    todo.append(j)
+        lost = sorted({items[i][0]["id"] for i in range(len(items)) if i not in seen} - {items[i][0]["id"] for i in seen})
+        if lost:
+            ctx.warn("W24", f"{sid}: mit dem Steuerkreuz von {items[first][0]['id']} aus nicht erreichbar: {', '.join(lost[:6])}"
+                            f"{' ...' if len(lost) > 6 else ''}. NextSelectionUp/Down/Left/Right als Ref setzen (Vorhersage der Roblox-Auswahl ist eine Naeherung)")
+    # W26/W27: Fernseher
+    W, H = TV_VIEWPORT["size"]
+    safe = (W * TV_SAFE, H * TV_SAFE, W * (1 - 2 * TV_SAFE), H * (1 - 2 * TV_SAFE))
+    small_text, edge = set(), set()
+    for n, r, clip in tv:
+        vis = intersect(r, clip) if clip else None
+        if not vis:
+            continue
+        st = styled(ctx, n, rule_list, theme)
+        if n["className"] in ("TextLabel", "TextButton", "TextBox") and st.get("TextScaled") is not True and st.get("Text") not in (None, ""):
+            size = st.get("TextSize", 14)
+            if isinstance(size, (int, float)) and size < TV_TEXT_MIN:
+                small_text.add((n["id"], size))
+        if (is_interactive(ctx, n) or n["className"] in ("TextLabel", "TextButton", "TextBox")) and intersect(vis, safe) != vis:
+            edge.add(n["id"])
+    if small_text:
+        items = sorted(small_text)
+        ctx.warn("W26", "Fernseher (1920x1080 aus 2-3 m): Textgroesse unter " + str(TV_TEXT_MIN) + " px bei "
+                 + ", ".join(f"{i} ({s:g})" for i, s in items[:6]) + (" ..." if len(items) > 6 else ""))
+    if edge:
+        items = sorted(edge)
+        ctx.warn("W27", "Fernseher: im Rand, den manche Fernseher abschneiden (5 % je Seite): " + ", ".join(items[:6])
+                 + (" ..." if len(items) > 6 else ""))
+    # W25: Touch-Ziele unter 44 px (Profil phone)
+    small = {}
+    for n, r, clip in layout(TOUCH_VIEWPORT):
+        if not is_interactive(ctx, n) or n["className"] not in ("TextButton", "ImageButton", "TextBox") and not ctx.is_a(n["className"], "GuiButton"):
+            continue
+        vis = intersect(r, clip) if clip else None
+        if vis and min(r[2], r[3]) < TOUCH_MIN:
+            small.setdefault(n["id"], (r[2], r[3]))
+    if small:
+        ctx.warn("W25", f"Touch-Ziel kleiner als {TOUCH_MIN} px auf phone (844x390): "
+                 + ", ".join(f"{i} ({w:.0f}x{h:.0f})" for i, (w, h) in sorted(small.items())[:6]) + (" ..." if len(small) > 6 else ""))
+
+
+def juice_checks(ctx):
+    """Ausbaustufe 11: countUp nur auf Zahl-Variablen (V16); W23 lange Animation haelt die Eingabe auf."""
+    doc = ctx.doc
+    variables = doc.get("state", {}).get("variables", {})
+    for n in ctx.nodes.values():
+        for prop, v in (n.get("properties") or {}).items():
+            if isinstance(v, dict) and "$state" in v and "countUp" in v:
+                var = v["$state"]
+                if var not in variables:
+                    ctx.err("V16", f"{n['id']}.{prop}: countUp nur auf einer Variable des States, nicht auf {var}")
+                elif variables[var].get("type") not in (None, "number"):
+                    ctx.err("V16", f"{n['id']}.{prop}: countUp braucht eine Zahl, {var} ist {variables[var].get('type')}")
+                elif "map" in v:
+                    ctx.err("V16", f"{n['id']}.{prop}: countUp und map zusammen geht nicht")
+    anims = {a["id"]: a for a in doc.get("animations", [])}
+    actions = {a["id"]: a for a in doc.get("actions", [])}
+    for n in ctx.nodes.values():
+        for ev, lst in (n.get("events") or {}).items():
+            for aid in lst[:-1]:
+                a = actions.get(aid)
+                if not a or a.get("kind") != "playAnimation" or a.get("animation") not in anims:
+                    continue
+                tw = anims[a["animation"]].get("tween", {})
+                ms = round((tw.get("time", 0) + tw.get("delayTime", 0)) * 1000)
+                if ms > 400:
+                    ctx.warn("W23", f"{n['id']}.{ev}: {aid} wartet {ms} ms auf die Animation, erst dann folgen {', '.join(lst[lst.index(aid) + 1:])}. "
+                                    "Die Eingabe wirkt so traege: Animation ans Ende stellen oder kuerzer als 400 ms")
+
+
+def virtual_checks(ctx):
+    """V14: Voraussetzungen fuer repeat.virtual (Ausbaustufe 6)."""
+    variables = ctx.doc.get("state", {}).get("variables", {})
+    for n in ctx.nodes.values():
+        r = n.get("repeat")
+        if not r or not r.get("virtual"):
+            continue
+        parent = ctx.parent.get(n["id"]) if hasattr(ctx, "parent") else None
+        where = f"{n['id']}.repeat.virtual"
+        grand = ctx.parent.get(parent["id"]) if parent else None
+        if not parent or not (parent.get("className") == "ScrollingFrame"
+                              or (parent.get("className") == "Frame" and grand and grand.get("className") == "ScrollingFrame")):
+            ctx.err("V14", f"{where}: virtuelle Liste muss in einem ScrollingFrame liegen (direkt oder in einem Frame darin)")
+            continue
+        if r["$state"] not in variables:
+            ctx.err("V14", f"{where}: nur auf einer Variable des States, nicht auf einem Feld eines Eintrags ({r['$state']})")
+        for a in _ancestors(ctx, parent):
+            if "repeat" in a:
+                ctx.err("V14", f"{where}: virtuelle Liste innerhalb der Liste {a['id']} nicht moeglich")
+                break
+        lays = [c for c in parent.get("children", []) if c["className"] in ("UIGridLayout", "UIListLayout")]
+        if not lays:
+            ctx.err("V14", f"{where}: {parent['id']} braucht ein UIGridLayout oder UIListLayout (Zellen gleich gross)")
+            continue
+        fd = (lays[0].get("properties") or {}).get("FillDirection")
+        if lays[0]["className"] == "UIListLayout" and isinstance(fd, dict) and fd.get("value") == "Horizontal":
+            ctx.err("V14", f"{where}: nur vertikale Listen (UIListLayout.FillDirection Vertical)")
+        others = [c for c in parent.get("children", []) if "repeat" in c and c is not n]
+        if others:
+            ctx.err("V14", f"{where}: {parent['id']} darf neben der virtuellen Liste keine weitere Liste haben")
+
+
+def _ancestors(ctx, node):
+    out = []
+    p = ctx.parent.get(node["id"])
+    while p:
+        out.append(p)
+        p = ctx.parent.get(p["id"])
+    return out
 
 
 def instance_budget(ctx):
@@ -783,6 +1032,46 @@ def instance_budget(ctx):
     if total > BUDGET_UI:
         ctx.warn("W13", f"UI hat {total} Instanzen (Budget {BUDGET_UI}, Listen mit Mock-Daten gezaehlt). Weniger Dekor-Ebenen oder Listen kuerzen")
     ctx.stats = stats
+
+
+# ---------------------------------------------------------------- W14/W15 gemessene Engine-Fallen
+# Quelle: roclicks-skills, roblox-ui-maker/ROBLOX_FACTS.md (MIT, third_party/roclicks-skills/), geprueft 2026-12-09
+UI_HELPERS = {"UIPadding", "UIStroke", "UIGradient", "UICorner", "UIScale", "UISizeConstraint", "StyleQuery",
+              "UIShadow", "UIAspectRatioConstraint", "UITextSizeConstraint", "UIFlexItem", "UIListLayout",
+              "UIGridLayout", "UIPageLayout", "UITableLayout"}
+
+
+def _enum_value(prop):
+    return prop.get("value") if isinstance(prop, dict) else None
+
+
+def engine_traps(ctx, rule_list, theme):
+    """W14/W15 mit den wirksamen Werten (StyleRules im Basiszustand, direkte Werte gewinnen)."""
+    for sg in ctx.screens:
+        if sg.get("className") == "ScreenGui" and styled(ctx, sg, rule_list, theme).get("ResetOnSpawn") is not False:
+            ctx.warn("W14", f"{sg['id']}: ResetOnSpawn ist nicht false; Roblox baut die UI bei jedem Respawn neu "
+                            "(offene Fenster, Scroll-Position und Zustand gehen verloren). ResetOnSpawn: false setzen")
+    for n in ctx.nodes.values():
+        if n.get("className") != "ScrollingFrame":
+            continue
+        auto = _enum_value(styled(ctx, n, rule_list, theme).get("AutomaticCanvasSize")) or "None"
+        axes = [i for i, a in ((1, "X"), (3, "Y")) if a in auto]
+        if not axes:
+            continue
+        for c in n.get("children", []):
+            props = styled(ctx, c, rule_list, theme)
+            key = "CellSize" if c.get("className") == "UIGridLayout" else "Size"
+            if c.get("className") in UI_HELPERS and key != "CellSize":
+                continue
+            v = props.get(key)
+            val = v.get("value") if isinstance(v, dict) and v.get("$type") == "UDim2" else None
+            if not isinstance(val, list) or len(val) != 4:
+                continue
+            bad = [("X", "Y")[i == 3] for i in axes if isinstance(val[i - 1], (int, float)) and val[i - 1] != 0]
+            if bad:
+                ctx.warn("W15", f"{n['id']}: {c['id']}.{key} hat Scale auf der Scroll-Achse {'/'.join(bad)} bei "
+                                f"AutomaticCanvasSize {auto}; Scale rechnet gegen die Canvas, Zeilen fallen zusammen "
+                                "oder wachsen endlos. Feste Offset-Groesse (oder AutomaticSize) verwenden")
 
 
 # ---------------------------------------------------------------- W12 fester Wert statt Token
@@ -1344,6 +1633,140 @@ def stacking_checks(ctx, rule_list, theme):
                 shown = ", ".join(hidden[:4]) + (f" und {len(hidden) - 4} weitere" if len(hidden) > 4 else "")
                 ctx.warn("W10", f"{pid}: {a['id']} deckt {shown} bei gleichem ZIndex {za:g}; dass {a['id']} darunter liegt, "
                                 f"haengt nur an der Reihenfolge im Baum. Eigenen ZIndex per Regel setzen, z. B. ZIndex 0 fuer {a['id']}.")
+
+
+# ---------------------------------------------------------------- W16-W20 Gestaltungs-Tipps
+# Quellen: Tipps auf ui-resources.com/tips (Uno, Stuxfian, T3C, Mamba, designeducation), als eigene Regeln
+# formuliert; nichts aus den Bildern uebernommen. Geprueft 2026-12-09.
+TEXT_CLASSES = {"TextLabel", "TextButton", "TextBox"}
+CORNER_TOL = 2.0
+
+
+def corner_px(props, w, h):
+    """UICorner.CornerRadius in Pixeln (Scale bezogen auf die kuerzere Seite, hoechstens halbe kuerzere Seite)."""
+    if props is None:
+        return None
+    sc, off = udim(props.get("CornerRadius")) if props.get("CornerRadius") else (0, 8)
+    m = min(w, h)
+    return max(0.0, min(sc * m + off, m / 2))
+
+
+def _hue_bucket(hexcol):
+    h = hexcol.lstrip("#")
+    if len(h) != 6:
+        return None
+    r, g, b = (int(h[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    mx, mn = max(r, g, b), min(r, g, b)
+    if mx - mn < 0.25 or mx < 0.25:  # grau, fast weiss/schwarz: zaehlt nicht als Farbe
+        return None
+    d = mx - mn
+    if mx == r:
+        hue = ((g - b) / d) % 6
+    elif mx == g:
+        hue = (b - r) / d + 2
+    else:
+        hue = (r - g) / d + 4
+    return int(hue * 60 // 30)  # 12 Farbtoene wie im Farbkreis
+
+
+def design_tips(ctx, rule_list, theme):
+    vp = (ctx.profile or {}).get("viewports", [DEFAULT_VIEWPORT])[0]
+    ctx.active_queries = set()
+    lay = Layout(ctx, rule_list, theme, vp)
+    for sg in ctx.screens:
+        lay.screen(sg)
+    ctx.active_queries = None
+    rect_of = {}
+    for n, r, _ in lay.rects:
+        rect_of.setdefault(n["id"], r)  # bei repeat zaehlt der erste Eintrag
+
+    # W16 verschachtelte Ecken
+    for pid, pr in rect_of.items():
+        p = ctx.nodes[pid]
+        ro = corner_px(lay.child_props(p, "UICorner"), pr[2], pr[3])
+        if not ro or ro < 4:
+            continue
+        for c in p.get("children", []):
+            cr = rect_of.get(c["id"])
+            if cr is None or c["className"] in TEXT_CLASSES:
+                continue
+            ri = corner_px(lay.child_props(c, "UICorner"), cr[2], cr[3])
+            if ri is None:
+                continue
+            gaps = []
+            for gx, gy in ((cr[0] - pr[0], cr[1] - pr[1]), (pr[0] + pr[2] - cr[0] - cr[2], cr[1] - pr[1]),
+                           (cr[0] - pr[0], pr[1] + pr[3] - cr[1] - cr[3]),
+                           (pr[0] + pr[2] - cr[0] - cr[2], pr[1] + pr[3] - cr[1] - cr[3])):
+                if -0.5 <= gx < ro and -0.5 <= gy < ro and abs(gx - gy) <= 2:
+                    gaps.append(max(gx, gy, 0))
+            if not gaps:
+                continue
+            g = min(gaps)
+            want = max(ro - g, 0)
+            if abs(ri - want) > max(CORNER_TOL, 0.2 * ro):
+                ctx.warn("W16", f"{c['id']}: Ecke {ri:.0f} px in {pid} (Ecke {ro:.0f} px, Abstand {g:.0f} px); "
+                                f"innen besser aeusserer Radius minus Abstand = {want:.0f} px, sonst entsteht ein ungleicher Spalt an der Ecke")
+
+    # W17 Padding-Symmetrie
+    for n in ctx.nodes.values():
+        if (n["id"] not in rect_of and n not in ctx.screens) or n["className"] == "ScrollingFrame":
+            continue  # ScrollingFrame: rechts/unten oft bewusst Platz fuer die Scrollleiste
+        pad = lay.child_props(n, "UIPadding")
+        if not pad:
+            continue
+        r = rect_of.get(n["id"], (0, 0, vp["size"][0], vp["size"][1]))
+        px = {k: udim(pad.get(k))[0] * (r[2] if k in ("PaddingLeft", "PaddingRight") else r[3]) + udim(pad.get(k))[1]
+              for k in ("PaddingLeft", "PaddingRight", "PaddingTop", "PaddingBottom")}
+        # nur links/rechts: oben/unten ist oft bewusst ungleich (Kopfzeile, Fusszeile)
+        for a, b, name in (("PaddingLeft", "PaddingRight", "links/rechts"),):
+            hi, lo = max(px[a], px[b]), min(px[a], px[b])
+            if hi - lo > 2 and lo < 0.75 * hi:
+                ctx.warn("W17", f"{n['id']}: Padding {name} ungleich ({px[a]:.0f} / {px[b]:.0f} px); "
+                                "gleicher Innenabstand auf allen Seiten wirkt ruhiger")
+
+    # W18 UIAspectRatioConstraint nicht spammen
+    arc = []
+    for n in ctx.nodes.values():
+        has = any(c["className"] == "UIAspectRatioConstraint" for c in n.get("children", [])) or bool(
+            styled(ctx, n, rule_list, theme, "UIAspectRatioConstraint")) if n["className"] not in ("UIAspectRatioConstraint",) else False
+        if has and is_gui_object(ctx, n):
+            arc.append(n)
+    ids = {n["id"] for n in arc}
+    for n in arc:
+        if n["className"] in TEXT_CLASSES:
+            continue
+        a = ctx.parent.get(n["id"])
+        while a is not None:
+            if a["id"] in ids:
+                ctx.warn("W18", f"{n['id']}: UIAspectRatioConstraint, obwohl {a['id']} darueber schon eine hat; "
+                                "eine pro Abschnitt (oberster Frame) reicht, mehr ist unuebersichtlich und kostet Leistung")
+                break
+            a = ctx.parent.get(a["id"])
+    if len(arc) > 6:
+        ctx.warn("W18", f"{len(arc)} UIAspectRatioConstraints in der UI; nur oberste Abschnitte und Text, der skalieren muss")
+
+    # W19 Farbanzahl, W20 reines Schwarz
+    buckets, black = {}, set()
+    for n in ctx.nodes.values():
+        if not is_gui_object(ctx, n):
+            continue
+        st = styled(ctx, n, rule_list, theme)
+        for k, v in st.items():
+            col = color_of(v)
+            if not col:
+                continue
+            b = _hue_bucket(col)
+            if b is not None:
+                buckets.setdefault(b, set()).add(col.upper())
+            if k == "BackgroundColor3" and col.upper() in ("#000000", "#000") and num(st.get("BackgroundTransparency"), 0) < 0.2:
+                black.add(n["id"])
+    if len(buckets) > 4:
+        sample = ", ".join(sorted(next(iter(v)) for v in buckets.values()))
+        ctx.warn("W19", f"{len(buckets)} verschiedene Farbtoene ({sample}); wenige Farben, nur die Hauptaktion stark "
+                        "gesaettigt, Rest neutral. Harmonien: komplementaer, analog, triadisch")
+    if black:
+        ctx.warn("W20", f"reines Schwarz #000000 als Flaeche bei {', '.join(sorted(black)[:4])}"
+                        f"{' …' if len(black) > 4 else ''}; weiches Schwarz (#121212, #191919, #1D1F21, #0B1215) wirkt ruhiger")
 
 
 def load_design_module():

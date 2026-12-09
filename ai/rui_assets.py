@@ -88,9 +88,9 @@ def asset_map(doc, root):
         out[a["id"]] = e["uri"]
         state = e.get("moderation")
         if state == "Rejected":
-            warns.append(f"W14 Asset {a['id']} ({e['uri']}) wurde von Roblox abgelehnt: bleibt im Spiel leer")
+            warns.append(f"W21 Asset {a['id']} ({e['uri']}) wurde von Roblox abgelehnt: bleibt im Spiel leer")
         elif state != "Approved":
-            warns.append(f"W14 Asset {a['id']} ({e['uri']}) ist bei Roblox noch nicht geprueft ({state or 'unbekannt'}): "
+            warns.append(f"W21 Asset {a['id']} ({e['uri']}) ist bei Roblox noch nicht geprueft ({state or 'unbekannt'}): "
                          "erscheint erst nach der Freigabe")
     return out, warns
 

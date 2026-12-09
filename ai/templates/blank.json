@@ -293,7 +293,7 @@
             "FontFace": {
               "$token": "FontBody"
             },
-            "TextSize": 22,
+            "TextSize": 24,
             "BorderSizePixel": 0,
             "AutoButtonColor": false
           },

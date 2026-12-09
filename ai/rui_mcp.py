@@ -25,7 +25,7 @@ INSTRUCTIONS = (
     "Fester Ablauf: 1) rui_guide einmal lesen. 2) rui_documents, dann rui_new (Vorlage) oder bestehendes Dokument lesen. "
     "3) rui_live melden, damit die Person in der Web-App zusieht. 4) Aendern mit rui_patch (klein) oder rui_write (ganz); "
     "beide pruefen automatisch. Fehler beheben, bis ok=true. 5) rui_render fuer desktop und phone, Bilder ansehen und verbessern. "
-    "6) Export nur auf Wunsch (rui_export); in Roblox Studio direkt mit rui_studio (status, import, measure, push). 7) rui_live done. Nie HTML/CSS bauen, nie Properties erfinden: rui_lookup fragen."
+    "6) Export nur auf Wunsch (rui_export); in Roblox Studio direkt mit rui_studio (status, import, measure, push). 7) rui_live done. Nie HTML/CSS bauen, nie Properties erfinden: rui_lookup fragen. Stil-Vorbilder: rui_refs (nur Referenz, nichts kopieren)."
 )
 
 S = {"type": "string"}
@@ -36,9 +36,12 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "rui_read", "description": "Ein Dokument als JSON lesen.",
      "inputSchema": {"type": "object", "properties": {"path": S}, "required": ["path"]}},
-    {"name": "rui_new", "description": "Neues Dokument in documents/ aus einer Vorlage (Standard 'blank', oder Pfad eines Beispiels) anlegen.",
+    {"name": "rui_new", "description": "Neues Dokument in documents/ aus einer Vorlage anlegen. Genre-Vorlagen: shop, hud, "
+                                       "daily-reward, settings (geprueft, mit Kurzbrief); blank; oder Pfad eines Beispiels. "
+                                       "style: Stilrichtung (rui_documents nennt sie unter styles), tauscht Farben, Schriften, Formen.",
      "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "description": "z. B. 'Inventory'"},
-                                                      "template": {"type": "string", "default": "blank"}},
+                                                      "template": {"type": "string", "default": "blank"},
+                                                      "style": {"type": "string", "description": "z. B. cartoon-simulator, scifi-clean, horror"}},
                      "required": ["name"]}},
     {"name": "rui_write", "description": "Ganzes Dokument schreiben und pruefen. Antwort enthaelt Fehler/Warnungen.",
      "inputSchema": {"type": "object", "properties": {"path": S, "document": {"type": "object"}}, "required": ["path", "document"]}},
@@ -54,13 +57,17 @@ TOOLS = [
                                                       "into": {"type": "string", "description": "Spielprojekt (Abschaltungen aus rui.project.json policy.disable)"}},
                      "required": ["path"]}},
     {"name": "rui_render", "description": "Vorschau-Bilder wie in Roblox (eigener, gegen Studio vermessener Renderer). "
-                                          "devices: desktop, laptop, tablet, phone, phone-small, iphone16pro oder 'WxH[-touch]'. "
-                                          "play=true zeigt Topbar/Insets, zones=true die CoreGui-Sperrzonen.",
+                                          "devices: desktop, laptop, tablet, phone, phone-small, iphone16pro, tv (Gamepad) oder 'WxH[-touch|-gamepad]'. "
+                                          "play=true zeigt Topbar/Insets, zones=true die CoreGui-Sperrzonen. "
+                                          "pseudo=true: Texte 40 % laenger, textScale: groessere Schrift (abgeschnittene Texte im log), "
+                                          "vision: Farbsehschwaeche-Filter.",
      "inputSchema": {"type": "object", "properties": {
          "path": S, "devices": {"type": "array", "items": S, "default": ["desktop", "phone"]},
          "theme": {"type": "string", "description": "id eines Theme-StyleSheets, z. B. theme-light"},
          "play": {"type": "boolean"}, "zones": {"type": "boolean"},
-         "press": {"type": "string", "description": "ids im Press-Zustand, kommagetrennt"}},
+         "press": {"type": "string", "description": "ids im Press-Zustand, kommagetrennt"},
+         "pseudo": {"type": "boolean"}, "textScale": {"type": "number", "minimum": 1, "maximum": 2},
+         "vision": {"enum": ["protanopia", "deuteranopia", "tritanopia"]}},
          "required": ["path"]}},
     {"name": "rui_assets", "description": "Bilder eines Dokuments: action status (Tabelle), generate (ohne yes nur Plan und Kosten; Kosten nur mit Zustimmung der Person), "
                                           "upload (Open Cloud, Sperrdatei im Spielprojekt into), moderation (Pruefstatus aktualisieren).",
@@ -68,11 +75,18 @@ TOOLS = [
                                                       "path": S, "into": S, "yes": {"type": "boolean"},
                                                       "only": {"type": "array", "items": S}},
                      "required": ["action"]}},
+    {"name": "rui_flow", "description": "Bildschirm-Fluss eines Spielprojekts (ui.flow.json, in rui.project.json unter flow): welche UIs es gibt (hud, page, modal, toast) und welches Signal welche UI oeffnet. "
+                                        "action check: Pruefung ueber alle Dateien (V15/W22). action export: Modul _Navigator schreiben (open, close, back, replace, toast). action map: Knoten und Pfeile.",
+     "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["check", "export", "map"]}, "project": S},
+                     "required": ["action", "project"]}},
     {"name": "rui_design", "description": "Design-Datei des Spiels (gemeinsame Tokens, Themes, Library-StyleSheets). action show: vor dem Bauen lesen und nur diese Tokens benutzen. "
                                           "action gallery: jede Komponente in jeder Variante und jedem Theme als Bild. action extract: Tokens/Themes eines Dokuments in eine Design-Datei ziehen und durch imports ersetzen (Datei vorhanden: wird ergaenzt).",
      "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["show", "extract", "gallery"]},
                                                       "path": S, "design": S, "into": S, "out": S},
                      "required": ["action", "path"]}},
+    {"name": "rui_critique", "description": "Selbstkritik nach dem Rendern: berechnet Schriftgroessen, Farben, Abweichungen vom 4-px-Raster, fast buendige Kanten, "
+                                            "Dichte pro Geraet und Groesse der wichtigsten Aktion. Dazu die feste Pruefliste fuer das Bild (jeden Punkt in einem Satz begruenden, hoechstens drei Runden).",
+     "inputSchema": {"type": "object", "properties": {"path": S}, "required": ["path"]}},
     {"name": "rui_matrix", "description": "Vorschau-Matrix: Geraete x Themes x Sprachen (normal, pseudo = +40 % Text) x Datenlagen (leer, normal, extrem) auf einer Seite. Zum Pruefen vor dem Fertigmelden.",
      "inputSchema": {"type": "object", "properties": {"path": S, "devices": {"type": "array", "items": S}, "themes": {"type": "array", "items": S},
                                                       "locales": {"type": "array", "items": S}, "scenarios": {"type": "array", "items": S}},
@@ -84,9 +98,9 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "description": "z. B. UIListLayout, FillDirection"},
                                                       "filter": {"type": "string", "description": "nur Properties, die das enthalten"}},
                      "required": ["name"]}},
-    {"name": "rui_export", "description": "Export: 'react-luau' (ModuleScripts, jsdotlua/react) oder 'instances' (Luau-Script, das in Studio native Instances anlegt). Nur wenn die Person es will. "
+    {"name": "rui_export", "description": "Export: 'react-luau' (ModuleScripts, jsdotlua/react) oder 'instances' (Luau-Script, das in Studio native Instances anlegt), 'luau' (reines Luau ohne Pakete, gleiche Schnittstelle), 'rbxm'/'rbxmx' (Modelldatei, braucht Lune). Nur wenn die Person es will. "
                                           "into = Pfad eines freigegebenen Spielprojekts (rui.project.json): schreibt direkt in dessen exportDir, nur geaenderte Dateien.",
-     "inputSchema": {"type": "object", "properties": {"path": S, "format": {"type": "string", "enum": ["react-luau", "instances"]},
+     "inputSchema": {"type": "object", "properties": {"path": S, "format": {"type": "string", "enum": ["react-luau", "luau", "instances", "rbxm", "rbxmx"]},
                                                       "into": {"type": "string", "description": "Spielprojekt (von der Person mit 'rui project add' freigegeben)"},
                                                       "debugIds": {"type": "boolean"},
                                                       "runtime": {"type": "string", "enum": ["embedded", "package"]}},
@@ -121,6 +135,17 @@ TOOLS = [
          "overwrite": {"type": "boolean", "default": False, "description": "vorhandenes Bild gleichen Namens ersetzen"},
          "seed": {"type": "integer"}},
          "required": ["name", "prompt"]}},
+    {"name": "rui_refs", "description": "Stil-Vorbilder aus der Referenz-Bibliothek roblox-ai (echte Roblox-Shops, Inventare, HUDs, Spiele, Creator-Posts). "
+                                        "NUR REFERENZ, NICHTS KOPIEREN: Stil ablesen und eigenes Design bauen; keine Ausschnitte, Icons, Logos, Figuren, Texte, kein 1:1-Layout. "
+                                        "action status (geholt?), search (query, z. B. 'pet shop dark'), view (bis 4 Pfade, Bilder zum Ansehen), palette (Farbanteile eines Bilds). "
+                                        "Fehlt die Bibliothek: die Person `python ai/rui.py refs fetch` ausfuehren lassen (oder action fetch).",
+     "inputSchema": {"type": "object", "properties": {
+         "action": {"type": "string", "enum": ["status", "fetch", "search", "view", "palette"]},
+         "query": S, "collection": {"type": "string", "enum": ["ui-styles", "game-refs", "x-refs", "thumbnails", "logos", "visual-refs"]},
+         "kind": {"type": "string", "enum": ["image", "game", "post"]},
+         "limit": {"type": "integer", "default": 10}, "offset": {"type": "integer", "default": 0},
+         "paths": {"type": "array", "items": S, "maxItems": 4}, "path": S},
+         "required": ["action"]}},
 ]
 
 
@@ -201,7 +226,7 @@ class Session:
         if name == "rui_read":
             return core.read(a["path"]), []
         if name == "rui_new":
-            r = core.new(a["name"], a.get("template") or "blank")
+            r = core.new(a["name"], a.get("template") or "blank", None, a.get("style"))
             core.live(self.thread(a), r["path"], note=f"Neues Dokument {r['path']}")
             return r, []
         if name == "rui_write":
@@ -216,7 +241,8 @@ class Session:
         if name == "rui_validate":
             return core.validate(a["path"], bool(a.get("policy")), a.get("into")), []
         if name == "rui_render":
-            r = core.render(a["path"], a.get("devices"), a.get("theme"), bool(a.get("play")), bool(a.get("zones")), a.get("press"))
+            r = core.render(a["path"], a.get("devices"), a.get("theme"), bool(a.get("play")), bool(a.get("zones")), a.get("press"),
+                            None, bool(a.get("pseudo")), a.get("textScale"), a.get("vision"))
             imgs = [{"type": "image", "data": core.image_b64(i["out"]), "mimeType": "image/png"} for i in r["images"]]
             return r, imgs
         if name == "rui_assets":
@@ -231,6 +257,10 @@ class Session:
             if act == "moderation":
                 return rui_assets.refresh_moderation(a["into"]), []
             raise core.RuiError("action: status, generate, upload, moderation")
+        if name == "rui_flow":
+            import rui_flow
+            fn = {"check": rui_flow.check, "export": rui_flow.export, "map": rui_flow.flow_map}[a["action"]]
+            return fn(a["project"]), []
         if name == "rui_design":
             import rui_design
             if a["action"] == "show":
@@ -241,6 +271,9 @@ class Session:
                 r = rui_design.gallery(a["path"])
                 return r, [{"type": "image", "data": core.image_b64(r["sheet"]), "mimeType": "image/png"}]
             raise core.RuiError("action: show, extract, gallery")
+        if name == "rui_critique":
+            import rui_critique
+            return rui_critique.critique(a["path"]), []
         if name == "rui_matrix":
             import rui_visual
             r = rui_visual.matrix(a["path"], a.get("devices"), a.get("themes"), a.get("locales"), a.get("scenarios"))
@@ -252,7 +285,7 @@ class Session:
         if name == "rui_lookup":
             return core.lookup(a["name"], a.get("filter")), []
         if name == "rui_export":
-            return core.export(a["path"], a.get("format") or "react-luau", into=a.get("into"),
+            return core.export(a["path"], a.get("format"), into=a.get("into"),
                                debug_ids=a.get("debugIds"), runtime=a.get("runtime")), []
         if name == "rui_studio":
             r = core.studio(a["action"], a.get("path"), a.get("target"))
@@ -263,6 +296,24 @@ class Session:
             return core.live(self.thread(a), a.get("path"), a.get("focus"), a.get("note"), bool(a.get("done"))), []
         if name == "rui_image":
             return image(a)
+        if name == "rui_refs":
+            import rui_refs
+            act = a["action"]
+            try:
+                if act == "status":
+                    return rui_refs.status(), []
+                if act == "fetch":
+                    return rui_refs.fetch(), []
+                if act == "search":
+                    return rui_refs.search(a["query"], a.get("collection"), a.get("kind"), a.get("limit") or 10, a.get("offset") or 0), []
+                if act == "view":
+                    r = rui_refs.view(a.get("paths") or [a["path"]])
+                    return r, [{"type": "image", "data": core.image_b64(i["out"]), "mimeType": "image/png"} for i in r["images"][:4]]
+                if act == "palette":
+                    return rui_refs.palette(a["path"]), []
+            except rui_refs.RefsError as e:
+                raise core.RuiError(str(e))
+            raise core.RuiError("action: status, fetch, search, view, palette")
         raise core.RuiError(f"Unbekanntes Tool {name}")
 
     def handle(self, msg):

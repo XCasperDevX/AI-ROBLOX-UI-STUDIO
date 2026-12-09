@@ -1,0 +1,805 @@
+{
+  "$schema": "../../schema/rui.design.schema.json",
+  "designVersion": 1,
+  "name": "fantasy-medieval",
+  "description": "Pergament, Holz und Gold, warme Farben. Fuer Fantasy und Mittelalter.",
+  "imageStyle": "hand-painted fantasy game icon, warm lighting, parchment and gold, painterly, transparent background",
+  "stylesheets": [
+    {
+      "id": "tokens",
+      "name": "Tokens",
+      "role": "tokens",
+      "tokens": {
+        "FontDisplay": {
+          "$type": "Font",
+          "family": "rbxasset://fonts/families/Oswald.json",
+          "weight": "SemiBold"
+        },
+        "FontBody": {
+          "$type": "Font",
+          "family": "rbxasset://fonts/families/Ubuntu.json",
+          "weight": "Medium"
+        },
+        "FontNumber": {
+          "$type": "Font",
+          "family": "rbxasset://fonts/families/Oswald.json",
+          "weight": "Bold"
+        },
+        "TextXL": 56,
+        "TextL": 36,
+        "TextM": 28,
+        "TextS": 24,
+        "Space1": {
+          "$type": "UDim",
+          "value": [
+            0,
+            4
+          ]
+        },
+        "Space2": {
+          "$type": "UDim",
+          "value": [
+            0,
+            8
+          ]
+        },
+        "Space3": {
+          "$type": "UDim",
+          "value": [
+            0,
+            12
+          ]
+        },
+        "Space4": {
+          "$type": "UDim",
+          "value": [
+            0,
+            16
+          ]
+        },
+        "Space6": {
+          "$type": "UDim",
+          "value": [
+            0,
+            24
+          ]
+        },
+        "RadiusS": {
+          "$type": "UDim",
+          "value": [
+            0,
+            4
+          ]
+        },
+        "RadiusM": {
+          "$type": "UDim",
+          "value": [
+            0,
+            8
+          ]
+        },
+        "RadiusL": {
+          "$type": "UDim",
+          "value": [
+            0,
+            12
+          ]
+        },
+        "RadiusPill": {
+          "$type": "UDim",
+          "value": [
+            1,
+            0
+          ]
+        },
+        "StrokePanel": 3,
+        "StrokeCard": 2,
+        "StrokeButton": 2,
+        "TextOutline": 1.5
+      }
+    },
+    {
+      "id": "theme-main",
+      "name": "ThemeMain",
+      "role": "theme",
+      "derives": [
+        {
+          "stylesheet": "tokens"
+        }
+      ],
+      "tokens": {
+        "Background": {
+          "$type": "Color3",
+          "value": "#2B1D12"
+        },
+        "Surface": {
+          "$type": "Color3",
+          "value": "#4A3220"
+        },
+        "SurfaceRaised": {
+          "$type": "Color3",
+          "value": "#6B4A2E"
+        },
+        "Primary": {
+          "$type": "Color3",
+          "value": "#8B5A16"
+        },
+        "PrimaryHover": {
+          "$type": "Color3",
+          "value": "#A0671A"
+        },
+        "OnPrimary": {
+          "$type": "Color3",
+          "value": "#FFF8E7"
+        },
+        "Secondary": {
+          "$type": "Color3",
+          "value": "#E9D8A6"
+        },
+        "OnSecondary": {
+          "$type": "Color3",
+          "value": "#3B2A1A"
+        },
+        "Accent": {
+          "$type": "Color3",
+          "value": "#F6E05E"
+        },
+        "OnAccent": {
+          "$type": "Color3",
+          "value": "#3B2A1A"
+        },
+        "TextPrimary": {
+          "$type": "Color3",
+          "value": "#FFF8E7"
+        },
+        "TextMuted": {
+          "$type": "Color3",
+          "value": "#E9D8A6"
+        },
+        "Outline": {
+          "$type": "Color3",
+          "value": "#1F140B"
+        },
+        "Success": {
+          "$type": "Color3",
+          "value": "#68A357"
+        },
+        "Danger": {
+          "$type": "Color3",
+          "value": "#C53030"
+        },
+        "Currency": {
+          "$type": "Color3",
+          "value": "#F6E05E"
+        },
+        "Scrim": {
+          "$type": "Color3",
+          "value": "#120C06"
+        }
+      }
+    },
+    {
+      "id": "library",
+      "name": "Library",
+      "role": "library",
+      "derives": [
+        {
+          "stylesheet": "tokens"
+        },
+        {
+          "activeTheme": true
+        }
+      ],
+      "rules": [
+        {
+          "id": "lib-panel",
+          "selector": ".Panel",
+          "properties": {
+            "BackgroundColor3": {
+              "$token": "Surface"
+            },
+            "BackgroundTransparency": 0,
+            "BorderSizePixel": 0
+          },
+          "rules": [
+            {
+              "id": "lib-panel-corner",
+              "selector": "::UICorner",
+              "properties": {
+                "CornerRadius": {
+                  "$token": "RadiusL"
+                }
+              }
+            },
+            {
+              "id": "lib-panel-stroke",
+              "selector": "::UIStroke",
+              "properties": {
+                "Color": {
+                  "$token": "Outline"
+                },
+                "Thickness": {
+                  "$token": "StrokePanel"
+                },
+                "ApplyStrokeMode": {
+                  "$type": "Enum",
+                  "enum": "ApplyStrokeMode",
+                  "value": "Border"
+                }
+              }
+            },
+            {
+              "id": "lib-panel-pad",
+              "selector": "::UIPadding",
+              "properties": {
+                "PaddingLeft": {
+                  "$token": "Space6"
+                },
+                "PaddingRight": {
+                  "$token": "Space6"
+                },
+                "PaddingTop": {
+                  "$token": "Space6"
+                },
+                "PaddingBottom": {
+                  "$token": "Space6"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "lib-card",
+          "selector": ".Card",
+          "properties": {
+            "BackgroundColor3": {
+              "$token": "SurfaceRaised"
+            },
+            "BackgroundTransparency": 0,
+            "BorderSizePixel": 0
+          },
+          "rules": [
+            {
+              "id": "lib-card-corner",
+              "selector": "::UICorner",
+              "properties": {
+                "CornerRadius": {
+                  "$token": "RadiusM"
+                }
+              }
+            },
+            {
+              "id": "lib-card-stroke",
+              "selector": "::UIStroke",
+              "properties": {
+                "Color": {
+                  "$token": "Outline"
+                },
+                "Thickness": {
+                  "$token": "StrokeCard"
+                },
+                "ApplyStrokeMode": {
+                  "$type": "Enum",
+                  "enum": "ApplyStrokeMode",
+                  "value": "Border"
+                }
+              }
+            },
+            {
+              "id": "lib-card-pad",
+              "selector": "::UIPadding",
+              "properties": {
+                "PaddingLeft": {
+                  "$token": "Space3"
+                },
+                "PaddingRight": {
+                  "$token": "Space3"
+                },
+                "PaddingTop": {
+                  "$token": "Space3"
+                },
+                "PaddingBottom": {
+                  "$token": "Space3"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "lib-card-btn",
+          "selector": "TextButton.Card",
+          "properties": {
+            "AutoButtonColor": false,
+            "Text": ""
+          }
+        },
+        {
+          "id": "lib-card-imgbtn",
+          "selector": "ImageButton.Card",
+          "properties": {
+            "AutoButtonColor": false
+          }
+        },
+        {
+          "id": "lib-stack",
+          "selector": ".Stack > UIListLayout",
+          "properties": {
+            "Padding": {
+              "$token": "Space3"
+            }
+          }
+        },
+        {
+          "id": "lib-safe",
+          "selector": ".SafeArea::UIPadding",
+          "properties": {
+            "PaddingLeft": {
+              "$token": "Space6"
+            },
+            "PaddingRight": {
+              "$token": "Space6"
+            },
+            "PaddingTop": {
+              "$token": "Space6"
+            },
+            "PaddingBottom": {
+              "$token": "Space6"
+            }
+          }
+        },
+        {
+          "id": "lib-safe-tv",
+          "selector": "@Gamepad >> .SafeArea::UIPadding",
+          "priority": 10,
+          "properties": {
+            "PaddingLeft": {
+              "$type": "UDim",
+              "value": [
+                0.05,
+                0
+              ]
+            },
+            "PaddingRight": {
+              "$type": "UDim",
+              "value": [
+                0.05,
+                0
+              ]
+            },
+            "PaddingTop": {
+              "$type": "UDim",
+              "value": [
+                0.05,
+                0
+              ]
+            },
+            "PaddingBottom": {
+              "$type": "UDim",
+              "value": [
+                0.05,
+                0
+              ]
+            }
+          }
+        },
+        {
+          "id": "lib-card-selected",
+          "selector": ".Card.Selected",
+          "priority": 5,
+          "rules": [
+            {
+              "id": "lib-card-selected-stroke",
+              "selector": "::UIStroke",
+              "priority": 5,
+              "properties": {
+                "Color": {
+                  "$token": "Accent"
+                },
+                "Thickness": 4
+              }
+            }
+          ]
+        },
+        {
+          "id": "lib-btn",
+          "selector": ".ButtonPrimary",
+          "properties": {
+            "BackgroundColor3": {
+              "$token": "Primary"
+            },
+            "BackgroundTransparency": 0,
+            "BorderSizePixel": 0,
+            "TextColor3": {
+              "$token": "OnPrimary"
+            },
+            "FontFace": {
+              "$token": "FontDisplay"
+            },
+            "TextSize": {
+              "$token": "TextM"
+            },
+            "AutoButtonColor": false
+          },
+          "rules": [
+            {
+              "id": "lib-btn-corner",
+              "selector": "::UICorner",
+              "properties": {
+                "CornerRadius": {
+                  "$token": "RadiusM"
+                }
+              }
+            },
+            {
+              "id": "lib-btn-stroke",
+              "selector": "::UIStroke",
+              "properties": {
+                "Color": {
+                  "$token": "Outline"
+                },
+                "Thickness": {
+                  "$token": "StrokeButton"
+                },
+                "ApplyStrokeMode": {
+                  "$type": "Enum",
+                  "enum": "ApplyStrokeMode",
+                  "value": "Border"
+                }
+              }
+            },
+            {
+              "id": "lib-btn-hover",
+              "selector": ":Hover",
+              "properties": {
+                "BackgroundColor3": {
+                  "$token": "PrimaryHover"
+                }
+              }
+            },
+            {
+              "id": "lib-btn-press",
+              "selector": ":Press::UIScale",
+              "properties": {
+                "Scale": 0.95
+              }
+            }
+          ]
+        },
+        {
+          "id": "lib-btn-danger",
+          "selector": ".ButtonPrimary.Danger",
+          "priority": 3,
+          "properties": {
+            "BackgroundColor3": {
+              "$token": "Danger"
+            }
+          }
+        },
+        {
+          "id": "lib-btn2",
+          "selector": ".ButtonSecondary",
+          "properties": {
+            "BackgroundColor3": {
+              "$token": "Secondary"
+            },
+            "BackgroundTransparency": 0,
+            "BorderSizePixel": 0,
+            "TextColor3": {
+              "$token": "OnSecondary"
+            },
+            "FontFace": {
+              "$token": "FontDisplay"
+            },
+            "TextSize": {
+              "$token": "TextM"
+            },
+            "AutoButtonColor": false
+          },
+          "rules": [
+            {
+              "id": "lib-btn2-corner",
+              "selector": "::UICorner",
+              "properties": {
+                "CornerRadius": {
+                  "$token": "RadiusM"
+                }
+              }
+            },
+            {
+              "id": "lib-btn2-stroke",
+              "selector": "::UIStroke",
+              "properties": {
+                "Color": {
+                  "$token": "Outline"
+                },
+                "Thickness": {
+                  "$token": "StrokeButton"
+                },
+                "ApplyStrokeMode": {
+                  "$type": "Enum",
+                  "enum": "ApplyStrokeMode",
+                  "value": "Border"
+                }
+              }
+            },
+            {
+              "id": "lib-btn2-press",
+              "selector": ":Press::UIScale",
+              "properties": {
+                "Scale": 0.95
+              }
+            }
+          ]
+        },
+        {
+          "id": "lib-icon-btn",
+          "selector": ".IconButton",
+          "properties": {
+            "BackgroundTransparency": 1,
+            "BorderSizePixel": 0,
+            "TextColor3": {
+              "$token": "TextPrimary"
+            },
+            "FontFace": {
+              "$token": "FontDisplay"
+            },
+            "TextSize": {
+              "$token": "TextL"
+            },
+            "AutoButtonColor": false
+          },
+          "rules": [
+            {
+              "id": "lib-icon-btn-hover",
+              "selector": ":Hover::UIScale",
+              "properties": {
+                "Scale": 1.08
+              }
+            }
+          ]
+        },
+        {
+          "id": "lib-title",
+          "selector": ".Title",
+          "properties": {
+            "BackgroundTransparency": 1,
+            "BorderSizePixel": 0,
+            "TextColor3": {
+              "$token": "TextPrimary"
+            },
+            "FontFace": {
+              "$token": "FontDisplay"
+            },
+            "TextSize": {
+              "$token": "TextXL"
+            }
+          },
+          "rules": [
+            {
+              "id": "lib-title-outline",
+              "selector": "::UIStroke",
+              "properties": {
+                "Color": {
+                  "$token": "Outline"
+                },
+                "Thickness": {
+                  "$token": "TextOutline"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "lib-heading",
+          "selector": ".Heading",
+          "properties": {
+            "BackgroundTransparency": 1,
+            "BorderSizePixel": 0,
+            "TextColor3": {
+              "$token": "TextPrimary"
+            },
+            "FontFace": {
+              "$token": "FontDisplay"
+            },
+            "TextSize": {
+              "$token": "TextL"
+            }
+          },
+          "rules": [
+            {
+              "id": "lib-heading-outline",
+              "selector": "::UIStroke",
+              "properties": {
+                "Color": {
+                  "$token": "Outline"
+                },
+                "Thickness": {
+                  "$token": "TextOutline"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "lib-body",
+          "selector": ".Body",
+          "properties": {
+            "BackgroundTransparency": 1,
+            "BorderSizePixel": 0,
+            "TextColor3": {
+              "$token": "TextPrimary"
+            },
+            "FontFace": {
+              "$token": "FontBody"
+            },
+            "TextSize": {
+              "$token": "TextM"
+            },
+            "TextWrapped": true
+          }
+        },
+        {
+          "id": "lib-small",
+          "selector": ".Small",
+          "properties": {
+            "BackgroundTransparency": 1,
+            "BorderSizePixel": 0,
+            "TextColor3": {
+              "$token": "TextMuted"
+            },
+            "FontFace": {
+              "$token": "FontBody"
+            },
+            "TextSize": {
+              "$token": "TextS"
+            }
+          }
+        },
+        {
+          "id": "lib-muted",
+          "selector": ".Muted",
+          "priority": 2,
+          "properties": {
+            "TextColor3": {
+              "$token": "TextMuted"
+            }
+          }
+        },
+        {
+          "id": "lib-number",
+          "selector": ".Number",
+          "properties": {
+            "BackgroundTransparency": 1,
+            "BorderSizePixel": 0,
+            "TextColor3": {
+              "$token": "Currency"
+            },
+            "FontFace": {
+              "$token": "FontNumber"
+            },
+            "TextSize": {
+              "$token": "TextM"
+            }
+          },
+          "rules": [
+            {
+              "id": "lib-number-outline",
+              "selector": "::UIStroke",
+              "properties": {
+                "Color": {
+                  "$token": "Outline"
+                },
+                "Thickness": {
+                  "$token": "TextOutline"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "lib-badge",
+          "selector": ".Badge",
+          "properties": {
+            "BackgroundColor3": {
+              "$token": "Accent"
+            },
+            "BackgroundTransparency": 0,
+            "BorderSizePixel": 0,
+            "TextColor3": {
+              "$token": "OnAccent"
+            },
+            "FontFace": {
+              "$token": "FontDisplay"
+            },
+            "TextSize": {
+              "$token": "TextS"
+            }
+          },
+          "rules": [
+            {
+              "id": "lib-badge-corner",
+              "selector": "::UICorner",
+              "properties": {
+                "CornerRadius": {
+                  "$token": "RadiusPill"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "lib-scrim",
+          "selector": ".Scrim",
+          "properties": {
+            "BackgroundColor3": {
+              "$token": "Scrim"
+            },
+            "BackgroundTransparency": 0.35,
+            "BorderSizePixel": 0
+          }
+        },
+        {
+          "id": "lib-track",
+          "selector": ".Track",
+          "properties": {
+            "BackgroundColor3": {
+              "$token": "Background"
+            },
+            "BackgroundTransparency": 0,
+            "BorderSizePixel": 0
+          },
+          "rules": [
+            {
+              "id": "lib-track-corner",
+              "selector": "::UICorner",
+              "properties": {
+                "CornerRadius": {
+                  "$token": "RadiusPill"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "lib-fill",
+          "selector": ".Fill",
+          "properties": {
+            "BackgroundColor3": {
+              "$token": "Accent"
+            },
+            "BackgroundTransparency": 0,
+            "BorderSizePixel": 0
+          },
+          "rules": [
+            {
+              "id": "lib-fill-corner",
+              "selector": "::UICorner",
+              "properties": {
+                "CornerRadius": {
+                  "$token": "RadiusPill"
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "lib-divider",
+          "selector": ".Divider",
+          "properties": {
+            "BackgroundColor3": {
+              "$token": "Outline"
+            },
+            "BackgroundTransparency": 0,
+            "BorderSizePixel": 0
+          }
+        }
+      ]
+    }
+  ],
+  "themes": {
+    "default": "theme-main",
+    "available": [
+      "theme-main"
+    ]
+  }
+}

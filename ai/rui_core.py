@@ -26,6 +26,7 @@ FEATURES = os.path.join(ROOT, "api-registry", "feature-status.json")
 DOCS_DIR = os.path.join(ROOT, "documents")
 OUT_DIR = os.path.join(ROOT, "out")
 TEMPLATES_DIR = os.path.join(HERE, "templates")
+STYLES_DIR = os.path.join(HERE, "styles")  # Stilrichtungen (Ausbaustufe 13), passen zu jeder Genre-Vorlage
 LIVE_DIR = os.path.join(ROOT, ".rui-live")
 STUDIO_DIR = os.path.join(ROOT, ".rui-studio")  # Befehle an das Studio-Plugin, siehe studio()
 
@@ -37,7 +38,9 @@ DEVICES = {
     "phone": {"w": 844, "h": 390, "input": "Touch"},
     "phone-small": {"w": 736, "h": 414, "input": "Touch"},
     "iphone16pro": {"w": 874, "h": 402, "input": "Touch"},
+    "tv": {"w": 1920, "h": 1080, "input": "Gamepad"},  # Stufe 12: Fernseher, Gamepad, aus 2-3 m
 }
+VISIONS = ("protanopia", "deuteranopia", "tritanopia")
 
 SKIP_DIRS = {".git", "node_modules", "out", "fixtures", "snapshots", ".venv", "__pycache__", ".rui-live", "v1"}
 
@@ -84,6 +87,14 @@ def _exporter():
     if "x" not in _cache:
         _cache["x"] = _module("rui_export_react_luau", os.path.join(ROOT, "export", "react-luau", "export_react_luau.py"))
     return _cache["x"]
+
+
+def _luau_exporter():
+    """Luau-Export ohne Pakete (Ausbaustufe 7), teilt sich das Modul des React-Exports."""
+    if "luau" not in _cache:
+        _exporter()
+        _cache["luau"] = _module("rui_export_luau", os.path.join(ROOT, "export", "luau", "export_luau.py"))
+    return _cache["luau"]
 
 
 def _registry():
@@ -173,7 +184,18 @@ def documents():
                     found.append({"path": rel(p), "name": m.get("name"), "description": m.get("description"),
                                   "example": base != DOCS_DIR})
     templates = sorted(fn[:-5] for fn in os.listdir(TEMPLATES_DIR) if fn.endswith(".json"))
-    return {"documents": found, "templates": templates + ["<pfad eines Beispiels>"]}
+    return {"documents": found, "templates": templates + ["<pfad eines Beispiels>"], "styles": styles()}
+
+
+def styles():
+    """Stilrichtungen: Name und Beschreibung (ai/styles/<name>.design.json)."""
+    out = []
+    if os.path.isdir(STYLES_DIR):
+        for fn in sorted(os.listdir(STYLES_DIR)):
+            if fn.endswith(".design.json"):
+                d = _load_json(os.path.join(STYLES_DIR, fn))
+                out.append({"name": fn[:-len(".design.json")], "description": d.get("description", "")})
+    return out
 
 
 def read(path):
@@ -181,7 +203,8 @@ def read(path):
     return {"path": rel(p), "document": _load_json(p)}
 
 
-def new(name, template="blank", path=None):
+def new(name, template="blank", path=None, style=None):
+    """Neues Dokument aus einer Vorlage. style: Stilrichtung aus ai/styles/ (nur Vorlagen mit imports, z. B. shop, hud)."""
     if template.endswith(".json") or "/" in template:
         src = resolve(template)
     else:
@@ -194,6 +217,17 @@ def new(name, template="blank", path=None):
     target = resolve(path, must_exist=False) if path else os.path.join(DOCS_DIR, slug(name) + ".json")
     if os.path.exists(target):
         raise RuiError(f"{rel(target)} gibt es schon. Anderen Namen waehlen oder rui_write verwenden.")
+    if style:
+        sp = os.path.join(STYLES_DIR, style + ".design.json")
+        if not os.path.exists(sp):
+            raise RuiError(f"Stil '{style}' gibt es nicht. Vorhanden: {', '.join(s['name'] for s in styles())}")
+        if not doc.get("imports"):
+            raise RuiError(f"Vorlage '{template}' bindet keinen Stil ein (imports fehlt). Stile passen zu: "
+                           + ", ".join(t for t in documents()["templates"] if t not in ("blank", "<pfad eines Beispiels>")))
+        doc["imports"] = [sp]
+    if doc.get("imports"):  # Pfade relativ zum neuen Dokument
+        doc["imports"] = [os.path.relpath(i if os.path.isabs(i) else os.path.normpath(os.path.join(os.path.dirname(src), i)),
+                                          os.path.dirname(target)).replace(os.sep, "/") for i in doc["imports"]]
     doc = {"$schema": os.path.relpath(SCHEMA, os.path.dirname(target)).replace(os.sep, "/"), **doc}
     _write_atomic(target, json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
     return {"path": rel(target), "template": template, **validate(rel(target))}
@@ -263,11 +297,16 @@ def _node():
     return exe
 
 
-def render(path, devices=None, theme=None, play=False, zones=False, press=None, out_dir=None):
-    """PNG pro Geraet. devices: Namen aus DEVICES oder 'WxH' (Zusatz '-touch' fuer Touch)."""
+def render(path, devices=None, theme=None, play=False, zones=False, press=None, out_dir=None,
+           pseudo=False, text_scale=None, vision=None):
+    """PNG pro Geraet. devices: Namen aus DEVICES oder 'WxH' (Zusatz '-touch' fuer Touch, '-gamepad' fuer Gamepad).
+    Stufe 12: pseudo = Texte 40 % laenger, text_scale = Schrift groesser (z. B. 1.3), vision = Farbsehschwaeche-Filter.
+    Abgeschnittene Texte stehen dann im log."""
+    if vision and vision not in VISIONS:
+        raise RuiError(f"vision: {vision} unbekannt. Bekannt: {', '.join(VISIONS)}")
     p = resolve(path)
     doc = _load_json(p)
-    if doc.get("imports"):
+    if doc.get("imports") or doc.get("effects"):
         doc, errs = _design().resolve(doc, p)
         if errs:
             raise RuiError("Design-Datei laesst sich nicht einbinden:\n  " + "\n  ".join(errs))
@@ -277,7 +316,8 @@ def render(path, devices=None, theme=None, play=False, zones=False, press=None, 
             json.dump(doc, f, ensure_ascii=False)
         try:
             res = render(merged_path, devices, theme, play, zones, press,
-                         out_dir or os.path.join(OUT_DIR, "render", slug(doc.get("meta", {}).get("name") or os.path.basename(p)[:-5])))
+                         out_dir or os.path.join(OUT_DIR, "render", slug(doc.get("meta", {}).get("name") or os.path.basename(p)[:-5])),
+                         pseudo, text_scale, vision)
         finally:
             os.unlink(merged_path)
         return res
@@ -291,14 +331,16 @@ def render(path, devices=None, theme=None, play=False, zones=False, press=None, 
         if d in DEVICES:
             s = dict(DEVICES[d])
         else:
-            m = re.fullmatch(r"(\d+)x(\d+)(-touch)?", d)
+            m = re.fullmatch(r"(\d+)x(\d+)(-touch|-gamepad)?", d)
             if not m:
-                raise RuiError(f"Unbekanntes Geraet '{d}'. Bekannt: {', '.join(DEVICES)} oder z. B. 1366x768, 800x360-touch")
+                raise RuiError(f"Unbekanntes Geraet '{d}'. Bekannt: {', '.join(DEVICES)} oder z. B. 1366x768, 800x360-touch, 1280x720-gamepad")
             s = {"w": int(m.group(1)), "h": int(m.group(2))}
             if m.group(3):
-                s["input"] = "Touch"
-        s.update({"device": d, "theme": theme, "play": play, "zones": zones, "press": press})
-        s["out"] = os.path.join(out, f"{d}{'-' + theme if theme else ''}.png")
+                s["input"] = "Touch" if m.group(3) == "-touch" else "Gamepad"
+        s.update({"device": d, "theme": theme, "play": play, "zones": zones, "press": press,
+                  "pseudo": bool(pseudo), "textScale": float(text_scale) if text_scale else None, "vision": vision})
+        extra = (("-pseudo" if pseudo else "") + (f"-text{float(text_scale):g}" if text_scale else "") + (f"-{vision}" if vision else ""))
+        s["out"] = os.path.join(out, f"{d}{'-' + theme if theme else ''}{extra}.png")
         shots.append(s)
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
         json.dump(shots, f)
@@ -447,7 +489,7 @@ def _project_doc_paths(root, cfg):
 
 # ---------------------------------------------------------------- Export
 
-def export(path, format="react-luau", out_dir=None, into=None, packages=None, asset_map=None, debug_ids=None,
+def export(path, format=None, out_dir=None, into=None, packages=None, asset_map=None, debug_ids=None,
            fail_on_contract_change=False, runtime=None):
     """Export. into=<Spielprojekt> schreibt direkt in dessen exportDir (rui.project.json) und nimmt
     packages, assetMap und debugIds von dort, ausser sie werden hier angegeben."""
@@ -464,8 +506,10 @@ def export(path, format="react-luau", out_dir=None, into=None, packages=None, as
             asset_map = os.path.join(root, cfg["assetMap"])
     else:
         out = resolve(out_dir, must_exist=False) if out_dir else os.path.join(OUT_DIR, "export", slug(name))
-    if format == "react-luau":
+    format = format or cfg.get("format") or "react-luau"
+    if format in ("react-luau", "luau"):
         x = _exporter()
+        target_mod = _luau_exporter() if format == "luau" else x
         opts = {"packages": packages or cfg.get("packages") or x.DEFAULT_PACKAGES,
                 "debug_ids": bool(cfg.get("debugIds")) if debug_ids is None else bool(debug_ids),
                 "runtime": runtime or cfg.get("runtime") or "embedded"}
@@ -483,10 +527,10 @@ def export(path, format="react-luau", out_dir=None, into=None, packages=None, as
             lock_map, lock_warns = rui_assets.asset_map(doc, root)
             opts["asset_map"] = {**lock_map, **opts.get("asset_map", {})}
         try:
-            module, files, warns = x.export_document(doc, _registry(), _load_json(SCHEMA), doc_path=p, **opts)
+            module, files, warns = target_mod.export_document(doc, _registry(), _load_json(SCHEMA), doc_path=p, **opts)
             _, design = x.resolve_design(doc, p)
             design_files = None
-            if design:
+            if design and format == "react-luau":
                 design_files, dwarns = x.export_design(design, _registry(), packages=opts["packages"], runtime=opts["runtime"])
                 warns = warns + dwarns
         except x.ExportError as e:
@@ -500,11 +544,20 @@ def export(path, format="react-luau", out_dir=None, into=None, packages=None, as
                 raise RuiError("Vertrag geaendert, nichts geschrieben:\n  " + "\n  ".join(contract["changes"]))
         res = x.write_export(target, files)
         res["instances"] = validate(rel(p)).get("instances")  # Exportbericht: Instanzzahl pro UI und Listeneintrag
+        res["performance"] = performance_report(module)
         if design_files:
             dres = x.write_export(os.path.join(out, x.DESIGN_MODULE), design_files)
             res["design"] = {"out": rel(os.path.join(out, x.DESIGN_MODULE)), **dres}
+        if into and cfg.get("flow"):
+            import rui_flow  # Ausbaustufe 10: Navigator neben den UIs aktuell halten
+            try:
+                res["navigator"] = rui_flow.export(into)
+            except RuiError as e:
+                warns = warns + [f"Navigator nicht geschrieben: {e}"]
         return {"format": format, "out": rel(target), "files": sorted(files), **res, "contract": contract, "warnings": warns + lock_warns,
-                "hint": "Ordner als ModuleScript-Baum nach Roblox bringen (Rojo oder Studio). Braucht jsdotlua/react 17, siehe export/react-luau/README.md."
+                "hint": ("Ordner als ModuleScript-Baum nach Roblox bringen (Rojo oder Studio). Braucht jsdotlua/react 17, siehe export/react-luau/README.md."
+                         if format == "react-luau" else
+                         "Ordner als ModuleScript-Baum nach Roblox bringen (Rojo oder Studio). Reines Luau, keine Pakete noetig; gleiche Schnittstelle wie der React-Export.")
                         if not into else "Liegt im Spielprojekt; ein laufendes rojo serve uebernimmt nur die geaenderten Dateien."}
     if format == "instances":
         res = validate(rel(p))
@@ -516,7 +569,66 @@ def export(path, format="react-luau", out_dir=None, into=None, packages=None, as
         _write_atomic(target, script)
         return {"format": format, "out": rel(target), "bytes": len(script.encode()),
                 "hint": "In Roblox Studio einmal ausfuehren (Befehlszeile, Script mit Run, oder per Roblox-Studio-MCP execute_luau). Legt ScreenGuis in StarterGui und StyleSheets in ReplicatedStorage an. Nur in einer Test-Place."}
-    raise RuiError("format muss 'react-luau' oder 'instances' sein")
+    if format in ("rbxm", "rbxmx"):
+        res = validate(rel(p))
+        if not res["ok"]:
+            raise RuiError("Dokument ist nicht gueltig:\n  " + "\n  ".join(res["errors"]))
+        doc, _ = load_resolved(p)
+        target = os.path.join(out, f"{slug(name)}.{format}")
+        built = build_model(doc, target)
+        return {"format": format, "out": rel(target), "bytes": os.path.getsize(target), "instances": built.get("instances"),
+                "warnings": built.get("log", []),
+                "hint": "Modelldatei: in Roblox Studio per Rechtsklick > Insert from File einfuegen oder mit Rojo einbinden. "
+                        "Enthaelt die ScreenGui(s) und den Ordner <Name>_Styles; den Ordner nach ReplicatedStorage legen."}
+    raise RuiError("format muss 'react-luau', 'luau', 'instances', 'rbxm' oder 'rbxmx' sein")
+
+
+def performance_report(module):
+    """Ausbaustufe 6: Messwerte aus Studio (e2e/studio/perf-react.luau -> e2e/fixtures/perf/<Modul>.json)."""
+    path = os.path.join(ROOT, "e2e", "fixtures", "perf", f"{module}.json")
+    if not os.path.exists(path):
+        return {"measured": False,
+                "hint": "Noch nicht in Studio gemessen: e2e/studio/perf-react.luau ausfuehren und als "
+                        f"e2e/fixtures/perf/{module}.json speichern (Aufbauzeit, Zeit pro Aenderung, Instanzzahl)."}
+    data = _load_json(path)
+    keys = ("mountMs", "patchMs", "instances", "rowRendersOnPatch", "bigList", "measuredAt")
+    return {"measured": True, **{k: data[k] for k in keys if k in data}}
+
+
+def lune_path():
+    """Pfad zu Lune (github.com/lune-org/lune), sonst None. Reihenfolge: $LUNE, PATH, ~/.cargo/bin, ~/.rokit/bin."""
+    import shutil
+    cand = [os.environ.get("LUNE"), shutil.which("lune")]
+    home = os.path.expanduser("~")
+    cand += [os.path.join(home, ".cargo", "bin", "lune"), os.path.join(home, ".rokit", "bin", "lune")]
+    for c in cand:
+        for x in ([c, c + ".exe"] if c else []):
+            if os.path.isfile(x) and os.access(x, os.X_OK):
+                return x
+    return None
+
+
+def build_model(doc, target):
+    """Aufgeloestes Dokument -> .rbxm/.rbxmx ueber Lune (tools/lune/build_rbxm.luau)."""
+    import subprocess
+    import tempfile
+    lune = lune_path()
+    if not lune:
+        raise RuiError("Lune fehlt (gebraucht fuer .rbxm). Installieren: `rokit add lune-org/lune` oder "
+                       "`cargo install lune --locked`, siehe https://lune-org.github.io/docs")
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False)
+        tmp = f.name
+    try:
+        r = subprocess.run([lune, "run", os.path.join("tools", "lune", "build_rbxm.luau"), tmp, os.path.abspath(target)],
+                           cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=120)
+    finally:
+        os.unlink(tmp)
+    if r.returncode != 0:
+        raise RuiError("Lune-Build fehlgeschlagen:\n" + (r.stderr or r.stdout).strip()[-2000:])
+    last = [l for l in r.stdout.splitlines() if l.strip().startswith("{")]
+    return json.loads(last[-1]) if last else {}
 
 
 def remove(name, into):
@@ -628,7 +740,7 @@ def watch_step(project, state):
             events.append({"doc": rel(p), "ok": False, "errors": v["errors"], "note": "letzter gueltiger Export bleibt stehen"})
             continue
         try:
-            r = export(p, "react-luau", into=root)
+            r = export(p, None, into=root)
         except RuiError as e:
             events.append({"doc": rel(p), "ok": False, "error": str(e)})
             continue

@@ -4,7 +4,8 @@
 //   node ai/render.js <dokument.json> <shots.json>
 //
 // shots.json: [{ "out": "x.png", "w": 1920, "h": 1080, "theme": "theme-light", "input": "Touch",
-//                "play": true, "zones": true, "press": "buy-btn" }, ...]
+//                "play": true, "zones": true, "press": "buy-btn",
+//                "pseudo": true, "textScale": 1.3, "vision": "deuteranopia" }, ...]
 // Ausgabe (stdout): JSON mit Renderer-Hinweisen und aktiven StyleQueries pro Bild.
 //
 // Braucht playwright-core (e2e/node_modules oder global) und Chrome/Chromium
@@ -90,6 +91,9 @@ function fileUrl(p) { return url.pathToFileURL(p).href; }
       if (s.press) q.set("press", s.press);
       // Bilder mit relativem Pfad (source.file) liegen neben dem Dokument
       q.set("assets", fileUrl(path.dirname(path.resolve(docPath))) + "/");
+      if (s.pseudo) q.set("pseudo", "1");
+      if (s.textScale) q.set("textScale", String(s.textScale));
+      if (s.vision) q.set("vision", s.vision);
       const page = await browser.newPage({ viewport: { width: s.w, height: s.h }, deviceScaleFactor: 1 });
       const errors = [];
       page.on("pageerror", (e) => errors.push(String(e.message || e)));

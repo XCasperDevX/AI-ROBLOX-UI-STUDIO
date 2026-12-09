@@ -1,0 +1,717 @@
+{
+  "$schema": "../../schema/roblox-ui-document.schema.json",
+  "schemaVersion": 2,
+  "target": "roblox",
+  "meta": {
+    "name": "DailyRewardUI",
+    "description": "Genre-Vorlage taegliche Belohnung: sieben Tage, heutiger Tag hervorgehoben, Abholen-Knopf.",
+    "generator": "swissui-studio/templates",
+    "defaultLocale": "de-ch",
+    "designViewport": {
+      "$type": "Vector2",
+      "value": [
+        1920,
+        1080
+      ]
+    }
+  },
+  "imports": [
+    "../styles/cartoon-simulator.design.json"
+  ],
+  "brief": {
+    "purpose": "Taegliche Belohnung zeigen und abholen lassen",
+    "primaryAction": "claim-btn",
+    "inputs": [
+      "days",
+      "streak"
+    ],
+    "signals": [
+      "ClaimRequested",
+      "Closed"
+    ],
+    "devices": [
+      "desktop",
+      "phone",
+      "console"
+    ]
+  },
+  "stylesheets": [
+    {
+      "id": "design",
+      "name": "Design",
+      "role": "design",
+      "derives": [
+        {
+          "stylesheet": "tokens"
+        },
+        {
+          "activeTheme": true
+        },
+        {
+          "stylesheet": "library"
+        }
+      ],
+      "rules": [
+        {
+          "id": "daily-size",
+          "selector": ".DailyPanel",
+          "properties": {
+            "Size": {
+              "$type": "UDim2",
+              "value": [
+                0.6,
+                0,
+                0.62,
+                0
+              ]
+            }
+          }
+        },
+        {
+          "id": "daily-touch",
+          "selector": "@Touch >> .DailyPanel",
+          "priority": 10,
+          "properties": {
+            "Size": {
+              "$type": "UDim2",
+              "value": [
+                0.94,
+                0,
+                0.9,
+                0
+              ]
+            }
+          }
+        },
+        {
+          "id": "daily-row",
+          "selector": ".DayRow > UIGridLayout",
+          "properties": {
+            "CellSize": {
+              "$type": "UDim2",
+              "value": [
+                0.1428,
+                -12,
+                1,
+                0
+              ]
+            },
+            "CellPadding": {
+              "$type": "UDim2",
+              "value": [
+                0,
+                12,
+                0,
+                0
+              ]
+            }
+          }
+        },
+        {
+          "id": "day-today",
+          "selector": ".Card.today",
+          "priority": 5,
+          "rules": [
+            {
+              "id": "day-today-stroke",
+              "selector": "::UIStroke",
+              "priority": 5,
+              "properties": {
+                "Color": {
+                  "$token": "Accent"
+                },
+                "Thickness": 4
+              }
+            }
+          ]
+        },
+        {
+          "id": "day-claimed",
+          "selector": ".Card.claimed",
+          "priority": 5,
+          "properties": {
+            "BackgroundTransparency": 0.45
+          }
+        }
+      ]
+    }
+  ],
+  "state": {
+    "variables": {
+      "dailyOpen": {
+        "type": "boolean",
+        "default": true,
+        "source": "local"
+      },
+      "streak": {
+        "type": "number",
+        "default": 1,
+        "source": "external",
+        "mock": 3
+      },
+      "days": {
+        "type": "list",
+        "source": "external",
+        "itemShape": {
+          "id": "string",
+          "label": "string",
+          "amount": "string",
+          "state": "string"
+        },
+        "mock": [
+          {
+            "id": "d1",
+            "label": "Tag 1",
+            "amount": "100",
+            "state": "claimed"
+          },
+          {
+            "id": "d2",
+            "label": "Tag 2",
+            "amount": "150",
+            "state": "claimed"
+          },
+          {
+            "id": "d3",
+            "label": "Tag 3",
+            "amount": "200",
+            "state": "today"
+          },
+          {
+            "id": "d4",
+            "label": "Tag 4",
+            "amount": "300",
+            "state": "locked"
+          },
+          {
+            "id": "d5",
+            "label": "Tag 5",
+            "amount": "400",
+            "state": "locked"
+          },
+          {
+            "id": "d6",
+            "label": "Tag 6",
+            "amount": "600",
+            "state": "locked"
+          },
+          {
+            "id": "d7",
+            "label": "Tag 7",
+            "amount": "1000",
+            "state": "locked"
+          }
+        ]
+      }
+    }
+  },
+  "signals": {
+    "ClaimRequested": {},
+    "Closed": {}
+  },
+  "actions": [
+    {
+      "id": "close",
+      "kind": "setState",
+      "variable": "dailyOpen",
+      "value": false
+    },
+    {
+      "id": "report-close",
+      "kind": "fireSignal",
+      "signal": "Closed"
+    },
+    {
+      "id": "claim",
+      "kind": "fireSignal",
+      "signal": "ClaimRequested"
+    }
+  ],
+  "services": {
+    "GuiService": {
+      "TouchControlsEnabled": {
+        "$state": "dailyOpen",
+        "map": {
+          "cases": [
+            {
+              "when": true,
+              "value": false
+            }
+          ],
+          "default": true
+        }
+      }
+    }
+  },
+  "gamepad": {
+    "start": "claim-btn"
+  },
+  "effects": [
+    {
+      "effect": "pop",
+      "target": "daily-panel",
+      "trigger": "mount"
+    },
+    {
+      "effect": "press",
+      "target": "claim-btn"
+    },
+    {
+      "effect": "shine",
+      "target": "claim-btn"
+    }
+  ],
+  "screens": [
+    {
+      "id": "scrim-gui",
+      "className": "ScreenGui",
+      "name": "Backdrop",
+      "styleLink": "design",
+      "properties": {
+        "ResetOnSpawn": false,
+        "ScreenInsets": {
+          "$type": "Enum",
+          "enum": "ScreenInsets",
+          "value": "None"
+        },
+        "IgnoreGuiInset": true,
+        "DisplayOrder": 0,
+        "Enabled": {
+          "$state": "dailyOpen"
+        }
+      },
+      "children": [
+        {
+          "id": "scrim",
+          "className": "Frame",
+          "name": "Scrim",
+          "tags": [
+            "Scrim"
+          ],
+          "properties": {
+            "Size": {
+              "$type": "UDim2",
+              "value": [
+                1,
+                0,
+                1,
+                0
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "daily-gui",
+      "className": "ScreenGui",
+      "name": "DailyRewardUI",
+      "styleLink": "design",
+      "properties": {
+        "ResetOnSpawn": false,
+        "ZIndexBehavior": {
+          "$type": "Enum",
+          "enum": "ZIndexBehavior",
+          "value": "Sibling"
+        },
+        "ScreenInsets": {
+          "$type": "Enum",
+          "enum": "ScreenInsets",
+          "value": "CoreUISafeInsets"
+        },
+        "DisplayOrder": 1,
+        "Enabled": {
+          "$state": "dailyOpen"
+        }
+      },
+      "children": [
+        {
+          "id": "daily-gui-q-touch",
+          "className": "StyleQuery",
+          "name": "Touch",
+          "conditions": {
+            "PreferredInput": {
+              "$type": "Enum",
+              "enum": "PreferredInput",
+              "value": "Touch"
+            }
+          }
+        },
+        {
+          "id": "daily-gui-q-gamepad",
+          "className": "StyleQuery",
+          "name": "Gamepad",
+          "conditions": {
+            "PreferredInput": {
+              "$type": "Enum",
+              "enum": "PreferredInput",
+              "value": "Gamepad"
+            }
+          }
+        },
+        {
+          "id": "daily-panel",
+          "className": "Frame",
+          "name": "Panel",
+          "tags": [
+            "Panel",
+            "DailyPanel"
+          ],
+          "properties": {
+            "Position": {
+              "$type": "UDim2",
+              "value": [
+                0.5,
+                0,
+                0.5,
+                0
+              ]
+            },
+            "AnchorPoint": {
+              "$type": "Vector2",
+              "value": [
+                0.5,
+                0.5
+              ]
+            }
+          },
+          "children": [
+            {
+              "id": "daily-limit",
+              "className": "UISizeConstraint",
+              "name": "SizeLimit",
+              "properties": {
+                "MaxSize": {
+                  "$type": "Vector2",
+                  "value": [
+                    1200,
+                    640
+                  ]
+                }
+              }
+            },
+            {
+              "id": "daily-title",
+              "className": "TextLabel",
+              "name": "Title",
+              "tags": [
+                "Heading"
+              ],
+              "properties": {
+                "Text": "Taegliche Belohnung",
+                "Size": {
+                  "$type": "UDim2",
+                  "value": [
+                    1,
+                    -72,
+                    0,
+                    48
+                  ]
+                },
+                "TextXAlignment": {
+                  "$type": "Enum",
+                  "enum": "TextXAlignment",
+                  "value": "Left"
+                }
+              }
+            },
+            {
+              "id": "daily-streak",
+              "className": "TextLabel",
+              "name": "Streak",
+              "tags": [
+                "Small"
+              ],
+              "properties": {
+                "Text": {
+                  "$state": "streak",
+                  "format": "Serie: {value} Tage"
+                },
+                "Size": {
+                  "$type": "UDim2",
+                  "value": [
+                    1,
+                    0,
+                    0,
+                    32
+                  ]
+                },
+                "Position": {
+                  "$type": "UDim2",
+                  "value": [
+                    0,
+                    0,
+                    0,
+                    52
+                  ]
+                },
+                "TextXAlignment": {
+                  "$type": "Enum",
+                  "enum": "TextXAlignment",
+                  "value": "Left"
+                }
+              }
+            },
+            {
+              "id": "close-btn",
+              "className": "TextButton",
+              "name": "CloseButton",
+              "tags": [
+                "IconButton"
+              ],
+              "properties": {
+                "Text": "X",
+                "Size": {
+                  "$type": "UDim2",
+                  "value": [
+                    0,
+                    56,
+                    0,
+                    56
+                  ]
+                },
+                "Position": {
+                  "$type": "UDim2",
+                  "value": [
+                    1,
+                    -20,
+                    0,
+                    20
+                  ]
+                },
+                "AnchorPoint": {
+                  "$type": "Vector2",
+                  "value": [
+                    0.5,
+                    0.5
+                  ]
+                }
+              },
+              "events": {
+                "Activated": [
+                  "close",
+                  "report-close"
+                ]
+              }
+            },
+            {
+              "id": "day-row",
+              "className": "Frame",
+              "name": "Days",
+              "tags": [
+                "DayRow"
+              ],
+              "properties": {
+                "Position": {
+                  "$type": "UDim2",
+                  "value": [
+                    0,
+                    0,
+                    0,
+                    100
+                  ]
+                },
+                "Size": {
+                  "$type": "UDim2",
+                  "value": [
+                    1,
+                    0,
+                    1,
+                    -196
+                  ]
+                },
+                "BackgroundTransparency": 1
+              },
+              "children": [
+                {
+                  "id": "day-layout",
+                  "className": "UIGridLayout",
+                  "name": "UIGridLayout",
+                  "properties": {
+                    "SortOrder": {
+                      "$type": "Enum",
+                      "enum": "SortOrder",
+                      "value": "LayoutOrder"
+                    }
+                  }
+                },
+                {
+                  "id": "day-card",
+                  "className": "Frame",
+                  "name": "Day",
+                  "tags": [
+                    "Card",
+                    {
+                      "$state": "day.state"
+                    }
+                  ],
+                  "repeat": {
+                    "$state": "days",
+                    "as": "day",
+                    "key": "id"
+                  },
+                  "children": [
+                    {
+                      "id": "day-label",
+                      "className": "TextLabel",
+                      "name": "Label",
+                      "tags": [
+                        "Small"
+                      ],
+                      "properties": {
+                        "Text": {
+                          "$state": "day.label"
+                        },
+                        "Size": {
+                          "$type": "UDim2",
+                          "value": [
+                            1,
+                            0,
+                            0,
+                            32
+                          ]
+                        },
+                        "Position": {
+                          "$type": "UDim2",
+                          "value": [
+                            0,
+                            0,
+                            0,
+                            8
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "id": "day-amount",
+                      "className": "TextLabel",
+                      "name": "Amount",
+                      "tags": [
+                        "Number"
+                      ],
+                      "properties": {
+                        "Text": {
+                          "$state": "day.amount"
+                        },
+                        "Size": {
+                          "$type": "UDim2",
+                          "value": [
+                            1,
+                            0,
+                            0,
+                            40
+                          ]
+                        },
+                        "Position": {
+                          "$type": "UDim2",
+                          "value": [
+                            0,
+                            0,
+                            0.5,
+                            0
+                          ]
+                        },
+                        "AnchorPoint": {
+                          "$type": "Vector2",
+                          "value": [
+                            0,
+                            0.5
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "id": "day-state",
+                      "className": "TextLabel",
+                      "name": "State",
+                      "tags": [
+                        "Small"
+                      ],
+                      "properties": {
+                        "Text": {
+                          "$state": "day.state",
+                          "map": {
+                            "cases": [
+                              {
+                                "when": "claimed",
+                                "value": "OK"
+                              },
+                              {
+                                "when": "today",
+                                "value": "Heute"
+                              }
+                            ],
+                            "default": ""
+                          }
+                        },
+                        "Size": {
+                          "$type": "UDim2",
+                          "value": [
+                            1,
+                            0,
+                            0,
+                            32
+                          ]
+                        },
+                        "Position": {
+                          "$type": "UDim2",
+                          "value": [
+                            0,
+                            0,
+                            1,
+                            -40
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "claim-btn",
+              "className": "TextButton",
+              "name": "ClaimButton",
+              "tags": [
+                "ButtonPrimary"
+              ],
+              "properties": {
+                "Text": "Abholen",
+                "Size": {
+                  "$type": "UDim2",
+                  "value": [
+                    0,
+                    320,
+                    0,
+                    72
+                  ]
+                },
+                "Position": {
+                  "$type": "UDim2",
+                  "value": [
+                    0.5,
+                    0,
+                    1,
+                    -36
+                  ]
+                },
+                "AnchorPoint": {
+                  "$type": "Vector2",
+                  "value": [
+                    0.5,
+                    0.5
+                  ]
+                }
+              },
+              "events": {
+                "Activated": [
+                  "claim"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

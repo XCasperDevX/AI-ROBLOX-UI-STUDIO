@@ -9,12 +9,14 @@ Du baust **native Roblox-UIs**, keine Webseiten. Du schreibst dafür ein **Roblo
 | 1. Diese Anleitung lesen | `rui_guide` | `python ai/rui.py guide` |
 | 2. Vorhandenes ansehen | `rui_documents`, `rui_read` | `python ai/rui.py docs` |
 | 2b. Hat das Spiel eine Design-Datei (`design/*.design.json`, `imports` in anderen Dokumenten)? Dann zuerst lesen und **nur deren Tokens und Themes** benutzen; neues Dokument mit `"imports": [...]` anlegen. Gibt es dort `components` (Knopf, Währungsanzeige, Item-Karte …), **diese benutzen** statt den Teilbaum neu zu bauen: Knoten mit `"component": {"name": "PrimaryButton", "variant": "danger", "props": {...}}`. Neue Tokens oder eine neue Komponente nur als eigener, benannter Schritt in der Design-Datei, danach `rui_design gallery` ansehen | `rui_design` `show` | `python ai/rui.py design show <dok\|design>` |
-| 3. Anlegen (oder bestehendes Dokument nehmen) | `rui_new` (Vorlage `blank` oder Pfad eines Beispiels) | `python ai/rui.py new <Name>` |
+| 2c. Hat das Spiel eine Fluss-Datei (`ui.flow.json`)? Neue UIs dort eintragen (Art `hud`, `page`, `modal`, `toast`) und Öffnen/Schliessen über Signale beschreiben (`"transitions": [{"from": "HUD", "signal": "OpenShop", "open": "ShopUI"}]`), nicht im Spielcode. Danach prüfen | `rui_flow` `check` | `python ai/rui.py flow check <Spielprojekt>` |
+| 2c. Kurzbrief ins Dokument schreiben, bevor das Layout entsteht: `brief` mit `purpose`, `primaryAction` (id), `inputs` (externe Variablen), `signals`, `devices`. Der Validator prüft ihn gegen Variablen und Signale | | |
+| 3. Anlegen (oder bestehendes Dokument nehmen). Gibt es keine Design-Datei, von einer **Genre-Vorlage** (`shop`, `hud`, `daily-reward`, `settings`) mit einer **Stilrichtung** starten statt von `blank`; Stile auflisten mit `rui styles` | `rui_new` (`template`, `style`) | `python ai/rui.py new <Name> --template shop --style anime-rpg` |
 | 4. Live melden, damit die Person zusieht | `rui_live` (macht `rui_new/write/patch` automatisch) | `python ai/rui.py live <dok> --thread "<deine KI>: <Aufgabe>" --note "..."` |
 | 5. Bauen: kleine Änderungen per id, grosse als ganzes Dokument | `rui_patch` / `rui_write` | `python ai/rui.py patch <dok> '<ops>'` oder Datei direkt bearbeiten |
 | 6. Prüfen, bis **0 Fehler** | Antwort von `rui_patch/write`, sonst `rui_validate` | `python ai/rui.py validate <dok>` |
 | 7. Ansehen: mindestens `desktop` und `phone`, bei Themes auch das zweite Theme | `rui_render` | `python ai/rui.py render <dok> --devices desktop,phone` (PNG unter `out/render/`) |
-| 8. Selbstkritik: Bilder anschauen, Mängel beheben, zurück zu 5 | | |
+| 8. Selbstkritik: erst rechnen lassen, dann die Prüfliste am Bild durchgehen (jeden Punkt in einem Satz begründen), Mängel beheben, zurück zu 5. Höchstens drei Runden | `rui_critique` | `python ai/rui.py critique <dok>` |
 | 8b. Vor dem Fertigmelden alle Lagen ansehen: leere und extreme Daten, Pseudo-Sprache (+40 % Text), alle Themes | `rui_matrix` | `python ai/rui.py matrix <dok>` (Seite unter `out/matrix/`) |
 | 8c. Bei Änderungen an einem bestehenden Dokument: was hat sich sichtbar geändert? | `rui_diff` | `python ai/rui.py diff <dok>` (gegen den letzten Git-Stand) |
 | 8d. Bilder: erzeugen (zeigt ohne `--yes` nur Plan und Kosten), zu Roblox hochladen, Moderation prüfen | `rui_assets` (`status`, `generate`, `upload`, `moderation`) | `python ai/rui.py assets status <dok> --into <projekt>`, `assets generate <dok>`, `assets upload <dok> --into <projekt>` |
@@ -29,6 +31,29 @@ Du baust **native Roblox-UIs**, keine Webseiten. Du schreibst dafür ein **Roblo
 - Roblox Studio: Instances-Export nur in einer leeren Test-Place ausführen, nie in einem echten Spiel der Person, ausser sie sagt es ausdrücklich.
 - Studio-Plugin (`studio-plugin/`): `rui_studio import` baut das Dokument in Studio auf, Live-Sync hält es danach bei jeder Änderung aktuell. `measure` liefert echte Studio-Werte (AbsolutePosition/Size, TextBounds) je `rui_id`. Hat die Person in Studio etwas verschoben oder umgefärbt, holt `rui_studio push` das als Patch ins Dokument. Import/Entfernen gehen nur in ungespeicherten Places oder in Places, die die Person im Plugin freigegeben hat; meldet das Plugin „nicht freigegeben“, die Person fragen, nicht umgehen.
 
+## Wissen und Referenzen
+
+- **Praxis-Lektionen** (Engine-Fallen, Gestaltung, HUD/Mobile, Texte, Zahlen): `ai/knowledge/roblox-ui-lektionen.md`.
+  Vor grösseren UIs lesen. Die gemessenen Fallen meldet der Validator als W14 und W15.
+- **Farben wählen**: eine Grundfarbe, eine Akzentfarbe nach einer Harmonie (komplementär für die Hauptaktion,
+  analog für ruhige Flächen, triadisch sparsam), Rest neutral; dunkle Flächen in weichem Schwarz (#121212, #191919).
+  Gestaltungs-Tipps prüft der Validator als W16 (verschachtelte Ecken), W17 (Padding), W18 (UIAspectRatioConstraint),
+  W19 (Farbanzahl), W20 (reines Schwarz).
+- **Icons**: zuerst die offenen Sets (Lucide, Bootstrap, Phosphor, Material Symbols, Lizenzen in `CREDITS.md`):
+  `python ai/rui.py icons search <wort>`, dann `icons png <set>/<stil>/<name> --size 256 --color #RRGGBB`.
+  Ein Set pro UI, nicht mischen. Nie Icons aus Flaticon/Freepik oder Community-Packs ins Repo.
+- **Gamepad und Fernseher** (Ausbaustufe 12): `gamepad.start` auf die Hauptaktion setzen, Tasten-Hinweise mit
+  `$keyHint`, W24 bis W27 beachten. Vor dem Fertigmelden einmal `tv` und `--pseudo` rendern, abgeschnittene Texte
+  beheben. Prüfliste: `docs/barrierefreiheit.md`.
+- **Spielgefühl** (Ausbaustufe 11): statt eigener Animationen `effects[]` nutzen (`press` auf Hauptknöpfen,
+  `pop` beim Öffnen, `shine` auf Kaufen-Knopf, `shake` bei Fehlern), Zahlen mit `countUp`, Töne mit `playSound`
+  (Ton-Satz `sounds` der Design-Datei). Animationen vor weiteren Actions kürzer als 400 ms halten (W23).
+- **Effekte** (Glow, Sonnenstrahlen, Funkeln, Ring, Speedlines, Halbton, Schimmer): eigene Texturen in `assets/fx/`
+  (weiss auf transparent, mit ImageColor3 einfärben). Neue zeichnet `python assets/tools/ui_fx.py`.
+- **Lokale Referenz-Sammlung** der Person (`refs/sammlung/`, nur Referenz): `python ai/rui.py sammlung list
+  [--kategorie effekte] [--tag sunburst]`, Testbilder mit `sammlung testbild <id>`. Nichts daraus in Dokumente,
+  Assets oder Exporte übernehmen (ausser `nutzung: frei`). Anleitung: `docs/referenz-sammlung.md`.
+
 ## Aufbau des Dokuments
 
 ```text
@@ -42,7 +67,7 @@ Du baust **native Roblox-UIs**, keine Webseiten. Du schreibst dafür ein **Roblo
   "screens": [ ScreenGui, ... ] }        // oder "root": ein ScreenGui
 ```
 
-**Knoten:** `{ "id", "className", "name", "tags": [..], "properties": {..}, "children": [..], "events": { "Activated": ["action-id"] }, "repeat": { "$state": "items", "as": "item" } }`. `id` ist eindeutig (kebab-case), `name` ist der Roblox-Name.
+**Knoten:** `{ "id", "className", "name", "tags": [..], "properties": {..}, "children": [..], "events": { "Activated": ["action-id"] }, "repeat": { "$state": "items", "as": "item" } }`. Lange Listen in einem ScrollingFrame: `"virtual": true` im `repeat` (baut nur Sichtbares). `id` ist eindeutig (kebab-case), `name` ist der Roblox-Name.
 
 **Werte:** Zahlen, Strings und Booleans direkt. Alles andere mit `$type`:
 `{"$type":"UDim2","value":[xScale,xOffset,yScale,yOffset]}`, `UDim [scale,offset]`, `Vector2 [x,y]`, `Color3 "#RRGGBB"`, `{"$type":"Enum","enum":"FillDirection","value":"Vertical"}`, `{"$type":"Font","family":"rbxasset://fonts/families/GothamSSm.json","weight":"Bold"}`, `{"$type":"Content","asset":"<asset-id>"}`, `{"$type":"LocalizedString","key":"shop.title","source":"Shop"}`, `ColorSequence`, `NumberSequence`, `TweenInfo`.
@@ -69,6 +94,7 @@ Warnungen (W1–W10) auch beheben: Regel ohne Treffer, Textkontrast unter WCAG p
 ## Gutes Game-UI-Design (das prüft kein Validator, aber die Person)
 
 - **Kein generisches KI-Design.** Frag nach oder leite aus dem Prompt ab: Genre, Stimmung, Zielgruppe. Ein Simulator-Shop sieht anders aus als ein Horror-Menü. Wähle eine eigene Farbpalette mit einer klaren Akzentfarbe, nicht immer Indigo.
+- **Stil-Vorbilder:** Vor einem neuen Design 2 bis 4 passende echte Roblox-UIs ansehen (`rui_refs` `search`, dann `view`/`palette`; ohne MCP `python ai/rui.py refs search <wörter>`). Nur Referenz, nichts kopieren: Farbrollen, Dichte, Abstände und Schriftcharakter ablesen und daraus eigene Tokens und ein eigenes Layout machen. Nie Bilder, Icons, Logos, Figuren oder Texte daraus übernehmen. Fehlt die Bibliothek, die Person `python ai/rui.py refs fetch` ausführen lassen.
 - **Klare Hierarchie:** ein Haupt-Call-to-Action pro Ansicht, gross und kontrastreich; Nebenaktionen zurückhaltend. Zahlen (Preise, Währung) gut lesbar und mit Icon.
 - **Abstände und Radien aus Tokens** (4/8/12/16/24/32), keine Zufallswerte. Schriften aus Tokens, höchstens zwei Familien.
 - **Responsiv:** Layout mit `UIListLayout`/`UIGridLayout`/`UIFlexItem`, `AutomaticSize`, `UISizeConstraint` und Scale-Werten. Touch-Ziele mindestens 44 px, auf `phone` (844×390) ist die Höhe knapp: dort per `@Touch`/`@Compact`-Regeln verdichten.
@@ -96,7 +122,7 @@ Warnungen (W1–W10) auch beheben: Regel ohne Treffer, Textkontrast unter WCAG p
 
 ## Was du der Person am Ende sagst
 
-Kurz: was gebaut wurde, Pfad des Dokuments, ob es 0 Fehler hat, welche Beta-Features drin sind, und wie sie es nach Roblox bringt (`rui_export` → `instances` für Studio, `react-luau` für Code).
+Kurz: was gebaut wurde, Pfad des Dokuments, ob es 0 Fehler hat, welche Beta-Features drin sind, und wie sie es nach Roblox bringt (`rui_export` → `instances` für Studio, `rbxm` als Modelldatei (braucht Lune), `react-luau` für Code).
 
 ## Komponenten aus der Design-Datei
 

@@ -178,7 +178,7 @@
       const v = typeof t === "string" ? t : decode(ctx, t, scope);
       for (const x of Array.isArray(v) ? v : [v]) if (x) node.tags.push(String(x));
     }
-    for (const [k, v] of Object.entries(nd.properties || {})) node.explicit[k] = decode(ctx, v, scope);
+    for (const [k, v] of Object.entries(nd.properties || {})) node.explicit[k] = v && v["$keyHint"] ? keyHintValue(k, v["$keyHint"]) : decode(ctx, v, scope);
     if (parent) parent.children.push(node);
     out.push(node);
     (nd.children || []).forEach((c) => buildTree(ctx, c, node, scope, suffix, out));
@@ -269,6 +269,57 @@
     }
     // Endwerte: Default < Style < explizit gesetzt
     for (const n of nodes) n.props = Object.assign(defaultsFor(n.className), n.styled, n.explicit);
+    // Stufe 12: lange Texte (Pseudo-Sprache, +40 %) und groessere Schrift
+    if (OPTS.pseudo || OPTS.textScale) for (const n of nodes) {
+      if (!TEXT_CLASSES.has(n.className)) continue;
+      const p = n.props;
+      if (OPTS.pseudo && typeof p.Text === "string" && p.Text) p.Text = pseudoText(p.Text);
+      if (OPTS.textScale && !p.TextScaled) p.TextSize = Math.round(p.TextSize * OPTS.textScale);
+    }
+  }
+  const PSEUDO_MAP = { a: "á", e: "é", i: "í", o: "ö", u: "ü", A: "Å", E: "É", I: "Î", O: "Ø", U: "Û", c: "ç", n: "ñ", s: "š", y: "ý" };
+  function pseudoText(t) {
+    const body = [...t].map((ch) => PSEUDO_MAP[ch] || ch).join("");
+    const extra = Math.max(1, Math.ceil(t.length * 0.4) - 2);
+    return "[" + body + " " + "~".repeat(extra) + "]";
+  }
+  // Stufe 12: Tasten-Hinweis in der Vorschau (Gamepad: runder Knopf mit Buchstabe, Tastatur: Tastenname)
+  const PAD_LABEL = { ButtonA: "A", ButtonB: "B", ButtonX: "X", ButtonY: "Y", ButtonL1: "LB", ButtonR1: "RB", ButtonL2: "LT", ButtonR2: "RT",
+    ButtonL3: "LS", ButtonR3: "RS", ButtonStart: "≡", ButtonSelect: "⧉", DPadUp: "↑", DPadDown: "↓", DPadLeft: "←", DPadRight: "→" };
+  const IMAGE_PROPS = new Set(["Image", "HoverImage", "PressedImage"]);
+  function keyHintValue(prop, h) {
+    const input = OPTS.preferredInput || "KeyboardAndMouse";
+    const kind = input === "Gamepad" ? "gamepad" : input === "Touch" ? "touch" : "keyboard";
+    if (prop === "Visible") return (kind === "gamepad" && !!h.gamepad) || (kind === "keyboard" && !!h.keyboard);
+    if (IMAGE_PROPS.has(prop)) {
+      if (kind !== "gamepad" || !h.gamepad) return "";
+      const label = PAD_LABEL[h.gamepad] || h.gamepad.replace(/^Button/, "");
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><circle cx="32" cy="32" r="30" fill="#1b1b1f" stroke="#ffffff" stroke-width="3"/>` +
+        `<text x="32" y="42" font-family="Arial" font-weight="bold" font-size="${label.length > 1 ? 22 : 30}" fill="#ffffff" text-anchor="middle">${label}</text></svg>`;
+      return "data:image/svg+xml;utf8," + encodeURIComponent(svg);
+    }
+    return kind === "keyboard" && h.keyboard ? h.keyboard : "";
+  }
+  // Stufe 12: Farbsehschwaeche (Machado 2009, volle Auspraegung)
+  const CVD = {
+    protanopia: "0.152286 1.052583 -0.204868 0 0 0.114503 0.786281 0.099216 0 0 -0.003882 -0.048116 1.051998 0 0 0 0 0 1 0",
+    deuteranopia: "0.367322 0.860646 -0.227968 0 0 0.280085 0.672501 0.047413 0 0 -0.011820 0.042940 0.968881 0 0 0 0 0 1 0",
+    tritanopia: "1.255528 -0.076749 -0.178779 0 0 -0.078411 0.930809 0.147602 0 0 0.004733 0.691367 0.303900 0 0 0 0 0 1 0",
+  };
+  function applyVision(host) {
+    host.style.filter = "";
+    if (!OPTS.vision) return;
+    if (!CVD[OPTS.vision]) { log(`Sehschwaeche ${OPTS.vision} unbekannt (protanopia, deuteranopia, tritanopia)`); return; }
+    let svg = document.getElementById("rui-cvd-svg");
+    if (!svg) {
+      svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.id = "rui-cvd-svg"; svg.setAttribute("width", "0"); svg.setAttribute("height", "0");
+      svg.style.position = "absolute";
+      document.body.appendChild(svg);
+    }
+    svg.innerHTML = `<filter id="rui-cvd" color-interpolation-filters="linearRGB"><feColorMatrix type="matrix" values="${CVD[OPTS.vision]}"/></filter>`;
+    host.style.filter = "url(#rui-cvd)";
+    log(`Vorschau mit Filter ${OPTS.vision}: Information nur ueber Farbe? Pruefliste in docs/barrierefreiheit.md`);
   }
 
   // ---------- Layout ----------
@@ -303,6 +354,15 @@
     const pd = padOf(k, k.abs.w, k.abs.h);
     if (ax) k.abs.w = Math.max(k.abs.w, cw + pd.l + pd.r);
     if (ay) k.abs.h = Math.max(k.abs.h, ch + pd.t + pd.b);
+  }
+  // UIStroke-Kinder inklusive Pseudo-Instanz (StyleRule "::UIStroke" legt in Roblox eine echte UIStroke an)
+  function strokesOf(n) {
+    const out = n.children.filter((c) => c.className === "UIStroke" && c.props.Enabled !== false);
+    if (n.pseudo && n.pseudo.UIStroke) {
+      const props = Object.assign(defaultsFor("UIStroke"), n.pseudo.UIStroke);
+      if (props.Enabled !== false) out.push({ id: n.id + "::UIStroke", className: "UIStroke", props, children: [] });
+    }
+    return out;
   }
   function childrenOf(n, cls) {
     const real = n.children.filter((c) => c.className === cls)[0];
@@ -620,7 +680,7 @@
         if (tp) { const pd = padOf(n, a.w, a.h); el.style.padding = `${pd.t}px ${pd.r}px ${pd.b}px ${pd.l}px`; }
         // Ebenen in einer Grid-Zelle: Kontur (UIStroke Contextual) unten, Fuellung (ggf. UIGradient) oben
         const wrap = document.createElement("span"); wrap.className = "txt";
-        const tStroke = n.children.find((c) => c.className === "UIStroke" && c.props.ApplyStrokeMode !== "Border" && c.props.Enabled !== false);
+        const tStroke = strokesOf(n).find((c) => c.props.ApplyStrokeMode !== "Border");
         if (tStroke) {
           const sp = tStroke.props; const s = mk(); const th = sp.Thickness * (n.uiScale || 1);
           const sg = gradOf(tStroke);
@@ -655,7 +715,7 @@
       }
       host.appendChild(el);
       // UIStroke (Border): als Ring ausserhalb der Kontur
-      for (const s of n.children.filter((c) => c.className === "UIStroke" && c.props.Enabled !== false)) {
+      for (const s of strokesOf(n)) {
         const sp = s.props; const th = sp.Thickness * (n.uiScale || 1);
         if (sp.ApplyStrokeMode !== "Border" && TEXT_CLASSES.has(n.className)) continue; // Text-Kontur oben
         const out = sp.BorderStrokePosition === "Inner" ? 0 : sp.BorderStrokePosition === "Center" ? th / 2 : th;
@@ -828,6 +888,35 @@
       const corner = childrenOf(n, "UICorner"); if (corner) e.corner = corner.CornerRadius.join(", ");
       layout.push(e);
     }
+    // Oberstes Element am Mittelpunkt (wie GetGuiObjectsAtPosition in Studio, Issue #9 Schritt 4)
+    if (host.isConnected && typeof document.elementsFromPoint === "function") {
+      const known = new Set(layout.map((e) => e.id));
+      const hr = host.getBoundingClientRect();
+      const sc = host.offsetWidth ? hr.width / host.offsetWidth : 1;
+      for (const e of layout) {
+        if (e.w <= 0 || e.h <= 0 || e.screenEnabled === false) continue;
+        const cx = hr.left + (e.x + notch + e.w / 2) * sc, cy = hr.top + (e.y + e.h / 2) * sc;
+        for (const el of document.elementsFromPoint(cx, cy)) {
+          let a = el.closest ? el.closest("[data-rui-id]") : null;
+          while (a && !known.has(a.dataset.ruiId)) a = a.parentElement && a.parentElement.closest("[data-rui-id]");
+          if (a) { e.top = a.dataset.ruiId; break; }
+        }
+      }
+    }
+    // Stufe 12: abgeschnittene Texte melden (bei langen Texten oder groesserer Schrift)
+    if (OPTS.pseudo || OPTS.textScale) {
+      for (const e of layout) {
+        if (e.text === undefined || !e.text || e.screenEnabled === false || e.w <= 0) continue;
+        const nd = nodes.find((n) => n.id === e.id);
+        if (!nd || nd.props.TextScaled || nd.props.Visible === false) continue;
+        const pad = padOf(nd, e.w, e.h);
+        const iw = e.w - pad.l - pad.r, ih = e.h - pad.t - pad.b;
+        const tooWide = !nd.props.TextWrapped && e.tbW > iw + 1;
+        const tooHigh = nd.props.TextWrapped && Math.ceil(e.tbW / Math.max(1, iw)) * e.textSize * 1.15 > ih + 1;
+        if (tooWide || tooHigh) log(`Text abgeschnitten: ${e.id} (${tooWide ? "zu breit" : "zu hoch"}, ${Math.round(e.tbW)} px Text in ${Math.round(iw)} px)`);
+      }
+    }
+    applyVision(host);
     const activeQ = [...env.activeQueries];
     window.__rui = {
       layout, log: LOG.slice(), activeQueries: activeQ, rounds, zones, touchControls,

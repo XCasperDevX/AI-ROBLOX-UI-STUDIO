@@ -61,3 +61,7 @@ Das offizielle Roblox Studio MCP (Screenshots, `execute_luau`, Playtest) bleibt 
 | `build.py` | Baut die `.rbxmx`; bündelt `e2e/studio/importer.luau` (derselbe Importer wie E2E und Instances-Export) und erzeugt das Modul `Registry` aus `api-registry/ui-registry.json` |
 
 Endpunkte der Web-App (`app/server/ruiPlugin.ts`): `GET /api/docs`, `/api/doc`, `/api/live`, `/api/studio/info`; `POST /api/studio/patch?id=` (Ops wie `rui_patch`) und `POST /api/studio/new`. Die POST-Endpunkte verlangen den Header `X-RUI-Client: studio-plugin` und lehnen fremde Browser-Origins ab.
+
+## Lizenz
+
+Das Plugin gehört zu SwissUI-Studio und steht wie das ganze Projekt unter der [MIT-Lizenz](../LICENSE).

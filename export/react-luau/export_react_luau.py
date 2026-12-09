@@ -206,9 +206,49 @@ class Exporter:
                     self.ref_nodes.add(v["node"])
         self.ref_local = {nid: self.alloc("ref" + pascal(nid)) for nid in sorted(self.ref_nodes)}
         self.init_fns = {}
+        self.memo_rows = False
+        self.memo_defs = []
+        # Ausbaustufe 6: virtuelle Listen (repeat.virtual) -> Fenster und ref pro ScrollingFrame
+        self.virtual = {}  # repeat-Knoten-id -> (fenster, ref, scroller-id)
+        self.virtual_scroller = {}  # scroller-id -> ref
+        for nid in sorted(self.nodes):
+            n = self.nodes[nid]
+            if (n.get("repeat") or {}).get("virtual"):
+                parent = self.parent.get(nid)
+                grand = self.parent.get(parent["id"]) if parent else None
+                if not parent or not (parent.get("className") == "ScrollingFrame" or (
+                        parent.get("className") == "Frame" and grand and grand.get("className") == "ScrollingFrame")):
+                    raise ExportError(f"{nid}: repeat.virtual braucht einen ScrollingFrame (direkt oder Frame darin, V14)")
+                var = n["repeat"]["$state"]
+                if var not in self.vars:
+                    raise ExportError(f"{nid}: repeat.virtual nur auf einer Variable des States (V14)")
+                win = self.alloc(camel(var) + "Window")
+                ref = self.alloc(camel(var) + "Container")
+                self.virtual[nid] = (win, ref, parent["id"])
+                self.virtual_scroller[parent["id"]] = ref
         self.repeat_ids = set()
         for s in self.screens:
             self._mark_repeats(s, False)
+        # Ausbaustufe 12: Gamepad-Startauswahl als Tag, der Navigator waehlt es beim Oeffnen aus
+        start = (doc.get("gamepad") or {}).get("start")
+        if start in self.nodes and "RUI_SelectStart" not in (self.nodes[start].get("tags") or []):
+            self.nodes[start]["tags"] = [*(self.nodes[start].get("tags") or []), "RUI_SelectStart"]
+        # Ausbaustufe 12: Tasten-Hinweise ($keyHint) brauchen das zuletzt benutzte Eingabegeraet
+        self.uses_input = '"$keyHint"' in json.dumps(self.screens)
+        self.input_kind = self.alloc("inputKind") if self.uses_input else None
+        # Ausbaustufe 11: hochzaehlende Zahlen ({"$state": "coins", "countUp": 0.6}) -> ein Hook pro Variable und Dauer
+        self.count_up = {}
+        for nid in sorted(self.nodes):
+            for pname, v in sorted((self.nodes[nid].get("properties") or {}).items()):
+                if isinstance(v, dict) and "$state" in v and "countUp" in v:
+                    var = v["$state"]
+                    if var not in self.vars:
+                        raise ExportError(f"{nid}.{pname}: countUp nur auf einer Variable des States, nicht auf {var}")
+                    if self.vars[var].get("type") not in (None, "number"):
+                        raise ExportError(f"{nid}.{pname}: countUp braucht eine Zahl, {var} ist {self.vars[var].get('type')}")
+                    key = (var, float(v["countUp"]))
+                    if key not in self.count_up:
+                        self.count_up[key] = self.alloc(camel(var) + "Shown")
         for nid in sorted(self.ref_nodes):
             if nid in self.repeat_ids:
                 raise ExportError(f"Knoten {nid}: Animationsziele und Ref-Werte innerhalb von repeat werden nicht unterstuetzt")
@@ -402,9 +442,24 @@ class Exporter:
                 self.state_deps(x, out)
         return out
 
+    def key_hint(self, v, pinfo, where):
+        t = (pinfo or {}).get("type")
+        mode = "image" if t in ("Content", "ContentId") else "visible" if t == "bool" else "text" if t == "string" else None
+        if mode is None:
+            raise ExportError(f"{where}: $keyHint nur auf Text, Bild oder Visible (V17)")
+        h = v["$keyHint"]
+        items = ", ".join(f"{k} = {lstr(h[k])}" for k in sorted(h))
+        expr = f"Runtime.keyHint({self.input_expr()}, {{ {items} }}, {lstr(mode)})"
+        return f"Runtime.content({expr})" if mode == "image" else expr
+
+    def input_expr(self):
+        return self.input_kind
+
     def node_value(self, v, pinfo, scope, where):
         if isinstance(v, dict) and "$expr" in v:  # intern: fertiger Luau-Ausdruck
             return v["$expr"]
+        if isinstance(v, dict) and "$keyHint" in v:
+            return self.key_hint(v, pinfo, where)
         if isinstance(v, dict) and "$input" in v:
             if v["$input"] not in getattr(self, "input_local", {}):
                 raise ExportError(f"{where}: $input '{v['$input']}' ausserhalb einer Komponente")
@@ -417,6 +472,8 @@ class Exporter:
             return expr
         if isinstance(v, dict) and "$state" in v:
             expr = self.state_path(v["$state"], scope, where)
+            if "countUp" in v and (v["$state"], float(v["countUp"])) in getattr(self, "count_up", {}):
+                expr = self.count_up[(v["$state"], float(v["countUp"]))]
             if "map" in v:
                 m = v["map"]
                 parts = []
@@ -657,9 +714,14 @@ class Exporter:
         # Render-Teil zuerst erzeugen, damit Init-Funktionen bekannt sind
         body = Code()
         body.level = 1
+        self.memo_rows = True
         self.gen_app_body(body)
+        self.memo_rows = False
         for name in sorted(self.init_fns):
             c.lines.extend(self.init_fns[name])
+            c.line()
+        for d in self.memo_defs:
+            c.lines.extend(d)
             c.line()
         c.line("local function App(props: Props)")
         c.lines.extend(body.lines)
@@ -809,6 +871,22 @@ class Exporter:
             c.line("-- Externer State (vom Spiel uebergeben, sonst Default)")
             for n in ext:
                 c.line(f"local {self.var_local[n]}: {self.var_type(n)} = if props.{n} ~= nil then props.{n} else {self.var_default(n)}")
+        if self.uses_input:
+            c.line()
+            c.line("-- Zuletzt benutztes Eingabegeraet (keyboard, gamepad, touch) fuer Tasten-Hinweise")
+            c.line(f"local {self.input_kind} = Runtime.useInputKind(React)")
+        if self.count_up:
+            c.line()
+            c.line("-- Hochzaehlende Zahlen: laufen vom alten zum neuen Wert (reduzierte Bewegung: sofort)")
+            for (var, dur), name in sorted(self.count_up.items(), key=lambda kv: kv[1]):
+                c.line(f"local {name} = Runtime.useCountUp(React, {self.var_local[var]}, {self.plain(dur)})")
+        if self.virtual:
+            c.line()
+            c.line("-- Virtuelle Listen: nur sichtbare Eintraege (plus Rand) werden gebaut")
+            for nid in sorted(self.virtual):
+                win, ref, _ = self.virtual[nid]
+                r = self.nodes[nid]["repeat"]
+                c.line(f"local {win}, {ref} = Runtime.useVirtual(React, #{self.var_local[r['$state']]}, {int(r.get('overscan', 2))})")
         if self.ref_nodes:
             c.line()
             c.line("-- Referenzen auf Instances (Animationsziele, Ref-Werte)")
@@ -993,6 +1071,13 @@ class Exporter:
                 c.line(f"props.{cb}({{ {', '.join(items)} }})" if items else f"props.{cb}({{}})")
                 c.dedent()
                 c.line("end")
+            elif k == "playSound":
+                if a["sound"] not in self.assets or self.assets[a["sound"]]["kind"] != "sound":
+                    raise ExportError(f"Action {aid}: playSound braucht ein Asset der Art sound ({a['sound']})")
+                vol = a.get("volume")
+                c.line(f"Runtime.playSound({self.asset_uri(a['sound'])}{'' if vol is None else ', ' + self.plain(vol)})")
+            elif k == "haptic":
+                c.line(f"Runtime.haptic({lstr(a.get('strength', 'light'))}, {self.plain(a.get('duration', 0.08))})")
             elif k == "custom":
                 c.line(f"do -- custom: {aid}")
                 c.indent()
@@ -1093,10 +1178,50 @@ class Exporter:
             keyexpr = idx_var
         part = f'"[" .. tostring({keyexpr}) .. "]"'
         inner["$suffix"] = f"{scope['$suffix']} .. {part}" if "$suffix" in scope else part
-        c.line(f"{lead}Runtime.list({self.var_local[r['$state']]}, function({item_var}: {self.item_types.get(r['$state'], 'any')}, {idx_var}: number)")
+        item_type = self.item_types.get(r['$state'], 'any')
+        if node["id"] in self.virtual:
+            if not self.memo_rows:
+                raise ExportError(f"{node['id']}: repeat.virtual in Komponenten der Design-Datei nicht unterstuetzt")
+            c.line(f"{lead}Runtime.range({self.var_local[r['$state']]}, {self.virtual[node['id']][0]}, function({item_var}: {item_type}, {idx_var}: number)")
+        else:
+            c.line(f"{lead}Runtime.list({self.var_local[r['$state']]}, function({item_var}: {item_type}, {idx_var}: number)")
         c.indent()
         key_expr = f"{lstr(node['name'] + '_')} .. tostring({keyexpr})"
-        self.gen_host(c, node, inner, key_expr, True, "", item=(keyexpr, idx_var), lead="return ")
+        if not self.memo_rows:
+            self.gen_host(c, node, inner, key_expr, True, "", item=(keyexpr, idx_var), lead="return ")
+            c.dedent()
+            return
+        # Ausbaustufe 6: jeder Eintrag ist eine eigene Komponente mit React.memo. Sie bekommt den Eintrag,
+        # den Index und genau die Werte aus App, die sie liest; aendert sich etwas anderes (z. B. coins),
+        # ueberspringt React den Eintrag.
+        body = Code()
+        body.level = 1
+        self.gen_host(body, node, inner, key_expr, True, "", item=(keyexpr, idx_var), lead="return ")
+        text = re.sub(r'"(?:[^"\\]|\\.)*"', '""', "\n".join(body.lines))
+        tokens = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text))
+        outer = {v[0] for k, v in scope.items() if k != "$suffix" and isinstance(v, tuple)}
+        app_names = set(self.var_local.values()) | set(self.var_setter.values()) | outer | {"playAnimation"} | set(self.count_up.values()) | ({self.input_kind} if self.input_kind else set())
+        caps = sorted((tokens & app_names) - {item_var, idx_var})
+        prop_fields = sorted(set(re.findall(r"\bprops\.([A-Za-z_][A-Za-z0-9_]*)", text)))
+        comp = self.alloc("Row" + pascal(node["name"]))
+        d = Code()
+        d.line(f"-- Eintrag der Liste {node['id']} ({r['$state']}): React.memo ueberspringt unveraenderte Eintraege")
+        d.line(f"local {comp} = React.memo(function(p: any)")
+        d.indent()
+        d.line(f"local {item_var}: {item_type}, {idx_var}: number = p.item, p.index")
+        for n in caps:
+            d.line(f"local {n} = p.{n}")
+        if prop_fields:
+            d.line("local props = { " + ", ".join(f"{f} = p.props_{f}" for f in prop_fields) + " }")
+        if self.debug_ids:
+            d.line(f"Runtime.countRender({lstr(node['id'])})")
+        d.lines.extend(body.lines)
+        d.dedent()
+        d.line("end)")
+        self.memo_defs.append(d.lines)
+        fields = [f"key = {key_expr}", f"item = {item_var}", f"index = {idx_var}"]
+        fields += [f"{n} = {n}" for n in caps] + [f"props_{f} = props.{f}" for f in prop_fields]
+        c.line(f"return e({comp}, {{ " + ", ".join(fields) + " })")
         c.dedent()
 
     def gen_host(self, c, node, scope, key, explicit_name, trailing, item=None, lead=""):
@@ -1197,6 +1322,27 @@ class Exporter:
                 c.line("end)")
             c.dedent()
             c.line("end,")
+        vref = self.virtual_scroller.get(node["id"])
+        if vref and ref_expr is None:
+            ref_expr = vref
+        elif vref:
+            c.line("ref = function(instance: Instance?)")
+            c.indent()
+            c.line(f"{vref}(instance)")
+            if isinstance(ref_expr, tuple):
+                c.line("if instance then")
+                c.indent()
+                for ln in ref_expr[1]:
+                    c.line(ln)
+                c.dedent()
+                c.line("end")
+            elif ref_expr in self.ref_local.values():
+                c.line(f"{ref_expr}.current = instance")
+            else:
+                c.line(f"{ref_expr}(instance)")
+            c.dedent()
+            c.line("end,")
+            ref_expr = None
         if isinstance(ref_expr, tuple):
             c.line("ref = function(instance: Instance?)")
             c.indent()
@@ -1260,7 +1406,7 @@ class Exporter:
     def gen_assets(self):
         c = Code()
         c.line("-- Asset-ID -> URI. Ohne URI = noch nicht hochgeladen ('rui assets upload', dann neu exportieren).")
-        c.line("-- Fehlende Bilder zeigen in Studio einen sichtbaren Platzhalter, im Spiel bleiben sie leer (Warnung W14).")
+        c.line("-- Fehlende Bilder zeigen in Studio einen sichtbaren Platzhalter, im Spiel bleiben sie leer (Warnung W21).")
         missing_img = [aid for aid in sorted(self.assets)
                        if not (self.asset_map.get(aid) or self.assets[aid]["source"].get("uri"))
                        and self.assets[aid]["kind"] in ("image", "spritesheet", "animatedImage")]
@@ -1275,7 +1421,7 @@ class Exporter:
             uri = self.asset_map.get(aid) or a["source"].get("uri", "")
             note = a["source"].get("file", "")
             if not uri:
-                self.warn(f"W14 Asset {aid} hat keine URI ({note or 'ohne Datei'}): im Spiel leer, in Studio Platzhalter. "
+                self.warn(f"W21 Asset {aid} hat keine URI ({note or 'ohne Datei'}): im Spiel leer, in Studio Platzhalter. "
                           "Hochladen mit 'rui assets upload'")
             if uri:
                 c.line(f"[{lstr(aid)}] = {lstr(uri)},")
@@ -1845,6 +1991,11 @@ LuauPinfo = {"string": {"type": "string"}, "number": {"type": "float"}, "boolean
 def resolve_design(doc, doc_path=None, expand=True):
     """Bindet imports ein. Gibt (doc, design_oder_None) zurueck; wirft ExportError bei Fehlern."""
     if not doc.get("imports"):
+        if doc.get("effects"):  # Ausbaustufe 11: Effekte zu Animationen
+            merged, errs = load_validator().load_design_module().resolve(doc, doc_path, expand_components=expand)
+            if errs:
+                raise ExportError("Effekte lassen sich nicht aufloesen:\n  " + "\n  ".join(errs))
+            return merged, None
         return doc, None
     dm = load_validator().load_design_module()
     merged, errs = dm.resolve(doc, doc_path, expand_components=expand)
@@ -1988,7 +2139,7 @@ def export_document(doc, registry=None, schema=None, **opts):
         if errs:
             raise ExportError("Dokument ist nicht gueltig:\n  " + "\n  ".join(errs))
     components = {}
-    if doc.get("imports") or '"component"' in json.dumps(doc.get("screens") or doc.get("root")):
+    if doc.get("imports") or doc.get("effects") or '"component"' in json.dumps(doc.get("screens") or doc.get("root")):
         doc, design = resolve_design(doc, doc_path, expand=False)
         design = design or {}
         components = design.get("components", {})

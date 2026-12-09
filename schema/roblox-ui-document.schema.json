@@ -33,6 +33,56 @@
       "minItems": 1,
       "maxItems": 1
     },
+    "brief": {
+      "description": "Kurzbrief vor dem Bauen (Ausbaustufe 13): Zweck, wichtigste Aktion, eingehende Daten, ausgehende Signale, Geraete. Legt den Vertrag fest, bevor das Layout entsteht.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "purpose",
+        "primaryAction",
+        "inputs",
+        "signals",
+        "devices"
+      ],
+      "properties": {
+        "purpose": {
+          "type": "string",
+          "minLength": 3
+        },
+        "primaryAction": {
+          "description": "id des Elements der wichtigsten Aktion",
+          "$ref": "#/$defs/Id"
+        },
+        "inputs": {
+          "description": "Variablen, die das Spiel liefert (source external)",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Identifier"
+          }
+        },
+        "signals": {
+          "description": "Signale an das Spiel",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Identifier"
+          }
+        },
+        "devices": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "desktop",
+              "laptop",
+              "tablet",
+              "phone",
+              "console",
+              "vr"
+            ]
+          },
+          "minItems": 1
+        }
+      }
+    },
     "features": {
       "description": "Alle verwendeten Beta-/Early-Access-Features. Nicht deklarierte Nutzung ist ein Validierungsfehler (Regel V5).",
       "type": "array",
@@ -103,6 +153,22 @@
     "safeAreas": {
       "$ref": "#/$defs/SafeAreas"
     },
+    "gamepad": {
+      "description": "Ausbaustufe 12: Bedienung mit Gamepad und Fernbedienung. start = Element, das beim Oeffnen ausgewaehlt ist (der Navigator setzt GuiService.SelectedObject und stellt beim Schliessen die vorige Auswahl wieder her).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "description": "id eines bedienbaren Elements (TextButton, ImageButton, TextBox), nicht in einer Liste",
+          "$ref": "#/$defs/Id"
+        },
+        "restoreSelection": {
+          "description": "vorige Auswahl beim Schliessen wiederherstellen",
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
     "services": {
       "description": "Properties von Roblox-Services, die die UI setzt, z. B. GuiService.TouchControlsEnabled an einen State gebunden. Export: Script bzw. useEffect setzt den Wert bei State-Aenderung und stellt ihn beim Schliessen zurueck.",
       "type": "object",
@@ -116,6 +182,13 @@
       "additionalProperties": {
         "$ref": "#/$defs/PropertyMap"
       }
+    },
+    "effects": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Effect"
+      },
+      "description": "Ausbaustufe 11: Juice-Effekte (press, pop, shake, pulse, slideIn, fadeIn, shine), aufgeloest zu animations."
     }
   },
   "$defs": {
@@ -269,6 +342,12 @@
         "format": {
           "description": "Text-Template, {value} wird ersetzt (z. B. \"{value} Coins\"). Zahlen werden ohne Format mit tostring exportiert.",
           "type": "string"
+        },
+        "countUp": {
+          "description": "Ausbaustufe 11: Zahl laeuft in so vielen Sekunden vom alten zum neuen Wert (nur Variablen des States, nicht Felder von Listeneintraegen). Bei reduzierter Bewegung sofort.",
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 5
         }
       }
     },
@@ -974,6 +1053,16 @@
             },
             "key": {
               "type": "string"
+            },
+            "virtual": {
+              "description": "Ausbaustufe 6: nur die sichtbaren Eintraege (plus overscan Zeilen) als Instanzen bauen. Nur direkt in einem ScrollingFrame mit UIGridLayout oder vertikalem UIListLayout, auf einer Variable (nicht verschachtelt). Zellen gleich gross.",
+              "type": "boolean"
+            },
+            "overscan": {
+              "description": "Zusaetzliche Zeilen ober- und unterhalb des sichtbaren Bereichs (Standard 2).",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20
             }
           }
         },
@@ -1414,7 +1503,9 @@
             "playAnimation",
             "setTheme",
             "fireSignal",
-            "custom"
+            "custom",
+            "playSound",
+            "haptic"
           ]
         },
         "description": {
@@ -1541,6 +1632,58 @@
               }
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "playSound"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "sound"
+            ],
+            "properties": {
+              "sound": {
+                "description": "id eines Assets (kind sound) oder Name aus dem Ton-Satz der Design-Datei (click, open, close, success, error, purchase)",
+                "type": "string"
+              },
+              "volume": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "haptic"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "strength": {
+                "enum": [
+                  "light",
+                  "medium",
+                  "heavy"
+                ],
+                "default": "light"
+              },
+              "duration": {
+                "type": "number",
+                "minimum": 0.02,
+                "maximum": 1,
+                "default": 0.08
+              }
+            }
+          }
         }
       ]
     },
@@ -1645,6 +1788,9 @@
         },
         {
           "$ref": "#/$defs/StateRef"
+        },
+        {
+          "$ref": "#/$defs/KeyHint"
         }
       ]
     },
@@ -1845,6 +1991,128 @@
               "Content",
               "Color3"
             ]
+          }
+        }
+      }
+    },
+    "Effect": {
+      "description": "Ausbaustufe 11: benannter Effekt. Wird beim Pruefen und Exportieren in gewoehnliche animations aufgeloest (Hilfsknoten wie UIScale werden bei Bedarf eingefuegt).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "effect",
+        "target"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id",
+          "description": "id der erzeugten Animation (fuer playAnimation). Standard fx-<effect>-<target>"
+        },
+        "effect": {
+          "enum": [
+            "press",
+            "pop",
+            "shake",
+            "pulse",
+            "slideIn",
+            "fadeIn",
+            "shine"
+          ]
+        },
+        "target": {
+          "$ref": "#/$defs/Id"
+        },
+        "trigger": {
+          "description": "wie bei animations; Standard: press auf Druck, pop/slideIn/fadeIn beim Einhaengen, sonst manual",
+          "oneOf": [
+            {
+              "enum": [
+                "mount",
+                "unmount",
+                "manual"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "event"
+              ],
+              "properties": {
+                "event": {
+                  "$ref": "#/$defs/Identifier"
+                },
+                "node": {
+                  "$ref": "#/$defs/Id"
+                }
+              }
+            }
+          ]
+        },
+        "duration": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 3
+        },
+        "scale": {
+          "type": "number",
+          "minimum": 0.3,
+          "maximum": 1.5,
+          "description": "press: gedrueckt (0.94), pop: Start (0.6), pulse: Spitze (1.06)"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "description": "pulse: Wiederholungen"
+        },
+        "from": {
+          "enum": [
+            "top",
+            "bottom",
+            "left",
+            "right"
+          ],
+          "description": "slideIn: Richtung"
+        },
+        "distance": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 2000,
+          "description": "slideIn: Pixel"
+        },
+        "reducedMotion": {
+          "enum": [
+            "skip",
+            "instant",
+            "keep"
+          ]
+        }
+      }
+    },
+    "KeyHint": {
+      "description": "Ausbaustufe 12: Tasten-Hinweis passend zum zuletzt benutzten Eingabegeraet. Auf Content-Properties (Image) das Roblox-Symbol des Gamepad-Knopfs, auf Text die Taste der Tastatur, auf Visible true, wenn es fuer das aktuelle Geraet einen Hinweis gibt (Touch: nie).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "$keyHint"
+      ],
+      "properties": {
+        "$keyHint": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "gamepad": {
+              "description": "Enum.KeyCode-Name eines Gamepad-Knopfs, z. B. ButtonA, ButtonX, ButtonR1, DPadUp",
+              "type": "string",
+              "pattern": "^(Button[A-Z][A-Za-z0-9]*|DPad[A-Za-z]+|Thumbstick[12])$"
+            },
+            "keyboard": {
+              "description": "Enum.KeyCode-Name der Taste, z. B. E, Q, Return, Tab, LeftShift",
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+            }
           }
         }
       }
