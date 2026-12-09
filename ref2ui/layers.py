@@ -175,8 +175,9 @@ def find_boundary(rgb, ok, q):
 
 # ---------------------------------------------------------------- Modell messen
 
-def fit(tex, seen=None):
-    """Misst das Ebenen-Modell eines viereckigen Bausteins (Balken, Knopf, Pille) aus seiner Textur (RGBA)."""
+def fit(tex, seen=None, boundary=True):
+    """Misst das Ebenen-Modell eines viereckigen Bausteins (Balken, Knopf, Pille) aus seiner Textur (RGBA).
+    boundary=False: keine Füllgrenze suchen (Knopf oder Feld ohne Wert, eine Fläche)."""
     tex = np.asarray(tex, np.float32)
     h, w = tex.shape[:2]
     seen = np.ones((h, w), bool) if seen is None else np.asarray(seen, bool)
@@ -185,7 +186,7 @@ def fit(tex, seen=None):
     d = side_distances(q, w, h)
     dmin, side = _nearest(d)
     inner = (dmin > 3.0) & seen & (al > 0.98)
-    bnd = find_boundary(rgb, inner, q)
+    bnd = find_boundary(rgb, inner, q) if boundary else None
     y, x = np.mgrid[0:h, 0:w].astype(np.float32)
     if bnd:
         db = (x - (bnd[0] + bnd[1] * y)) / math.hypot(1, bnd[1])     # > 0: Grund-Seite

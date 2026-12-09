@@ -67,7 +67,7 @@ def analyze(run, scene_path, out=None, log=print):
                  "size": t["size"], "seen": t.get("seen", 1.0)}
         tex, seen = _load(run, t)
         try:
-            sp = S.measure(tex, seen, t["kind"])
+            sp = S.measure(tex, seen, t["kind"], symbols=True)   # Läufe der Stufe components sind eigene Grafik (--own-assets)
             res, img, de = S.check(sp, tex, seen)
             entry.update({"spec": sp, "check": res, "status": "beschrieben" if res["soft"] >= SPEC_OK else "unvollständig"})
             cards.append([t["name"], entry, tex, seen, img, de])
@@ -140,6 +140,21 @@ def _md_gradient(g):
     return ", ".join(f"{k['c']} bei {k['t'] * 100:.0f} %" for k in g)
 
 
+def _md_extras(sp):
+    o = []
+    sh = sp.get("shade")
+    if sh:
+        g = sh["delta"]
+        o.append(f"- Farbfeld über der Fläche (Wolken, schräge Verläufe): Raster alle {sh['step']} px, {len(g[0])} x {len(g)} Punkte, "
+                 f"Abweichung bis {max(abs(v) for r in g for c in r for v in c)} Farbstufen (Werte in spec.json, `shade.delta`).")
+    sy = sp.get("symbol")
+    if sy:
+        for ly in sy["layers"]:
+            for pl in ly["polygons"]:
+                o.append(f"- Symbol, Vieleck in {ly['c']}: " + " ".join(f"{x},{y}" for x, y in pl) + ".")
+    return o
+
+
 def markdown(doc):
     o = ["# Bauanleitung aus der Analyse", "",
          "Alle Masse in px der Vorlage. Diese Datei und `spec.json` enthalten nur gemessene Zahlen, keine Bildausschnitte.",
@@ -155,6 +170,7 @@ def markdown(doc):
         if not sp:
             continue
         o += ["", f"## {name}", ""]
+        o += _md_extras(sp)
         if sp["kind"] == "bar":
             c = sp["capsule"]
             o += [f"- Form: Kapsel von x {c['x0']} bis {c['x1']}, Mitte y {c['yc']}, Radius {c['radius']} (Höhe {2 * c['radius']:.1f}).",
@@ -338,6 +354,11 @@ def _card(name, e, tex, seen, img, de):
         top = sp["frame"]["sides"].get("top")
         if top:
             strips.append(("Rahmen oben (aussen -> innen)", np.array([[v * k_["a"] + 40 * (1 - k_["a"]) for v in S._rgb(k_["c"])] for k_ in top], float)))
+    if sp.get("shade"):
+        g = sp["shade"]["delta"]
+        lines.append(f"Farbfeld {len(g[0])} x {len(g)} Punkte (alle {sp['shade']['step']} px)")
+    if sp.get("symbol"):
+        lines.append("Symbol als Vieleck: " + ", ".join(f"{ly['c']} ({sum(len(p_) for p_ in ly['polygons'])} Ecken)" for ly in sp["symbol"]["layers"]))
     W = max(p.shape[1] for p in parts)
     f = C._font(14)
     H = sum(p.shape[0] + 4 for p in parts) + 20 * len(lines) + 34 * len(strips) + 10

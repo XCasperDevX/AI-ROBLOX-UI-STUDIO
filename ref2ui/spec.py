@@ -791,11 +791,163 @@ def plate_region(sp):
     return _plate_dist(X, Y, sp["box"], [c["tl"], c["tr"], c["br"], c["bl"]]).min(0) >= -PLATE_OUT
 
 
+# ---------------------------------------------------------------- Farbfeld: was Verlauf und Rahmen nicht erklären
+
+def _inside(sp):
+    """Abstand zur Form nach innen (px), für Viereck und Tafel."""
+    w, h = sp["size"]
+    if sp["kind"] == "plate":
+        Y, X = np.mgrid[0:h, 0:w].astype(np.float64) + 0.5
+        c = sp["chamfer"]
+        return _plate_dist(X, Y, sp["box"], [c["tl"], c["tr"], c["br"], c["bl"]]).min(0)
+    q = {s_: (sp["edges"][s_]["at"], sp["edges"][s_]["slope"]) for s_ in L.SIDES}
+    return L._nearest(L.side_distances(q, w, h))[0]
+
+
+def _shade_at(sh, w, h):
+    """Farbfeld aus seinen Stützpunkten (Raster im Abstand step, linear dazwischen): (h, w, 3) Abweichung in Farbstufen."""
+    g = np.array(sh["delta"], float)
+    st = sh["step"]
+    gx, gy = (np.arange(g.shape[1]) + 0.5) * st, (np.arange(g.shape[0]) + 0.5) * st
+    rows = np.stack([np.stack([np.interp(np.arange(w) + 0.5, gx, g[j, :, c]) for c in range(3)], -1) for j in range(g.shape[0])])
+    out = np.empty((h, w, 3))
+    for c in range(3):
+        for i in range(0, w):
+            out[:, i, c] = np.interp(np.arange(h) + 0.5, gy, rows[:, i, c])
+    return out
+
+
+def _shade_fit(sp, tex, seen):
+    """Grobes Farbfeld über der Fläche (Wolken, schräge Verläufe, Aufhellungen): geglättete Abweichung der Vorlage von
+    der bisherigen Zeichnung an Rasterpunkten. Höchstens 24 x 12 Punkte; None, wenn es nichts zu erklären gibt."""
+    tex = np.asarray(tex, np.float64)
+    h, w = tex.shape[:2]
+    sm = np.ones((h, w), bool) if seen is None else np.asarray(seen, bool)
+    base = draw(sp)
+    ok = sm & (_inside(sp) > 3.0) & (tex[..., 3] > 250) & (base[..., 3] > 250)
+    if ok.sum() < 200:
+        return None
+    step = int(max(10, math.ceil(w / 24), math.ceil(h / 12)))
+    res = (tex[..., :3] - base[..., :3]) * ok[..., None]
+    blur = lambda a: cv2.GaussianBlur(a.astype(np.float32), (0, 0), step / 2.0)
+    den = blur(ok.astype(np.float32))
+    field = blur(res) / np.maximum(den, 1e-3)[..., None]
+    field[den < 0.08] = 0.0
+    ys = np.minimum(((np.arange(max(1, int(math.ceil(h / step)))) + 0.5) * step).astype(int), h - 1)
+    xs = np.minimum(((np.arange(max(1, int(math.ceil(w / step)))) + 0.5) * step).astype(int), w - 1)
+    delta = np.round(field[ys][:, xs]).astype(int)
+    if np.abs(delta).max() < 5:
+        return None
+    return {"note": "Abweichung R,G,B in Farbstufen an Rasterpunkten ((i + 0.5) * step), linear dazwischen, nur innerhalb der Form",
+            "step": step, "delta": delta.tolist()}
+
+
+# ---------------------------------------------------------------- Symbol auf der Fläche (X, Plus): Umriss als Vieleck
+
+SYM_UP = 4                                   # Umriss wird in 4-facher Auflösung gesucht und gezeichnet (Bruchteile von px)
+
+
+def _polys(mask_up, max_pts=24):
+    """Umrisse einer Maske (in SYM_UP-facher Auflösung) als Vielecke in px der Vorlage, je höchstens max_pts Ecken."""
+    cs, _ = cv2.findContours(mask_up.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    out = []
+    for c in sorted(cs, key=cv2.contourArea, reverse=True)[:4]:
+        if cv2.contourArea(c) < 6 * SYM_UP * SYM_UP:
+            continue
+        eps = 1.2
+        ap = cv2.approxPolyDP(c, eps, True)
+        while len(ap) > max_pts:
+            eps *= 1.3
+            ap = cv2.approxPolyDP(c, eps, True)
+        out.append([[round(float(x) / SYM_UP, 2), round(float(y) / SYM_UP, 2)] for x, y in ap[:, 0]])
+    return out
+
+
+def _symbol_fit(sp, tex, seen):
+    """Symbol, das auf der Fläche liegt (deutlich andere Farbe, mittig, zusammenhängend): (Spez, Maske) oder None.
+    Zwei Töne: dunkler Rand und helle Füllung, je als Vieleck mit Farbe. Nur für eigene Grafik gedacht."""
+    tex = np.asarray(tex, np.float32)
+    h, w = tex.shape[:2]
+    sm = np.ones((h, w), bool) if seen is None else np.asarray(seen, bool)
+    inner = sm & (_inside(sp) > 4.0) & (tex[..., 3] > 250)
+    if inner.sum() < 150:
+        return None
+    lum = tex[..., :3].mean(-1)
+    med = float(np.median(lum[inner]))
+    top = float(np.percentile(lum[inner], 98))
+    if top - med < 60:
+        return None
+    thr = (med + top) / 2
+    # heller Kern: deutlich heller als die Fläche, zusammenhängend, mittig
+    n, lab, stats, cent = cv2.connectedComponentsWithStats((inner & (lum > thr)).astype(np.uint8), connectivity=8)
+    best = None
+    for k in range(1, n):
+        frac = stats[k, cv2.CC_STAT_AREA] / float(inner.sum())
+        cx, cy = cent[k]
+        if 0.03 <= frac <= 0.45 and abs(cx - w / 2) < w * 0.2 and abs(cy - h / 2) < h * 0.25 and (best is None or frac > best[1]):
+            best = (k, frac)
+    if best is None:
+        return None
+    light = lab == best[0]
+    # dunkler Rand: bis 4 px um den Kern, klar dunkler als die Fläche
+    ring = (cv2.dilate(light.astype(np.uint8), np.ones((9, 9), np.uint8)) > 0) & ~light & inner & (lum < med - 25)
+    mask = cv2.morphologyEx((light | ring).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)) > 0
+    tones = ([(mask, np.median(tex[..., :3][ring], 0))] if ring.sum() >= 0.15 * light.sum() else []) + [(light, np.median(tex[..., :3][light], 0))]
+    layers = []
+    for m, col in tones:
+        soft = cv2.resize(cv2.GaussianBlur(m.astype(np.float32), (0, 0), 0.6), None, fx=SYM_UP, fy=SYM_UP, interpolation=cv2.INTER_CUBIC)
+        pl = _polys(soft > 0.5)
+        if pl:
+            layers.append({"c": _hex(col), "polygons": pl})
+    if not layers:
+        return None
+    return {"note": "Vielecke in px der Komponente, in dieser Reihenfolge übereinander gefüllt (Rand, dann Füllung)", "layers": layers}, mask
+
+
+def _symbol_draw(img, sym):
+    h, w = img.shape[:2]
+    out = img.copy()
+    for ly in sym["layers"]:
+        m = np.zeros((h * SYM_UP, w * SYM_UP), np.uint8)
+        for pl in ly["polygons"]:
+            cv2.fillPoly(m, [np.round(np.array(pl) * SYM_UP).astype(np.int32)], 255)
+        a = cv2.resize(m, (w, h), interpolation=cv2.INTER_AREA).astype(np.float64)[..., None] / 255.0
+        out[..., :3] = out[..., :3] * (1 - a) + np.array(_rgb(ly["c"]), float) * a
+        out[..., 3:4] = np.maximum(out[..., 3:4], a * 255.0)
+    return out
+
+
 # ---------------------------------------------------------------- gemeinsam
 
-def measure(tex, seen=None, kind="panel"):
-    """Spez einer Textur: Balken mit runden Enden (kind "bar"), sonst Viereck mit Schrägen oder Tafel mit Eckschrägen,
-    je nachdem, welche Beschreibung die Vorlage beim Nachzeichnen besser trifft."""
+def _finish(fn, tex, seen, symbols):
+    """Eine Form messen, dann Symbol (falls erlaubt) abtrennen und das Farbfeld nur behalten, wenn es die Treue hebt."""
+    sp = fn(tex, seen)
+    if symbols:
+        found = _symbol_fit(sp, tex, seen)
+        if found:
+            keep = (np.ones(tex.shape[:2], bool) if seen is None else np.asarray(seen, bool)) & ~(cv2.dilate(found[1].astype(np.uint8), np.ones((5, 5), np.uint8)) > 0)
+            try:
+                sp2 = fn(tex, keep)                                # Fläche ohne das Symbol neu messen
+                again = _symbol_fit(sp2, tex, seen) or found
+                sp2["symbol"] = again[0]
+                sp1 = dict(sp, symbol=found[0])
+                sp = max((sp1, sp2), key=lambda q: check(q, tex, seen)[0]["soft"])
+            except Exception:
+                sp = dict(sp, symbol=found[0])
+    score = check(sp, tex, seen)[0]["soft"]
+    sh = _shade_fit(sp, tex, seen)
+    if sh:
+        sp2 = dict(sp, shade=sh)
+        score2 = check(sp2, tex, seen)[0]["soft"]
+        if score2 > score + 0.003:
+            sp, score = sp2, score2
+    return score, sp
+
+
+def measure(tex, seen=None, kind="panel", symbols=False):
+    """Spez einer Textur: Balken mit runden Enden (kind "bar"), sonst Viereck mit Schrägen (mit oder ohne Füllgrenze)
+    oder Tafel mit Eckschrägen, je nachdem, welche Beschreibung die Vorlage beim Nachzeichnen besser trifft.
+    symbols=True (nur eigene Grafik): ein Symbol auf der Fläche wird als Vieleck beschrieben."""
     if kind == "bar":
         sp = bar_spec(tex, seen)
         if sp is not None:
@@ -803,10 +955,9 @@ def measure(tex, seen=None, kind="panel"):
     tex = np.asarray(tex, np.float32)
     big = tex.shape[0] * tex.shape[1] > 200000 or (seen is not None and np.asarray(seen).mean() < 0.5)
     cands, errs = [], []
-    for fn in ((plate_spec,) if big else (lambda t, s: quad_spec(L.fit(t, s)), plate_spec)):
+    for fn in ((plate_spec,) if big else (lambda t, s: quad_spec(L.fit(t, s)), lambda t, s: quad_spec(L.fit(t, s, boundary=False)), plate_spec)):
         try:
-            sp = fn(tex, seen)
-            cands.append((check(sp, tex, seen)[0]["soft"], sp))
+            cands.append(_finish(fn, tex, seen, symbols and not big))
         except Exception as e:                                   # diese Form passt nicht
             errs.append(f"{type(e).__name__}: {e}")
     if not cands:
@@ -818,10 +969,15 @@ def draw(sp, value=None):
     """RGBA 0..255 allein aus der Spez."""
     if sp["kind"] == "bar":
         return bar_draw(sp, value)
-    if sp["kind"] == "plate":
-        return plate_draw(sp)
-    model = quad_model(sp)
-    return L.composite(model, value)
+    img = plate_draw(sp) if sp["kind"] == "plate" else L.composite(quad_model(sp), value)
+    sh = sp.get("shade")
+    if sh:
+        w, h = sp["size"]
+        k = np.clip((_inside(sp) - 2.0) / 2.0, 0, 1)[..., None]
+        img = np.concatenate([np.clip(img[..., :3] + _shade_at(sh, w, h) * k, 0, 255), img[..., 3:4]], -1)
+    if sp.get("symbol"):
+        img = _symbol_draw(img, sp["symbol"])
+    return img
 
 
 def region(sp):

@@ -87,3 +87,17 @@ def test_bar_star_glint_roundtrip():
     g = {"x": 21.0, "y": 12.0, "left": 9.0, "right": 6.0, "up": 7.0, "down": 4.0, "p": 0.8, "core": 0.3, "a": 1.0}
     got, rms = S._star_fit(S._star(X, Y, g), X, Y)
     assert rms < 0.05 and abs(got["left"] - 9.0) < 1.5 and abs(got["up"] - 7.0) < 1.5 and abs(got["x"] - 21.0) < 0.6
+
+
+def test_symbol_becomes_polygon_and_shade_stays_small():
+    tex = synthetic_plate(120, 90, 0.0, 0.0)
+    tex[30:60, 52:68, :3] = 250.0                                           # weisses Plus auf der Fläche
+    tex[37:53, 40:80, :3] = 250.0
+    sp = S.measure(tex, kind="panel", symbols=True)
+    assert _only_numbers(sp) and sp.get("symbol")
+    pts = [p for ly in sp["symbol"]["layers"] for pl in ly["polygons"] for p in pl]
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    assert abs(min(xs) - 40) < 2 and abs(max(xs) - 80) < 2 and abs(min(ys) - 30) < 2 and abs(max(ys) - 60) < 2
+    img = S.draw(sp)
+    assert img[45, 60, :3].min() > 230 and img[20, 20, :3].max() < 140
+    assert S.measure(tex, kind="panel").get("symbol") is None              # ohne Erlaubnis kein Symbol
