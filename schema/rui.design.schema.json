@@ -160,6 +160,37 @@
           }
         }
       }
+    },
+    "sounds": {
+      "description": "Ausbaustufe 11: Ton-Satz des Spiels. playSound mit diesem Namen spielt den Ton; Knopf-Komponenten (TextButton/ImageButton) spielen click ohne weitere Angabe.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "click": {
+          "type": "string",
+          "pattern": "^rbxassetid://[0-9]+$"
+        },
+        "open": {
+          "type": "string",
+          "pattern": "^rbxassetid://[0-9]+$"
+        },
+        "close": {
+          "type": "string",
+          "pattern": "^rbxassetid://[0-9]+$"
+        },
+        "success": {
+          "type": "string",
+          "pattern": "^rbxassetid://[0-9]+$"
+        },
+        "error": {
+          "type": "string",
+          "pattern": "^rbxassetid://[0-9]+$"
+        },
+        "purchase": {
+          "type": "string",
+          "pattern": "^rbxassetid://[0-9]+$"
+        }
+      }
     }
   }
 }

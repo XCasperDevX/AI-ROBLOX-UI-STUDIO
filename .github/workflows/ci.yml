@@ -59,7 +59,7 @@ jobs:
       - name: Luau-Tests der Runtime
         run: ~/.cargo/bin/lune run tests/luau/runtime.spec.luau
       - name: Modelldatei-Export (.rbxm/.rbxmx)
-        run: python -m pytest -v tests/test_rbxm_export.py tests/test_performance.py tests/test_luau_export.py tests/test_flow.py
+        run: python -m pytest -v tests/test_rbxm_export.py tests/test_performance.py tests/test_luau_export.py tests/test_flow.py tests/test_effects.py
 
   app:
     name: Web-App (Typecheck und Build)

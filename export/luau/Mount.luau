@@ -68,7 +68,34 @@ function Mount.mount(App: any, target: Instance, styles: any, localization: Loca
 
 	local ctx: any = { state = S, props = { styles = styles, localization = localization }, set = {} }
 
-	local function setVar(name: string, value: any)
+	-- Ausbaustufe 11: abgeleitete Zaehler (countUp) laufen ihrer Variable nach
+	local counts = App.countUps or {}
+	local countTarget: { [string]: any } = {}
+	local countCancel: { [string]: () -> () } = {}
+	local setVar: (name: string, value: any) -> ()
+	local function syncCounts(animate: boolean)
+		for _, cu in counts do
+			local target = S[cu.from]
+			if countTarget[cu.name] ~= target then
+				countTarget[cu.name] = target
+				if countCancel[cu.name] then
+					countCancel[cu.name]()
+					countCancel[cu.name] = nil
+				end
+				local from = S[cu.name]
+				if animate and type(from) == "number" and type(target) == "number" then
+					countCancel[cu.name] = Runtime.countUp(from, target, cu.duration, function(value: number)
+						setVar(cu.name, value)
+					end)
+				else
+					S[cu.name] = target
+				end
+			end
+		end
+	end
+	syncCounts(false)
+
+	setVar = function(name: string, value: any)
 		if type(value) == "function" then
 			value = value(S[name])
 		end
@@ -77,6 +104,7 @@ function Mount.mount(App: any, target: Instance, styles: any, localization: Loca
 		end
 		S[name] = value
 		refresh(root, { [name] = true })
+		syncCounts(true)
 	end
 	for _, v in App.vars do
 		if not v.external then
@@ -308,6 +336,7 @@ function Mount.mount(App: any, target: Instance, styles: any, localization: Loca
 		local changed = setProps(props)
 		if not mounted then
 			mounted = true
+			syncCounts(false)
 			for _, spec in App.screens do
 				local instance = build(spec, target, root, nil)
 				if instance then
@@ -338,9 +367,14 @@ function Mount.mount(App: any, target: Instance, styles: any, localization: Loca
 		if next(changed) then
 			refresh(root, changed)
 			applyServices(changed)
+			syncCounts(true)
 		end
 	end
 	function handle.unmount()
+		for _, cancel in countCancel do
+			cancel()
+		end
+		table.clear(countCancel)
 		for _, id in App.unmountAnimations do
 			playAnimation(id)
 		end

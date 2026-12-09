@@ -9,7 +9,7 @@ local Runtime = {}
 
 -- Version der Runtime (SemVer). Exporte nennen die Mindestversion, die sie brauchen (Runtime.check).
 -- Gleiche Nummer in wally.toml. Neue Funktionen: Minor erhoehen; geaenderte Schnittstelle: Major.
-Runtime.version = "1.1.0"
+Runtime.version = "1.2.0"
 
 local function parseVersion(text: string): { number }
 	local out = {}
@@ -388,6 +388,99 @@ function Runtime.useVirtual(React: any, count: number, overscan: number?): (Virt
 		setContainer(instance)
 	end, {})
 	return window, ref
+end
+
+-- ------------------------------------------------------------ Ausbaustufe 11: Juice (Ton, Haptik, Zaehler)
+
+local sounds: { [string]: Sound } = {}
+-- Spielt einen UI-Ton nur fuer diesen Spieler (SoundService:PlayLocalSound). Leere URI = nichts.
+function Runtime.playSound(uri: string?, volume: number?)
+	if uri == nil or uri == "" then
+		return
+	end
+	local SoundService = game:GetService("SoundService")
+	local sound = sounds[uri]
+	if sound == nil or sound.Parent == nil then
+		sound = Instance.new("Sound")
+		sound.Name = "RUI_Sound"
+		sound.SoundId = uri
+		sound.Parent = SoundService
+		sounds[uri] = sound
+	end
+	sound.Volume = volume or 0.5
+	SoundService:PlayLocalSound(sound)
+end
+
+local HAPTIC = { light = 0.3, medium = 0.6, heavy = 1 }
+-- Kurze Vibration am Gamepad (wenn unterstuetzt). Ohne Unterstuetzung passiert nichts.
+function Runtime.haptic(strength: string?, duration: number?)
+	local ok, HapticService = pcall(game.GetService, game, "HapticService")
+	if not ok or not HapticService then
+		return
+	end
+	local pad = Enum.UserInputType.Gamepad1
+	local okSupported, supported = pcall(HapticService.IsVibrationSupported, HapticService, pad)
+	if not okSupported or not supported then
+		return
+	end
+	local amount = HAPTIC[strength or "light"] or 0.3
+	local motor = if amount >= 0.6 then Enum.VibrationMotor.Large else Enum.VibrationMotor.Small
+	if not HapticService:IsMotorSupported(pad, motor) then
+		return
+	end
+	HapticService:SetMotor(pad, motor, amount)
+	task.delay(duration or 0.08, function()
+		HapticService:SetMotor(pad, motor, 0)
+	end)
+end
+
+-- Wert waehrend eines Zaehlers: ganze Zahlen bleiben ganz (Coins), sonst weich.
+function Runtime.countStep(from: number, to: number, alpha: number): number
+	local t = 1 - (1 - math.clamp(alpha, 0, 1)) ^ 3 -- Cubic Out
+	local v = from + (to - from) * t
+	if from % 1 == 0 and to % 1 == 0 then
+		v = if to >= from then math.floor(v) else math.ceil(v)
+	end
+	return if alpha >= 1 then to else v
+end
+
+-- Zaehlt von from nach to und ruft onStep pro Bild. Gibt eine Funktion zum Abbrechen zurueck.
+-- Reduzierte Bewegung oder Dauer 0: sofort der Endwert.
+function Runtime.countUp(from: number, to: number, duration: number, onStep: (value: number) -> ()): () -> ()
+	if from == to or duration <= 0 or GuiService.ReducedMotionEnabled then
+		onStep(to)
+		return function() end
+	end
+	local RunService = game:GetService("RunService")
+	local elapsed = 0
+	local conn
+	conn = RunService.Heartbeat:Connect(function(dt: number)
+		elapsed += dt
+		local alpha = elapsed / duration
+		onStep(Runtime.countStep(from, to, alpha))
+		if alpha >= 1 then
+			conn:Disconnect()
+		end
+	end)
+	return function()
+		conn:Disconnect()
+	end
+end
+
+-- React-Hook: zeigt den Wert mit Zaehler. Startet beim ersten Rendern ohne Zaehler (kein Hochzaehlen ab 0).
+function Runtime.useCountUp(React: any, value: number, duration: number): number
+	local shown, setShown = React.useState(value)
+	local last = React.useRef(value)
+	React.useEffect(function()
+		local from = last.current
+		last.current = value
+		if type(value) ~= "number" or type(from) ~= "number" then
+			setShown(value)
+			return nil
+		end
+		return Runtime.countUp(from, value, duration, setShown)
+	end, { value })
+	return shown
 end
 
 return Runtime

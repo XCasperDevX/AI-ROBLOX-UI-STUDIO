@@ -409,7 +409,7 @@ export function ruiPlugin(): Plugin {
             const f = docFromQuery(req);
             if (!f) return sendJSON(res, 404, { error: "Dokument unbekannt" });
             const text = fs.readFileSync(f, "utf8");
-            if (!/"imports"\s*:/.test(text) && !/"component"\s*:/.test(text)) return sendText(res, "application/json", text);
+            if (!/"imports"\s*:/.test(text) && !/"component"\s*:/.test(text) && !/"effects"\s*:/.test(text)) return sendText(res, "application/json", text);
             // Komponenten (Design-Datei) setzt das Python-Werkzeug ein; geht das nicht, nur StyleSheets einbinden
             runRui(["resolved", f], "").then((r) => {
               if (r && r.document) return sendJSON(res, 200, r.document);

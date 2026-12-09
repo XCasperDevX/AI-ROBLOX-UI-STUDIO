@@ -23,6 +23,20 @@ class DesignError(Exception):
     pass
 
 
+_effects_mod = None
+
+
+def effects():
+    """schema/effects.py (Ausbaustufe 11), unabhaengig davon, wie design.py geladen wurde."""
+    global _effects_mod
+    if _effects_mod is None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("rui_schema_effects", os.path.join(HERE, "effects.py"))
+        _effects_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_effects_mod)
+    return _effects_mod
+
+
 def _load(path):
     with open(path, encoding="utf-8") as f:
         return json.load(f)
@@ -68,8 +82,10 @@ def resolve(doc, doc_path=None, expand_components=True):
             errs = []
             expand(copy.deepcopy(doc), {}, errs)
             return doc, errs
-        return doc, []
+        # Ausbaustufe 11: Effekte zu Animationen (ohne effects bleibt doc dasselbe Objekt)
+        return effects().expand(doc, None)
     errs = []
+    sounds = {}
     merged = copy.deepcopy(doc)
     merged.pop("imports")  # aufgeloest; was importiert wurde, steht in extensions["rui.design"]
     own_ids = {s["id"] for s in doc.get("stylesheets", [])}
@@ -86,6 +102,7 @@ def resolve(doc, doc_path=None, expand_components=True):
                 errs.append(f"V12 StyleSheet-id '{s['id']}' gibt es im Dokument und in der Design-Datei '{imp}'")
         sheets += design.get("stylesheets", [])
         components.update(design.get("components", {}))
+        sounds.update(design.get("sounds") or {})
         if design.get("themes"):
             if doc.get("themes"):
                 errs.append(f"V12 themes stehen im Dokument und in der Design-Datei '{imp}': nur an einer Stelle")
@@ -102,9 +119,15 @@ def resolve(doc, doc_path=None, expand_components=True):
     if not errs:
         errs += definition_errors(components)
     if not errs and expand_components:
+        used = [n["id"] for n in _all_nodes(merged) if "component" in n]
         expand(merged, components, errs)
+        if not errs:
+            effects().click_sound(merged, used, sounds)  # Knopf-Komponenten: Klick-Ton aus dem Ton-Satz
     elif not errs:
         errs += [e for n in _all_nodes(merged) if "component" in n for e in usage_errors(n, components)]
+    if not errs:
+        merged, ferrs = effects().expand(merged, sounds)
+        errs += ferrs
     return merged, errs
 
 

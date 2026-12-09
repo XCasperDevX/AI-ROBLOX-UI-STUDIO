@@ -21,6 +21,33 @@ local services = {
 		end,
 	},
 }
+services.SoundService = {
+	children = {},
+	played = {},
+	PlayLocalSound = function(self, sound)
+		table.insert(self.played, sound)
+	end,
+}
+local heartbeat = {}
+services.RunService = {
+	Heartbeat = {
+		Connect = function(_, fn)
+			local conn = { fn = fn, alive = true }
+			function conn:Disconnect()
+				self.alive = false
+			end
+			table.insert(heartbeat, conn)
+			return conn
+		end,
+	},
+}
+local function step(dt)
+	for _, c in heartbeat do
+		if c.alive then
+			c.fn(dt)
+		end
+	end
+end
 local game = {
 	GetService = function(_, name)
 		return assert(services[name], "Dienst fehlt: " .. name)
@@ -272,6 +299,62 @@ test("countRender zaehlt pro Knoten", function()
 	Runtime.countRender("card")
 	Runtime.countRender("card")
 	eq(Runtime.renders.card, 2)
+end)
+
+test("countStep: ganze Zahlen bleiben ganz, Ende genau", function()
+	eq(Runtime.countStep(0, 100, 0), 0)
+	eq(Runtime.countStep(0, 100, 1), 100)
+	local mid = Runtime.countStep(0, 100, 0.5)
+	eq(mid % 1, 0)
+	assert(mid > 50 and mid < 100, "Cubic Out ist in der Mitte schon weit: " .. mid)
+	eq(Runtime.countStep(100, 0, 0.5) % 1, 0)
+	eq(Runtime.countStep(0, 1.5, 2), 1.5)
+end)
+
+test("countUp: laeuft pro Bild, endet beim Ziel, Abbruch stoppt", function()
+	local seen = {}
+	Runtime.countUp(10, 20, 0.5, function(v)
+		table.insert(seen, v)
+	end)
+	for _ = 1, 10 do
+		step(0.1)
+	end
+	eq(seen[#seen], 20)
+	eq(#seen, 5)
+	local last
+	local cancel = Runtime.countUp(0, 1000, 1, function(v)
+		last = v
+	end)
+	step(0.1)
+	cancel()
+	local stopped = last
+	step(0.5)
+	eq(last, stopped)
+end)
+
+test("countUp: reduzierte Bewegung = sofort", function()
+	services.GuiService.ReducedMotionEnabled = true
+	local seen = {}
+	Runtime.countUp(0, 50, 1, function(v)
+		table.insert(seen, v)
+	end)
+	services.GuiService.ReducedMotionEnabled = false
+	eq(#seen, 1)
+	eq(seen[1], 50)
+end)
+
+test("playSound: ein Sound pro URI, leere URI tut nichts", function()
+	Runtime.playSound("rbxassetid://1", 0.3)
+	Runtime.playSound("rbxassetid://1")
+	Runtime.playSound("")
+	eq(#services.SoundService.played, 2)
+	eq(services.SoundService.played[1], services.SoundService.played[2])
+	eq(services.SoundService.played[1].SoundId, "rbxassetid://1")
+	eq(services.SoundService.played[2].Volume, 0.5)
+end)
+
+test("haptic: ohne HapticService kein Fehler", function()
+	Runtime.haptic("heavy", 0.1)
 end)
 
 print(string.format("%d Tests, %d fehlgeschlagen", count, failures))

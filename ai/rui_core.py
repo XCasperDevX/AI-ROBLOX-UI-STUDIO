@@ -275,7 +275,7 @@ def render(path, devices=None, theme=None, play=False, zones=False, press=None, 
     """PNG pro Geraet. devices: Namen aus DEVICES oder 'WxH' (Zusatz '-touch' fuer Touch)."""
     p = resolve(path)
     doc = _load_json(p)
-    if doc.get("imports"):
+    if doc.get("imports") or doc.get("effects"):
         doc, errs = _design().resolve(doc, p)
         if errs:
             raise RuiError("Design-Datei laesst sich nicht einbinden:\n  " + "\n  ".join(errs))
