@@ -292,6 +292,32 @@ def build_doc(scene, meas, params, slots, font, mode="export", plate_preview=Non
                     "LightDirection": {"$type": "Vector3", "value": [-0.4, -1, -0.6]}},
                     "attributes": {"RuiFigure": (sl.get("figure") or {}).get("rig", "R15"),
                                    "RuiCameraFov": (sl.get("figure") or {}).get("fov", 30)}})
+        stripes = (m.get("material") or {}).get("stripes")
+        if k == "divider" and stripes and mode == "export":
+            # Linie als gestapelte 1-px-Streifen mit gemessener Farbe je Zeile (Querschnitt)
+            props["BackgroundTransparency"] = 1
+            for i_, col in enumerate(stripes["colors"]):
+                off = stripes["start"] + i_ - (y if stripes["axis"] == "y" else x)
+                pos = [0, 0, 0, round(off / child_scale, 2)] if stripes["axis"] == "y" else [0, round(off / child_scale, 2), 0, 0]
+                size = [1, 0, 0, round(1 / child_scale, 3)] if stripes["axis"] == "y" else [0, round(1 / child_scale, 3), 1, 0]
+                children.append({"id": f"{nid}-s{i_}", "className": "Frame", "properties": {
+                    "Position": {"$type": "UDim2", "value": pos}, "Size": {"$type": "UDim2", "value": size},
+                    "BackgroundColor3": C3(col), "BorderSizePixel": 0}})
+        gt = p.get("grainT")
+        if gt is not None and mode == "export" and k in ("panel", "bar") and slots.get("__grain__"):
+            # Material: eigene Korn-Kachel über der Fläche (bei Balken nur über der Füllung)
+            ga = slots["__grain__"]
+            add_asset(ga["asset"], ga["info"])
+            gprops = {"BackgroundTransparency": 1, "Image": {"$type": "Content", "asset": ga["asset"]},
+                      "ImageTransparency": round(float(gt), 3), "ScaleType": E("ScaleType", "Tile"),
+                      "TileSize": {"$type": "UDim2", "value": [0, round(128 / child_scale), 0, round(128 / child_scale)]},
+                      "Size": {"$type": "UDim2", "value": [round(float(p.get("ratio", 1.0)), 3) if k == "bar" else 1, 0, 1, 0]},
+                      "ZIndex": 1}
+            gkids = []
+            if k == "panel" and p.get("corner", 0) > 0:
+                gkids.append({"id": nid + "-grain-corner", "className": "UICorner", "properties": {"CornerRadius": UD(0, p["corner"] / child_scale)}})
+            children.insert(len(children) if k == "bar" else 0, {"id": nid + "-grain", "name": "Grain", "className": "ImageLabel", "properties": gprops,
+                                "children": gkids, "attributes": {"RuiMaterial": "grain"}})
         node["properties"] = props
         for j, (_, _, c) in enumerate(kids.get(nid, [])):
             children.append(make(c, child_origin, child_scale, j + 2))

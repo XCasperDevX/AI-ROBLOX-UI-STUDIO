@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from . import bake_text, config, vision, lines as linesmod, measure, build, fit, slots as slotmod, score, effects, critic, report, hybrid, overlay
+from . import bake_text, material, config, vision, lines as linesmod, measure, build, fit, slots as slotmod, score, effects, critic, report, hybrid, overlay
 from .imageops import to_float, box_mask, background_plate
 from .render import Renderer
 
@@ -200,8 +200,46 @@ def _run(image: str, out: str, vision_file: str | None = None, own_assets: bool 
                 prev = to_float(_im)
             log(f"[bake_text] {len(baked)} Texte als Bild: " + ", ".join(f"{b['id']} ({b['font']} {b['weight']})" for b in bake_info if "font" in b))
 
+        # 8c Material: Korn dort, wo das Original deutlich mehr Feinstruktur hat als der Nachbau; danach kalibrieren
+        mat = material.profile_all(ref, scene, meas, params)
+        nodes_by_id = {n_["id"]: n_ for n_ in scene["nodes"]}
+        kids_of = {}
+        for n_ in scene["nodes"]:
+            kids_of.setdefault(n_["parent"], []).append(n_["id"])
+        holes_of = lambda i: [[params[c][k] for k in ("x", "y", "w", "h")] for c in kids_of.get(i, []) if c in params]  # noqa: E731
+        need = 0
+        for nid_, prof in mat.items():
+            g = prof.get("grain")
+            if not g or nid_ not in params or nodes_by_id[nid_]["kind"] == "divider":
+                continue
+            pp = params[nid_]
+            box_ = [pp["x"], pp["y"], pp["w"] * (float(pp.get("ratio", 1.0)) if nodes_by_id[nid_]["kind"] == "bar" else 1), pp["h"]]
+            have = material.grain(prev, material._region(prev.shape, box_, holes_of(nid_) if nodes_by_id[nid_]["kind"] != "bar" else ()))
+            missing = (g["amp"] ** 2 - (have["amp"] if have else 0) ** 2)
+            if missing > material.GRAIN_MIN ** 2 and g["amp"] > 1.4 * (have["amp"] if have else 0):
+                pp["grainT"] = material.initial_transparency(missing ** 0.5)
+                need += 1
+        stages["material"] = {"profiled": len(mat), "grain_nodes": need}
+        if need:
+            gt = material.grain_tile(out / "assets" / "grain.png")
+            exp_slots["__grain__"] = {"asset": "img-grain", "info": {"file": "assets/grain.png", "preview": slotmod.file_url(gt),
+                                                                    "name": "Grain", "generatedBy": "ref2ui/material (eigenes Rauschen)"}}
+            for rnd in range(3):
+                doc = build.build_doc(scene, meas, params, exp_slots, font, mode="export", name=_gui_name(Path(image)))
+                prev_doc.write_text(json.dumps(doc), encoding="utf8")
+                renderer.render(prev_doc, out / "preview.png", W, H)
+                with Image.open(out / "preview.png") as _im:
+                    prev = to_float(_im)
+                if rnd == 2:
+                    break
+                dev = material.calibrate(ref, prev, scene, params, meas, holes_of)
+                log(f"[material] Runde {rnd + 1}: Korn-Abweichung {dev:.0%}")
+                stages["material"].setdefault("calibration", []).append(round(dev, 3))
+            (out / "ui.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False), encoding="utf8")
+            log(f"[material] {need} Flächen mit Korn-Textur")
+
         # 9 score
-        sc = score.evaluate(ref, fit_img, prev, scene, params, ignore, out, final_is_export=bool(raster))
+        sc = score.evaluate(ref, fit_img, prev, scene, params, ignore, out, final_is_export=bool(raster) or bool(stages['material']['grain_nodes']))
         stages["score"] = sc
         log(f"[score] UI-Treue {sc['ui']['fidelity']:.3f}, Gesamtbild (Export) {sc['export_full']['fidelity']:.3f}")
 

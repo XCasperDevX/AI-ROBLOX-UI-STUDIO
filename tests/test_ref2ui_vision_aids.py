@@ -163,3 +163,26 @@ def test_decor_line_and_fit_sprite(tmp_path):
     f = np.asarray(Image.open(tmp_path / "f.png"))[..., 3]
     ys, xs = np.where(f > 128)
     assert info["crop"] == [30, 40, 70, 60] and xs.min() == 20 and xs.max() == 59 and ys.min() == 0 and ys.max() == 19
+
+
+def test_material_grain_and_stripes(tmp_path):
+    import numpy as np
+    import pytest
+    pytest.importorskip("cv2")
+    from ref2ui import material
+    rng = np.random.default_rng(1)
+    flat = np.zeros((60, 200, 3), np.float32) + 0.2
+    noisy = flat + rng.normal(0, 0.03, flat.shape).astype(np.float32)
+    noisy[30, :] = 0.9  # eine helle Linie darf das Korn kaum verändern (robust)
+    m = np.ones((60, 200), bool)
+    assert material.grain(flat, m)["amp"] < 0.002
+    assert 0.015 < material.grain(noisy, m)["amp"] < 0.04
+    img = np.zeros((20, 100, 3), np.float32)
+    img[9] = [0.8, 0.6, 0.3]
+    img[10] = [0.05, 0.05, 0.05]
+    pr = material.stripe_profile(img, [0, 9, 100, 2])
+    assert pr["axis"] == "y" and pr["start"] == 8 and pr["colors"][1] in ("#CC994C", "#CC994D") and pr["colors"][2] == "#0D0D0D"
+    t = material.grain_tile(tmp_path / "g.png")
+    from PIL import Image
+    a = np.asarray(Image.open(t))
+    assert a.shape == (256, 256, 4) and 40 < a[..., 3].mean() < 120

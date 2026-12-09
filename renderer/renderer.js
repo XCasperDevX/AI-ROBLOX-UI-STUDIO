@@ -544,7 +544,7 @@
       Object.assign(img.style, { borderStyle: "solid", borderColor: "transparent", borderWidth: sl.map((v) => v * k + "px").join(" "), borderImage: `${url} ${sl.join(" ")} fill / ${sl.map((v) => v * k + "px").join(" ")} / 0 stretch` });
     } else if (st === "Fit") img.style.background = `${url} center / contain no-repeat`;
     else if (st === "Crop") img.style.background = `${url} center / cover no-repeat`;
-    else if (st === "Tile") { const t = p.TileSize || [1, 0, 1, 0]; img.style.background = `${url} 0 0 / ${t[0] * 100}% ${t[2] * 100}% repeat`; if (t[1] || t[3]) log(`TileSize-Offset auf ${n.id} nicht dargestellt`); }
+    else if (st === "Tile") { const t = p.TileSize || [1, 0, 1, 0]; img.style.background = `${url} 0 0 / calc(${t[0] * 100}% + ${t[1]}px) calc(${t[2] * 100}% + ${t[3]}px) repeat`; }
     else img.style.background = `${url} center / 100% 100% no-repeat`;
     return img;
   }

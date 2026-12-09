@@ -47,7 +47,8 @@ def grain(rgb, mask):
     hp1 = L - cv2.GaussianBlur(L, (0, 0), 1.0)
     hp3 = cv2.GaussianBlur(L, (0, 0), 1.0) - cv2.GaussianBlur(L, (0, 0), 3.0)
     v = (L - cv2.GaussianBlur(L, (0, 0), 2.0))[mask]
-    amp = float(v.std())
+    # robust (MAD): einzelne Kanten, Schrift-Reste oder Linien in der Fläche zählen nicht als Korn
+    amp = float(1.4826 * np.median(np.abs(v - np.median(v))))
     pos = float((v[v > 0] ** 2).sum() / max((v ** 2).sum(), 1e-9))
     scale = float(hp3[mask].std() / max(hp1[mask].std(), 1e-6))
     return {"amp": round(amp, 4), "bright": round(pos, 3), "scale": round(scale, 3)}
@@ -61,6 +62,28 @@ def bevel(rgb, box):
     L = _lum(rgb[y:y + h, x:x + w])
     inner = float(np.median(L[3:-3, 3:-3])) if h > 8 else float(np.median(L))
     return {"top": round(float(np.median(L[:2])) - inner, 3), "bottom": round(float(np.median(L[-2:])) - inner, 3)}
+
+
+def stripe_profile(rgb, box, extra=1):
+    """Querschnitt einer geraden Linie: Farbe je Pixelzeile (bzw. -spalte), Median über die mittleren 80 %
+    der Länge. Nachbau als gestapelte 1-px-Frames: Glanz- und Schattenkante der Linie bleiben erhalten."""
+    H, W = rgb.shape[:2]
+    x, y, w, h = (int(round(v)) for v in box)
+    vertical = h > w
+    if vertical:
+        a0, a1 = max(0, y + h // 10), min(H, y + h - h // 10)
+        cols = range(max(0, x - extra), min(W, x + w + extra))
+        rows = [np.median(rgb[a0:a1, c], axis=0) for c in cols]
+        start = max(0, x - extra)
+    else:
+        a0, a1 = max(0, x + w // 10), min(W, x + w - w // 10)
+        rr = range(max(0, y - extra), min(H, y + h + extra))
+        rows = [np.median(rgb[r, a0:a1], axis=0) for r in rr]
+        start = max(0, y - extra)
+    if a1 - a0 < 8 or not rows:
+        return None
+    return {"axis": "x" if vertical else "y", "start": start,
+            "colors": ["#%02X%02X%02X" % tuple(int(round(float(c) * 255)) for c in np.clip(r, 0, 1)) for r in rows]}
 
 
 def profile_all(ref, scene, meas, params=None):
@@ -78,6 +101,14 @@ def profile_all(ref, scene, meas, params=None):
         holes = [((params or {}).get(c["id"]) and [params[c["id"]][k] for k in ("x", "y", "w", "h")]) or c["box"]
                  for c in kids.get(n["id"], [])]
         prof = {}
+        if n["kind"] == "divider":
+            pr = stripe_profile(ref, box)
+            if pr:
+                prof["stripes"] = pr
+            m["material"] = prof
+            meas[n["id"]] = m
+            out[n["id"]] = prof
+            continue
         if n["kind"] == "bar":
             # nur die Füllung (links bis ratio): dort sitzt die Metall-Textur
             r = float((params or {}).get(n["id"], {}).get("ratio", m.get("ratio", 1.0)) or 1.0)
