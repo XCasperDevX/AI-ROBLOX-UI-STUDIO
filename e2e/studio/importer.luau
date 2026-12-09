@@ -81,6 +81,7 @@ decode = function(ctx, v, mode, scope)
 	elseif t == "Vector2" then return Vector2.new(a[1], a[2])
 	elseif t == "Color3" then return hexToColor3(a)
 	elseif t == "NumberRange" then return NumberRange.new(a[1], a[2])
+	elseif t == "Rect" then return Rect.new(a[1], a[2], a[3], a[4])
 	elseif t == "Enum" then return (Enum :: any)[v.enum][v.value]
 	elseif t == "Font" then
 		local w = v.weight and (Enum.FontWeight :: any)[v.weight] or Enum.FontWeight.Regular
