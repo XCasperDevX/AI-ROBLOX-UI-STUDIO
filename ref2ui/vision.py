@@ -82,6 +82,11 @@ SCENE_SCHEMA = {
                                              " vorkommen (Karte, Knopf, Stat-Zeile, Pille). Gleiche Komponente = gleicher Name."},
                 "variant": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$",
                             "description": "Variante der Komponente (z. B. mythic, legendary, danger): gleiche Form, andere Farbe/Textur"},
+                "clip": {"type": "boolean", "description": "Kinder werden an der Box abgeschnitten (Scroll-Bereich,"
+                                                           " in Roblox ClipsDescendants): angeschnittene Karten voll angeben"},
+                "veil": {"enum": ["down", "up"],
+                         "description": "Nur slot_kind effect: halbdurchsichtiger Schleier über den Bausteinen darunter,"
+                                        " dessen Deckung in diese Richtung zunimmt (Ausblendung am Rand einer Liste)"},
                 "font_role": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$",
                               "description": "Texte mit gleicher Schriftart teilen eine Rolle (z. B. title, label, tab)"},
             },

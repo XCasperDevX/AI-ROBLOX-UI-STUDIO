@@ -106,3 +106,13 @@ Heatmap) → critic (feste Prüfliste) → report + Gate.
   `python -m ref2ui component-place <lauf> <bild.png> --sheet N`: zerschneiden, auf Grösse und Umriss des Originals
   bringen (die Deckung bleibt die gemessene), neu zusammensetzen und jede Textur einzeln gegen ihr Original messen.
   Was nicht passt, wird verworfen. Nenne der Person die Werte aus `components-gen-N.json` und zeige `components-gen-N.png`.
+- **Szene für Komponenten** (zusätzliche Felder): `clip: true` an einer Gruppe, deren Kinder am Rand abgeschnitten
+  werden (Scroll-Bereich; angeschnittene Karten mit voller Box angeben, auch über den Bildrand hinaus). `veil: down|up`
+  an einem Slot `effect`, der als halbdurchsichtiger Schleier über anderen Bausteinen liegt (Ausblendung am Listenende):
+  Deckung und Farbe werden gemessen, wenn dieselbe Komponente einmal frei und einmal darunter vorkommt, und die
+  Bausteine darunter werden ohne den Schleier herausgerechnet. Gleiche Icons bekommen `component` und `variant`
+  (z. B. `StatusIcon`, `check`): ihre Form ergibt sich aus dem, was über verschiedenen Untergründen gleich bleibt.
+- **Saubere Komponenten**: Jeder Container besteht aus fester Form plus weichem Schein. Schein und Kantenreste liegen
+  nicht im Baustein darunter (ein Fenster enthält keine Schatten seiner Karten). `masks/<Name>.png` zeigt, was von einer
+  Textur in der Vorlage wirklich zu sehen war; der Rest ist verdeckt und nur ruhig gefüllt. Das kostet etwas gemessene
+  Treue gegenüber Texturen mit eingebackenen Resten; nenne beide Sachverhalte ehrlich.

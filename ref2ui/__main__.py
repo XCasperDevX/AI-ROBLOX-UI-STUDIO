@@ -11,7 +11,7 @@
       wieder zusammensetzen und messen. Ergebnis: components.json, components.png, assembled.png.
   component-sheets <lauf> [--icons]
       Bildauftrag: Komponenten-Texturen als Referenz-Blätter (1536x1024, Magenta) mit Prompt für eine Bild-KI.
-  component-place <lauf> <bild.png> [--sheet N]
+  component-place <lauf> <bild.png> [--sheet N] [--accept 0.85]
       Geliefertes Blatt zerschneiden, einpassen, neu zusammensetzen und jede Textur gegen ihr Original messen.
   validate <szene.json>
       Prüft eine Szene gegen das Schema.
@@ -70,6 +70,7 @@ def main(argv=None):
     cp.add_argument("sheet_png")
     cp.add_argument("--sheet", type=int, default=1)
     cp.add_argument("--layout")
+    cp.add_argument("--accept", type=float, default=None, help="Schwelle für die Übernahme (Standard 0.85)")
     v = sub.add_parser("validate")
     v.add_argument("scene")
     a = ap.parse_args(argv)
@@ -79,7 +80,7 @@ def main(argv=None):
         return 0
     if a.cmd == "component-place":
         from . import component_sheets
-        res = component_sheets.place(a.run, a.sheet_png, a.sheet, a.layout)
+        res = component_sheets.place(a.run, a.sheet_png, a.sheet, a.layout, a.accept or component_sheets.ACCEPT)
         print(json.dumps({k: res[k] for k in ("sheet", "accepted", "before", "after")}, ensure_ascii=False))
         return 0
     if a.cmd == "components":

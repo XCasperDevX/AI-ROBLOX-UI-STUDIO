@@ -38,8 +38,15 @@ ALIGN_CAP = 0.12           # Deckel für Helligkeitsabweichungen beim Ausrichten
 SIZE_TOL = 4               # bis zu dieser Abweichung gelten Instanzen als gleich gross (Messtoleranz)
 MERGE_DE = 16.0            # beim Teilen zählt ein Pixel als gleich bis zu diesem dE (dünne Linien, halbe Pixel Versatz)
 MERGE_MIN = 0.92           # Instanzen teilen eine Textur nur, wenn sie jede so gut wiedergibt
+STRICT_DE, STRICT_MIN = 8.0, 0.95   # Bilder ohne Komponenten-Namen (nicht als gleich angegeben) teilen nur fast deckungsgleich
 SLICE_C = 6                # Breite des gestreckten Mittelstreifens beim 9-Slice
 OPAQUE_SLOTS = ("figure", "portrait", "background", "decor", "effect")
+HALO = 7                   # Hof um die Form eines Containers (Schein, weiche Kante): Loch im Baustein darunter
+TEXT_HALO = 11             # Durchmesser, um den die Tinte eines Textes erweitert wird (Kontur, Schatten)
+COMPENSATE = "all"         # all: einmalige Flächen gleichen aus, plate: nur der Hintergrund, none: nichts
+RING_SIGMA = 1.5           # Glättung des Hofs um die Form (nur der weiche Schein bleibt)
+VEIL_MAX = 0.6             # unter einem Schleier gilt ein Pixel bis zu dieser Deckung als gemessen (sonst zu viel Rauschen)
+ICON_SAME = 10.0           # dE, bis zu dem ein Icon-Pixel über verschiedenen Untergründen als gleich gilt
 
 
 # ---------------------------------------------------------------- Reihenfolge und Boxen
@@ -65,7 +72,7 @@ def _pad_of(n):
     return PAD.get(n["kind"], 0)
 
 
-def _pbox(n, params, W, H):
+def _pbox(n, params, W, H, clamp=True):
     p = params.get(n["id"]) or dict(zip("xywh", n["box"]))
     if n["kind"] == "text":            # Texte: die abgelesene Box, nicht das (breitere) TextLabel
         x, y, w, h = n["box"]
@@ -74,7 +81,35 @@ def _pbox(n, params, W, H):
     pad = _pad_of(n)
     x0, y0 = int(np.floor(x - pad)), int(np.floor(y - pad))
     x1, y1 = int(np.ceil(x + w + pad)), int(np.ceil(y + h + pad))
+    if not clamp:
+        return x0, y0, x1, y1
     return max(0, x0), max(0, y0), min(W, x1), min(H, y1)
+
+
+def clip_rects(scene):
+    """Schnittrechteck je Baustein: Schnittmenge aller Vorfahren mit clip (wie ClipsDescendants)."""
+    by = {n["id"]: n for n in scene["nodes"]}
+    out = {}
+    for n in scene["nodes"]:
+        r, p = None, n["parent"]
+        while p is not None:
+            pn = by[p]
+            if pn.get("clip"):
+                x, y, w, h = pn["box"]
+                c = (int(round(x)), int(round(y)), int(round(x)) + int(round(w)), int(round(y)) + int(round(h)))
+                r = c if r is None else (max(r[0], c[0]), max(r[1], c[1]), min(r[2], c[2]), min(r[3], c[3]))
+            p = pn["parent"]
+        out[n["id"]] = r
+    return out
+
+
+def _cut(box, W, H):
+    """Teil einer Ebenen-Box, der im Bild liegt: (Bild-Ausschnitt, Ebenen-Ausschnitt) oder None."""
+    x0, y0, x1, y1 = box
+    X0, Y0, X1, Y1 = max(0, x0), max(0, y0), min(W, x1), min(H, y1)
+    if X1 <= X0 or Y1 <= Y0:
+        return None
+    return (slice(Y0, Y1), slice(X0, X1)), (slice(Y0 - y0, Y1 - y0), slice(X0 - x0, X1 - x0))
 
 
 # ---------------------------------------------------------------- Deckung herausrechnen
@@ -138,11 +173,22 @@ def footprint(ref, n, box, params):
     rows, cols = np.where(strong.sum(1) >= 3)[0], np.where(strong.sum(0) >= 3)[0]
     if rows.size and cols.size:
         r0, r1, c0, c1 = rows[0], rows[-1], cols[0], cols[-1]
+        # Seite ohne deutliche Kante (dunkle Tafel auf dunklem Grund): dort gilt die gemessene Box
+        # (dann ganz bis in die Ecken, weil dort auch keine Kante die Ecke bestimmt)
         mh, mw = int(0.1 * (r1 - r0)), int(0.1 * (c1 - c0))
-        a[r0, c0 + mw:c1 - mw + 1] = 1
-        a[r1, c0 + mw:c1 - mw + 1] = 1
-        a[r0 + mh:r1 - mh + 1, c0] = 1
-        a[r0 + mh:r1 - mh + 1, c1] = 1
+        full = [False] * 4
+        if r0 - inner[1] > 4:
+            r0, full[0] = inner[1], True
+        if inner[3] - 1 - r1 > 4:
+            r1, full[1] = inner[3] - 1, True
+        if c0 - inner[0] > 4:
+            c0, full[2] = inner[0], True
+        if inner[2] - 1 - c1 > 4:
+            c1, full[3] = inner[2] - 1, True
+        a[r0, (c0 if full[0] else c0 + mw):(c1 if full[0] else c1 - mw) + 1] = 1
+        a[r1, (c0 if full[1] else c0 + mw):(c1 if full[1] else c1 - mw) + 1] = 1
+        a[(r0 if full[2] else r0 + mh):(r1 if full[2] else r1 - mh) + 1, c0] = 1
+        a[(r0 if full[3] else r0 + mh):(r1 if full[3] else r1 - mh) + 1, c1] = 1
     shape = _hull_shape(a, inner)
     box_area = max(1, (inner[2] - inner[0]) * (inner[3] - inner[1]))
     if shape is None or shape.sum() < 0.6 * box_area:
@@ -167,7 +213,8 @@ def ink_mask(ref, box, W, H, pad=3):
     noise = delta_e(srgb_to_lab(crop), srgb_to_lab(smooth))[ring]
     thr = max(INK_DE, float(np.percentile(noise, 90)) * 1.5) if noise.size else INK_DE
     ink = ((d > thr) & m).astype(np.uint8)
-    ink = cv2.dilate(ink, np.ones((5, 5), np.uint8)).astype(bool)
+    # mit Hof: Kontur, Schatten und Schein des Textes gehören zum Text, nicht zur Fläche darunter
+    ink = cv2.dilate(ink, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (TEXT_HALO, TEXT_HALO))).astype(bool)
     box_m = np.zeros(crop.shape[:2], bool)
     box_m[y0 - Y0:y1 - Y0, x0 - X0:x1 - X0] = True
     full = np.zeros((H, W), bool)
@@ -207,21 +254,26 @@ def component_plate(ref, scene, params):
     """Hintergrund für die Zerlegung: die Vorlage, nur unter den Bausteinen glatt gefüllt."""
     H, W = ref.shape[:2]
     m = np.zeros((H, W), bool)
+    clips = clip_rects(scene)
     for n in scene["nodes"]:
         if n["kind"] == "group":
             continue
         x0, y0, x1, y1 = _pbox(n, params, W, H)
-        m[y0:y1, x0:x1] = True
+        c = clips.get(n["id"])
+        if c is not None:
+            x0, y0, x1, y1 = max(x0, c[0]), max(y0, c[1]), min(x1, c[2]), min(y1, c[3])
+        if x1 > x0 and y1 > y0:
+            m[y0:y1, x0:x1] = True
     return _inpaint(ref, m)
 
 
-def _instance_groups(order, by_variant=True):
+def _instance_groups(order, by_variant=True, kinds=("panel",)):
     """Instanzen derselben Komponente (und Variante), die laut Szene gleich gross sind."""
     groups = {}
     for n in order:
-        if n["kind"] != "panel" or not n.get("component"):
+        if n["kind"] not in kinds or not n.get("component"):
             continue
-        key = (n["component"], n.get("variant", "") if by_variant else "")
+        key = (n["kind"], n["component"], n.get("variant", "") if by_variant else "")
         for g in groups.setdefault(key, []):
             w0, h0 = g[0]["box"][2], g[0]["box"][3]
             if abs(n["box"][2] - w0) <= max(SIZE_TOL, 0.06 * w0) and abs(n["box"][3] - h0) <= max(SIZE_TOL, 0.06 * h0):
@@ -236,7 +288,7 @@ def regroup(ref, order, boxes):
     """Gleiche Komponenten bekommen deckungsgleiche Ausschnitte: Die Boxen werden an einer Instanz ausgerichtet
     (Versatz aus dem Bildvergleich), damit Messfehler einzelner Boxen das Teilen nicht verhindern."""
     H, W = ref.shape[:2]
-    for g in _instance_groups(order, by_variant=False):
+    for g in _instance_groups(order, by_variant=False) + _instance_groups(order, kinds=("slot",)):
         areas = sorted((boxes[n["id"]][2] - boxes[n["id"]][0]) * (boxes[n["id"]][3] - boxes[n["id"]][1]) for n in g)
         med = areas[len(areas) // 2]
         base = min(g, key=lambda n: abs((boxes[n["id"]][2] - boxes[n["id"]][0]) * (boxes[n["id"]][3] - boxes[n["id"]][1]) - med))
@@ -266,31 +318,304 @@ def consensus(order, boxes, foot):
             foot[n["id"]] = common.copy()
 
 
+# ---------------------------------------------------------------- Schleier und Icon-Formen
+
+def _children(scene):
+    kids = {}
+    for n in scene["nodes"]:
+        kids.setdefault(n["parent"], []).append(n)
+    return kids
+
+
+def _descendants(kids, nid):
+    for c in kids.get(nid, []):
+        yield c
+        yield from _descendants(kids, c["id"])
+
+
+def _hit(a, b):
+    return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
+
+
+def _pava(y, w):
+    """Monoton steigende Anpassung (Pool Adjacent Violators)."""
+    vals, wts, cnt = [], [], []
+    for v, ww in zip(y, w):
+        vals.append(float(v))
+        wts.append(float(ww))
+        cnt.append(1)
+        while len(vals) > 1 and vals[-2] > vals[-1]:
+            tw = wts[-2] + wts[-1]
+            v2 = (vals[-2] * wts[-2] + vals[-1] * wts[-1]) / max(tw, 1e-9)
+            c2 = cnt[-2] + cnt[-1]
+            vals[-2:], wts[-2:], cnt[-2:] = [v2], [tw], [c2]
+    return np.concatenate([np.full(c, v, np.float32) for v, c in zip(vals, cnt)])
+
+
+def estimate_veil(img, scene, order, boxes, veil, veil_boxes, outside):
+    """Schleier messen (z. B. Ausblendung am Ende einer Liste): Dieselbe Komponente kommt einmal frei und einmal
+    unter dem Schleier vor. Je Bildzeile ergibt der Vergleich Deckung und Farbe:
+    verschleiert = (1 - a) * frei + a * Farbe. Ohne solches Paar: None (der Schleier bleibt ein Bild-Stück)."""
+    vb = boxes[veil["id"]]
+    vx0, vy0, vx1, vy1 = vb
+    kids = _children(scene)
+    rows = {}
+    for g in _instance_groups(order, by_variant=True):
+        clear = [n for n in g if not any(_hit(boxes[n["id"]], v) for v in veil_boxes)]
+        veiled = [n for n in g if _hit(boxes[n["id"]], vb)]
+        if not clear or not veiled:
+            continue
+        an = clear[0]
+        ax0, ay0, ax1, ay1 = boxes[an["id"]]
+        for bn in veiled:
+            bx0, by0, bx1, by1 = boxes[bn["id"]]
+            if (bx1 - bx0, by1 - by0) != (ax1 - ax0, ay1 - ay0):
+                continue
+            ex = np.zeros((ay1 - ay0, ax1 - ax0), bool)      # Inhalte, die je Instanz verschieden sind
+            for n_, (ox, oy) in ((an, (ax0, ay0)), (bn, (bx0, by0))):
+                for d in _descendants(kids, n_["id"]):
+                    if d["id"] not in boxes or (d["kind"] == "slot" and d.get("slot_kind") != "icon"):
+                        continue
+                    dx0, dy0, dx1, dy1 = boxes[d["id"]]
+                    ex[max(0, dy0 - oy):max(0, dy1 - oy), max(0, dx0 - ox):max(0, dx1 - ox)] = True
+            c0, c1 = max(vx0, bx0) - bx0, min(vx1, bx1) - bx0
+            for y in range(max(vy0, by0), min(vy1, by1)):
+                r = y - by0
+                keep = ~ex[r]
+                keep[:c0] = False
+                keep[c1:] = False
+                keep &= ~outside[y, bx0:bx1] & ~outside[ay0 + r, ax0:ax1]
+                a, b = img[ay0 + r, ax0:ax1][keep], img[y, bx0:bx1][keep]
+                fit = None
+                for _ in range(3):
+                    if len(a) < 12:
+                        break
+                    am, bm = a.mean(0), b.mean(0)
+                    va = float(((a - am) ** 2).sum())
+                    if va < 1e-3:
+                        break
+                    sl = float(((a - am) * (b - bm)).sum() / va)
+                    ic = bm - sl * am
+                    fit = (sl, ic, va)
+                    res = np.abs(b - (sl * a + ic)).max(-1)
+                    k = res <= max(0.02, 2.5 * float(np.median(res)))
+                    if k.all():
+                        break
+                    a, b = a[k], b[k]
+                if fit:
+                    rows.setdefault(y, []).append(fit)
+    n = vy1 - vy0
+    if len(rows) < max(8, 0.3 * n):
+        return None
+    ys = np.arange(vy0, vy1)
+    sl, wt, ic = np.full(n, np.nan, np.float32), np.zeros(n, np.float32), np.zeros((n, 3), np.float32)
+    for y, lst in rows.items():
+        w = sum(f[2] for f in lst)
+        sl[y - vy0] = sum(f[0] * f[2] for f in lst) / w
+        ic[y - vy0] = sum(f[1] * f[2] for f in lst) / w
+        wt[y - vy0] = w
+    have = ~np.isnan(sl)
+    alpha = np.clip(1 - np.nan_to_num(sl, nan=1.0), 0, 1)
+    mid = have & (alpha > 0.08) & (alpha < 0.92)
+    if mid.sum() < 6:
+        return None
+    # Gerade durch den Übergang, Ausreisser (Zeilen mit wenig Zeichnung, anderem Inhalt) fallen heraus
+    use = mid.copy()
+    for _ in range(4):
+        k, d = np.polyfit(ys[use], alpha[use], 1, w=np.sqrt(wt[use]))
+        res = np.abs(alpha - (k * ys + d))
+        nxt = mid & (res <= max(0.06, 2.5 * float(np.median(res[use]))))
+        if nxt.sum() < 6 or (nxt == use).all():
+            break
+        use = nxt
+    down = veil.get("veil") == "down"
+    if (k <= 0) == down:
+        return None
+    lin = np.clip(k * ys + d, 0, 1)
+    ok = have & (np.abs(alpha - lin) <= 0.12)
+    prof = np.where(ok, alpha, lin).astype(np.float32)
+    prof = cv2.medianBlur(prof.reshape(-1, 1), 5).ravel()
+    w = np.where(ok, 1.0, 0.3)
+    prof = _pava(prof, w) if down else _pava(prof[::-1], w[::-1])[::-1]
+    strong = have & (alpha > 0.3)
+    if strong.sum() < 3:
+        return None
+    color = np.clip((ic[strong] * wt[strong, None]).sum(0) / max(float((alpha[strong] * wt[strong]).sum()), 1e-6), 0, 1)
+    return {"alpha": np.ascontiguousarray(prof, np.float32), "color": color.astype(np.float32), "direction": veil["veil"],
+            "ramp": [round(float(-d / k) - vy0, 1), round(float((1 - d) / k) - vy0, 1)], "rows": int(have.sum())}
+
+
+def _unveil(img, bad, vbox, est):
+    """Schleier wegrechnen: Bild, wie es ohne ihn aussähe; wo er zu dicht ist, gilt nichts als gemessen."""
+    x0, y0, x1, y1 = vbox
+    a = est["alpha"][:, None, None]
+    out, bad = img.copy(), bad.copy()
+    out[y0:y1, x0:x1] = np.clip((img[y0:y1, x0:x1] - a * est["color"]) / np.maximum(1 - a, 1e-3), 0, 1)
+    bad[y0:y1, x0:x1] |= (est["alpha"] > VEIL_MAX)[:, None]
+    return out, bad
+
+
+def _fill_holes(m):
+    h, w = m.shape
+    ff = np.zeros((h + 2, w + 2), np.uint8)
+    ff[1:-1, 1:-1] = m
+    cv2.floodFill(ff, None, (0, 0), 2)
+    return ff[1:-1, 1:-1] != 2
+
+
+def icon_shapes(src, order, boxes):
+    """Form gleicher Icons, die auf verschiedenen Untergründen liegen: Pixel, die in allen Instanzen gleich sind,
+    gehören zum Icon (und sind deckend), der Rest ist Untergrund. So bleibt kein Rest des Untergrunds am Icon."""
+    out = {}
+    for g in _instance_groups(order, kinds=("slot",)):
+        crops = []
+        for n in g:
+            x0, y0, x1, y1 = boxes[n["id"]]
+            img, bad = src(n)
+            if bad[y0:y1, x0:x1].mean() < 0.2:
+                crops.append(srgb_to_lab(img[y0:y1, x0:x1]))
+        if len(crops) < 2 or len({c.shape for c in crops}) != 1:
+            continue
+        st = np.stack(crops)
+        med = np.median(st, axis=0)
+        d = np.sqrt(((st - med) ** 2).sum(-1))
+        dev = np.sort(d, axis=0)[-2] if len(crops) > 2 else d.max(axis=0)      # ein Ausreisser darf abweichen
+        same = dev < ICON_SAME
+        if same.mean() > 0.97:                 # gleiche Untergründe: nichts zu trennen
+            continue
+        m = cv2.morphologyEx(same.astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+        m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        k, lab, stats, _ = cv2.connectedComponentsWithStats(m, connectivity=8)
+        if k <= 1:
+            continue
+        pts = cv2.findNonZero((lab == 1 + int(np.argmax(stats[1:, cv2.CC_STAT_AREA]))).astype(np.uint8))
+        keep = np.zeros(m.shape, np.uint8)
+        cv2.fillConvexPoly(keep, cv2.convexHull(pts), 1)      # Abzeichen sind gewölbt (Kreis, Raute, Schild)
+        keep = keep.astype(bool)
+        if keep.sum() < 0.12 * keep.size:
+            continue
+        for n in g:
+            if boxes[n["id"]][2] - boxes[n["id"]][0] == keep.shape[1] and boxes[n["id"]][3] - boxes[n["id"]][1] == keep.shape[0]:
+                out[n["id"]] = keep
+    return out
+
+
+def halo_masks(src, order, boxes, foot):
+    """Loch, das ein Container in die Bausteine unter ihm schneidet: seine Form plus Hof (Schein, weiche Kante).
+    Kommt die Komponente mehrfach vor, zählt im Hof nur, was in allen Instanzen gleich ist: das gehört zur
+    Komponente. Was sich unterscheidet (z. B. der andersfarbige Rahmen der Karte darunter), bleibt unten."""
+    if not HALO:
+        return dict(foot)
+    k = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * HALO + 1, 2 * HALO + 1))
+    out = {i: cv2.dilate(f.astype(np.uint8), k).astype(bool) for i, f in foot.items()}
+    for g in _instance_groups(order, by_variant=True):
+        crops = []
+        for n in g:
+            x0, y0, x1, y1 = boxes[n["id"]]
+            img, bad = src(n)
+            if bad[y0:y1, x0:x1].mean() < 0.2:
+                crops.append(srgb_to_lab(img[y0:y1, x0:x1]))
+        if len(crops) < 2 or len({c.shape for c in crops}) != 1:
+            continue
+        st = np.stack(crops)
+        d = np.sqrt(((st - np.median(st, axis=0)) ** 2).sum(-1))
+        dev = np.sort(d, axis=0)[-2] if len(crops) > 2 else d.max(axis=0)
+        same = cv2.morphologyEx((dev < ICON_SAME).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)).astype(bool)
+        for n in g:
+            f = foot[n["id"]]
+            if f.shape == same.shape:
+                out[n["id"]] = f | (out[n["id"]] & same)
+    return out
+
+
 # ---------------------------------------------------------------- 1 Zerlegen
 
 def decompose(ref, plate, scene, params):
-    """Exakte Zerlegung in Ebenen. Gibt (layers, canvas) zurück; canvas = alle Ebenen übereinander."""
-    H, W = ref.shape[:2]
+    """Exakte Zerlegung in Ebenen. Gibt (layers, canvas) zurück; canvas = alle Ebenen übereinander.
+    Bausteine dürfen über den Bildrand und über ihr Schnittrechteck (clip) hinausragen: gearbeitet wird auf einem
+    erweiterten Feld, gemessen und gemalt nur im sichtbaren Teil."""
+    H0, W0 = ref.shape[:2]
     order = [n for n in paint_order(scene) if n["kind"] != "group"]
-    boxes = {n["id"]: _pbox(n, params, W, H) for n in order}
-    inks = {n["id"]: ink_mask(ref, boxes[n["id"]], W, H) for n in order if n["kind"] == "text"}
+    raw = {n["id"]: _pbox(n, params, W0, H0, clamp=False) for n in order}
+    over = max([0] + [max(-b[0], -b[1], b[2] - W0, b[3] - H0) for b in raw.values()])
+    P = over + ALIGN_MAX + 2 if over > 0 else 0
+    if P:
+        ref = np.pad(ref, ((P, P), (P, P), (0, 0)), mode="edge")
+        plate = np.pad(plate, ((P, P), (P, P), (0, 0)), mode="edge")
+    H, W = ref.shape[:2]
+    outside = np.ones((H, W), bool)
+    outside[P:P + H0, P:P + W0] = False
+    boxes = {i: (max(0, b[0] + P), max(0, b[1] + P), min(W, b[2] + P), min(H, b[3] + P)) for i, b in raw.items()}
+    clips = clip_rects(scene)
+    pos = {n["id"]: k for k, n in enumerate(order)}
+    regroup(ref, order, boxes)
+
+    def vis_of(nid):
+        x0, y0, x1, y1 = boxes[nid]
+        v = np.ones((y1 - y0, x1 - x0), bool)
+        c = clips.get(nid)
+        if c is not None:
+            v[:] = False
+            cx0, cy0, cx1, cy1 = (c[0] + P - x0, c[1] + P - y0, c[2] + P - x0, c[3] + P - y0)
+            v[max(0, cy0):max(0, cy1), max(0, cx0):max(0, cx1)] = True
+        return v
+
+    # Schleier: von oben nach unten wegrechnen; jeder Baustein wird in dem Bild gemessen, das ohne die
+    # Schleier über ihm entstünde
+    veils = [n for n in order if n["kind"] == "slot" and n.get("veil")]
+    vboxes = [boxes[v["id"]] for v in veils]
+    levels, ests = [(len(order), ref, outside)], {}
+    for v in sorted(veils, key=lambda n: pos[n["id"]], reverse=True):
+        est = estimate_veil(levels[-1][1], scene, order, boxes, v, vboxes, outside)
+        if est is None:
+            continue
+        ests[v["id"]] = est
+        img, bad = _unveil(levels[-1][1], levels[-1][2], boxes[v["id"]], est)
+        levels.append((pos[v["id"]], img, bad))
+
+    def src(n):
+        k = pos[n["id"]]
+        for idx, img, bad in reversed(levels):
+            if idx > k:
+                return img, bad
+        return levels[0][1], levels[0][2]
+
+    inks = {n["id"]: ink_mask(src(n)[0], boxes[n["id"]], W, H) for n in order if n["kind"] == "text"}
     # Grundfläche je Container: seine Form (Hülle der Kanten), nicht die Box mit Rand. Was im Rand um die Form
     # liegt, gehört weiter dem Baustein darunter (sonst wandert dessen Textur in die Ränder der Kinder).
-    regroup(ref, order, boxes)
-    foot = {n["id"]: footprint(ref, n, boxes[n["id"]], params) for n in order if n["kind"] in ("panel", "bar")}
+    foot = {n["id"]: footprint(src(n)[0], n, boxes[n["id"]], params) for n in order if n["kind"] in ("panel", "bar")}
     consensus(order, boxes, foot)
+    icons = icon_shapes(src, order, boxes)
+    halos = halo_masks(src, order, boxes, foot)
+    rings = {i: cv2.dilate(m.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool) for i, m in icons.items()}
     # Lochmaske je Baustein: alles, was später gemalt wird und ihn überdeckt
     above = np.zeros((H, W), bool)
     holes = {}
+    halo = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * HALO + 1, 2 * HALO + 1))
+    cover = np.zeros((H, W), bool)             # Boxen der später gemalten Bausteine
     for n in reversed(order):
-        x0, y0, x1, y1 = boxes[n["id"]]
-        holes[n["id"]] = above[y0:y1, x0:x1].copy()
+        nid = n["id"]
+        x0, y0, x1, y1 = boxes[nid]
+        holes[nid] = above[y0:y1, x0:x1].copy()
+        if HALO and holes[nid].any():
+            # schmale Stege zwischen den Höfen (Lücken zwischen Karten) zählen mit, soweit ein Baustein sie abdeckt
+            X0, Y0, X1, Y1 = max(0, x0 - 2 * HALO), max(0, y0 - 2 * HALO), min(W, x1 + 2 * HALO), min(H, y1 + 2 * HALO)
+            cl = cv2.morphologyEx(above[Y0:Y1, X0:X1].astype(np.uint8), cv2.MORPH_CLOSE, halo).astype(bool)
+            holes[nid] |= (cl & cover[Y0:Y1, X0:X1])[y0 - Y0:y1 - Y0, x0 - X0:x1 - X0]
+        vis = vis_of(nid)
+        if n["kind"] != "text" and nid not in rings and nid not in ests:      # diese Ebenen decken ihre ganze Box ab
+            cover[y0:y1, x0:x1] |= vis
         if n["kind"] == "text":
-            above |= inks[n["id"]]
-        elif n["id"] in foot:
-            above[y0:y1, x0:x1] |= foot[n["id"]]
+            above[y0:y1, x0:x1] |= inks[nid][y0:y1, x0:x1] & vis
+        elif nid in foot:
+            # mit Hof: Schein und Kantenreste um die Form gehören dem Baustein selbst, nicht dem darunter
+            above[y0:y1, x0:x1] |= halos[nid] & vis
+        elif nid in rings:
+            above[y0:y1, x0:x1] |= rings[nid] & vis
+        elif nid in ests:
+            pass                                 # Schleier: die Bausteine darunter scheinen durch
         else:
-            above[y0:y1, x0:x1] = True
+            above[y0:y1, x0:x1] |= vis
     canvas = plate.copy()
     layers = []
     for n in order:
@@ -298,14 +623,20 @@ def decompose(ref, plate, scene, params):
         x0, y0, x1, y1 = boxes[nid]
         if x1 - x0 < 2 or y1 - y0 < 2:
             continue
-        obs, bg, hole = ref[y0:y1, x0:x1], canvas[y0:y1, x0:x1], holes[nid]
+        img, bad = src(n)
+        vis = vis_of(nid)
+        obs, bg = img[y0:y1, x0:x1], canvas[y0:y1, x0:x1]
+        hole = holes[nid] | bad[y0:y1, x0:x1] | ~vis
         fg, a = matte(obs, bg)
         if k == "text":
             a = np.where(inks[nid][y0:y1, x0:x1], a, 0)
             fg = np.where(a[..., None] > 0, fg, obs)
-        opaque = k == "slot" and n.get("slot_kind") in OPAQUE_SLOTS
+        opaque = k == "slot" and n.get("slot_kind") in OPAQUE_SLOTS and nid not in ests and nid not in icons
         shape = None
-        if opaque:
+        if nid in icons:
+            a = np.where(icons[nid], 1.0, np.where(rings[nid], a, 0)).astype(np.float32)
+            fg = np.where(icons[nid][..., None], obs, fg)
+        elif opaque:
             shape = np.ones(a.shape, bool)
         elif k in ("panel", "bar"):
             shape = foot[nid]
@@ -315,14 +646,40 @@ def decompose(ref, plate, scene, params):
         # Löcher: Deckung nur innerhalb der Form, Farbe aus der Umgebung
         a = np.where(hole & ~(shape if shape is not None else np.zeros(a.shape, bool)), 0, a).astype(np.float32)
         fg = _inpaint(fg, hole & (a > 0))
-        valid = ~hole
-        layers.append({"id": nid, "kind": k, "node": n, "box": [x0, y0, x1, y1], "rgb": fg, "a": a, "valid": valid,
-                       "opaque": bool(opaque), "bg": bg.copy(), "obs": obs.copy()})
-        canvas[y0:y1, x0:x1] = a[..., None] * fg + (1 - a[..., None]) * bg
-    return layers, canvas
+        c = clips.get(nid)
+        layer = {"id": nid, "kind": k, "node": n, "box": [x0 - P, y0 - P, x1 - P, y1 - P], "rgb": fg, "a": a, "valid": ~hole,
+                 "shape": shape if k in ("panel", "bar") else None,
+                 "opaque": bool(opaque), "bg": bg.copy(), "obs": obs.copy(), "clip": list(c) if c is not None else None}
+        if nid in ests:
+            layer["veil"] = ests[nid]
+        layers.append(layer)
+        comp = a[..., None] * fg + (1 - a[..., None]) * bg
+        canvas[y0:y1, x0:x1] = np.where(vis[..., None], comp, bg)
+    return layers, canvas[P:P + H0, P:P + W0]
 
 
 # ---------------------------------------------------------------- 2 Teilen
+
+def clean_rings(layers, sigma=RING_SIGMA):
+    """Hof eines Containers glätten: Um die feste Form bleibt nur der weiche Schein (Schatten, Leuchten).
+    Die feine Zeichnung der Fläche darunter, die beim Herausrechnen im Hof gelandet ist, fällt heraus und wird
+    danach von der Fläche darunter wieder aufgenommen (compensate)."""
+    for l in layers:
+        sh = l.get("shape")
+        if sh is None or not sh.any() or sh.all():
+            continue
+        sh = cv2.dilate(sh.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)     # Kantenglättung der Form bleibt
+        out = (~sh).astype(np.float32)
+        a = l["a"] * out
+        wsum = np.maximum(cv2.GaussianBlur(out, (0, 0), sigma), 1e-4)
+        a_s = cv2.GaussianBlur(a, (0, 0), sigma) / wsum
+        pm = cv2.GaussianBlur(l["rgb"] * a[..., None], (0, 0), sigma) / wsum[..., None]
+        a_s = np.where(a_s < 0.04, 0, a_s)
+        rgb_s = np.clip(pm / np.maximum(a_s[..., None], 1e-3), 0, 1)
+        keep = sh | (a <= 0)                       # Löcher im Hof (dort liegt etwas anderes darüber) bleiben leer
+        l["a"] = np.where(keep, l["a"], a_s).astype(np.float32)
+        l["rgb"] = np.where((sh | (l["a"] <= 0))[..., None], l["rgb"], rgb_s).astype(np.float32)
+
 
 def _lum(l):
     return (l["rgb"] @ np.array([0.299, 0.587, 0.114], np.float32)) * l["a"]
@@ -493,14 +850,15 @@ def _merge(group, slice_mode=False):
     with np.errstate(all="ignore"):
         med_rgb = np.nanmedian(np.where(vv[..., None], rgb, np.nan), axis=0)
         med_a = np.nanmedian(np.where(vv, a, np.nan), axis=0)
-    tex = {"rgb": med_rgb.astype(np.float32), "a": med_a.astype(np.float32)}
+    tex = {"rgb": med_rgb.astype(np.float32), "a": med_a.astype(np.float32), "seen_mask": cnt > 0,
+           "seen": round(float(((cnt > 0) | (med_a < 0.05)).mean()), 4)}
     if slx or sly:
         tex["slice"] = {"left": L if slx else 0, "top": T if sly else 0,
                         "right": (L + SLICE_C) if slx else w0, "bottom": (T + SLICE_C) if sly else h0}
     return tex, shifts
 
 
-def _member_fidelity(tex, l, shift):
+def _member_fidelity(tex, l, shift, de_ok=MERGE_DE):
     """Wie gut gibt die geteilte Textur diese Instanz wieder? Verglichen wird das Ergebnis auf dem Untergrund
     der Instanz (geteilte Textur darüber gegen eigene Ebene darüber), nur auf sichtbaren Pixeln."""
     h, w = l["a"].shape
@@ -516,10 +874,10 @@ def _member_fidelity(tex, l, shift):
     if m.sum() < 20:
         return 1.0
     de = delta_e(srgb_to_lab(got), srgb_to_lab(own))
-    return float((de[m] < MERGE_DE).mean())
+    return float((de[m] < de_ok).mean())
 
 
-def _cluster(instances, same_size=False):
+def _cluster(instances, same_size=False, strict=False):
     """Gierig gruppieren: eine Instanz kommt nur dazu, wenn die gemeinsame Textur alle Mitglieder gut wiedergibt.
     Zuerst als gleich grosse Stücke (Messtoleranz der Boxen), sonst als 9-Slice."""
     clusters = []
@@ -537,15 +895,17 @@ def _cluster(instances, same_size=False):
             done = False
             for mode in modes:
                 tex, shifts = _merge(trial, mode)
-                fid = [_member_fidelity(tex, m, s) for m, s in zip(trial, shifts)]
-                if min(fid) >= MERGE_MIN:
+                fid = [_member_fidelity(tex, m, s, STRICT_DE if strict else MERGE_DE) for m, s in zip(trial, shifts)]
+                if min(fid) >= (STRICT_MIN if strict else MERGE_MIN):
                     c.update(members=trial, tex=tex, shifts=shifts, fid=fid, sliced=bool(tex.get("slice")))
                     done = True
                     break
             if done:
                 break
         else:
-            clusters.append({"members": [l], "tex": {"rgb": l["rgb"], "a": l["a"]}, "shifts": [(0, 0)], "fid": [1.0]})
+            clusters.append({"members": [l], "tex": {"rgb": l["rgb"], "a": l["a"], "seen_mask": l["valid"],
+                                                     "seen": round(float((l["valid"] | (l["a"] < 0.05)).mean()), 4)},
+                             "shifts": [(0, 0)], "fid": [1.0]})
     return clusters
 
 
@@ -554,13 +914,13 @@ def share(layers):
     comp_inst, order = {}, []
     for l in layers:
         n = l["node"]
-        if n.get("component") and l["kind"] == "panel":
-            key = (n["component"], n.get("variant", ""))
+        if n.get("component") and (l["kind"] == "panel" or (l["kind"] == "slot" and min(l["a"].shape) >= 8)):
+            key = (n["component"], n.get("variant", ""), l["kind"])
             if key not in comp_inst:
                 comp_inst[key] = []
                 order.append(("comp", key))
             comp_inst[key].append(l)
-        elif l["kind"] == "slot" and min(l["a"].shape) >= 8:
+        elif l["kind"] == "slot" and min(l["a"].shape) >= 8 and not l.get("veil"):
             key = ("__slot__", n.get("slot_kind", "icon"))
             if key not in comp_inst:
                 comp_inst[key] = []
@@ -576,17 +936,31 @@ def share(layers):
         return base if k == 0 else f"{base}-{k + 1}"
 
     def use(l, shift=(0, 0)):
-        return {"id": l["id"], "x": round(l["box"][0] - shift[0], 2), "y": round(l["box"][1] - shift[1], 2),
-                "w": l["a"].shape[1], "h": l["a"].shape[0]}
+        u = {"id": l["id"], "x": round(l["box"][0] - shift[0], 2), "y": round(l["box"][1] - shift[1], 2),
+             "w": l["a"].shape[1], "h": l["a"].shape[0]}
+        if l.get("clip"):
+            u["clip"] = l["clip"]
+        return u
     for kind, item in order:
         if kind == "single":
             l = item
             name = {"text": "text", "bar": "bar"}.get(l["kind"], l["node"].get("slot_kind", l["kind"])) + "-" + l["id"]
-            textures.append({"name": name, "component": None, "variant": "", "kind": l["kind"], "rgb": l["rgb"], "a": l["a"],
-                             "uses": [use(l)]})
+            t = {"name": name, "component": None, "variant": "", "kind": l["kind"], "rgb": l["rgb"], "a": l["a"], "uses": [use(l)],
+                 "seen_mask": l["valid"], "seen": round(float((l["valid"] | (l["a"] < 0.05)).mean()), 4)}
+            if l.get("veil"):
+                # Schleier als reiner Verlauf (eine Farbe, Deckung je Zeile): so ist er nativ baubar und wiederverwendbar
+                est = l["veil"]
+                ideal = {"rgb": np.broadcast_to(est["color"], l["rgb"].shape).astype(np.float32).copy(),
+                         "a": np.repeat(est["alpha"][:, None], l["a"].shape[1], axis=1).astype(np.float32)}
+                f = _member_fidelity(ideal, l, (0, 0))
+                if f >= MERGE_MIN:
+                    t.update(ideal, name="Veil-" + l["id"], component="Veil", member_fidelity=[round(f, 4)],
+                             veil={"color": [round(float(c), 4) for c in est["color"]], "ramp": est["ramp"],
+                                   "direction": est["direction"]})
+            textures.append(t)
         elif kind == "slot":
             sk = item[1]
-            for c in _cluster(comp_inst[item], same_size=True):
+            for c in _cluster(comp_inst[item], same_size=True, strict=True):
                 g = c["members"]
                 tex = dict(c["tex"])
                 tex.pop("slice", None)
@@ -595,10 +969,13 @@ def share(layers):
                                  "member_fidelity": [round(f, 4) for f in c["fid"]],
                                  "uses": [dict(use(l, s), w=tex["a"].shape[1], h=tex["a"].shape[0]) for l, s in zip(g, c["shifts"])]})
         else:
-            comp, var = item
-            for c in _cluster(comp_inst[item]):
-                t = {"name": uniq(comp + ("-" + var if var else "")), "component": comp, "variant": var, "kind": "panel", **c["tex"],
+            comp, var, lk = item
+            for c in _cluster(comp_inst[item], same_size=lk == "slot"):
+                t = {"name": uniq(comp + ("-" + var if var else "")), "component": comp, "variant": var, "kind": lk, **c["tex"],
                      "member_fidelity": [round(f, 4) for f in c["fid"]]}
+                sh0 = c["members"][0].get("shape")
+                if sh0 is not None and sh0.shape == t["a"].shape:
+                    t["shape"] = sh0
                 if t.get("slice"):
                     sl = t["slice"]
                     full_w, full_h = sl["right"] == t["a"].shape[1], sl["bottom"] == t["a"].shape[0]
@@ -621,11 +998,51 @@ def assemble(plate, layers, textures):
     for l in layers:
         t, u = by_id[l["id"]]
         rgb, a = expand(t, u["w"], u["h"])
-        _over(out, rgb, a, int(round(u["x"])), int(round(u["y"])))   # Roblox: Offsets sind ganze Pixel
+        _over(out, rgb, a, int(round(u["x"])), int(round(u["y"])), u.get("clip"))   # Roblox: Offsets sind ganze Pixel
     return out
 
 
-def _over(canvas, rgb, a, x, y):
+def compensate(ref, layers, textures, plate=None, tau=0.6, tau_plate=0.12):
+    """Einmalige Bausteine gleichen aus, was geteilte Texturen über ihnen nicht genau treffen: Wo das, was darüber
+    liegt, noch durchscheint (Höfe, weiche Kanten, Schleier), wird ihre Farbe so bestimmt, dass alles zusammen
+    wieder die Vorlage ergibt. Von oben nach unten; geteilte Texturen bleiben unverändert."""
+    H, W = ref.shape[:2]
+    by_id = {u["id"]: (t, u) for t in textures for u in t["uses"]}
+    C = np.zeros((H, W, 3), np.float32)          # was über dem aktuellen Baustein schon gemalt ist (vorgewichtet)
+    T = np.ones((H, W), np.float32)              # wie viel von darunter noch durchscheint
+    changed = 0
+    for l in reversed(layers):
+        t, u = by_id[l["id"]]
+        x, y = int(round(u["x"])), int(round(u["y"]))
+        rgb, a = expand(t, u["w"], u["h"])
+        box = [x, y, x + a.shape[1], y + a.shape[0]]
+        if u.get("clip"):
+            c = u["clip"]
+            box = [max(box[0], c[0]), max(box[1], c[1]), min(box[2], c[2]), min(box[3], c[3])]
+        cut = _cut(box, W, H)
+        if cut is None:
+            continue
+        im = cut[0]
+        ly = (slice(im[0].start - y, im[0].stop - y), slice(im[1].start - x, im[1].stop - x))
+        if COMPENSATE == "all" and len(t["uses"]) == 1 and not t.get("slice") and not t.get("veil"):
+            m = (a[ly] >= 0.99) & (T[im] > tau)
+            if m.any():
+                want = np.clip((ref[im] - C[im]) / np.maximum(T[im][..., None], 1e-3), 0, 1)
+                new = np.where(m[..., None], np.round(want * 255) / 255, t["rgb"][ly])
+                changed += int((np.abs(new - t["rgb"][ly]).max(-1) > 1e-3).sum())
+                t["rgb"] = t["rgb"].copy()
+                t["rgb"][ly] = new
+                rgb = t["rgb"]
+        C[im] += (T[im] * a[ly])[..., None] * rgb[ly]
+        T[im] *= 1 - a[ly]
+    if plate is not None and COMPENSATE != "none":   # der Hintergrund ist die unterste einmalige Fläche
+        m = T > tau_plate
+        want = np.clip((ref - C) / np.maximum(T[..., None], 1e-3), 0, 1)
+        plate[m] = np.round(want[m] * 255) / 255
+    return changed
+
+
+def _over(canvas, rgb, a, x, y, clip=None):
     H, W = canvas.shape[:2]
     fx, fy = x - np.floor(x), y - np.floor(y)
     x, y = int(np.floor(x)), int(np.floor(y))
@@ -636,6 +1053,8 @@ def _over(canvas, rgb, a, x, y):
         rgb = np.clip(pm / np.maximum(a[..., None], 1e-4), 0, 1)
     h, w = a.shape
     x0, y0, x1, y1 = max(0, x), max(0, y), min(W, x + w), min(H, y + h)
+    if clip is not None:
+        x0, y0, x1, y1 = max(x0, clip[0]), max(y0, clip[1]), min(x1, clip[2]), min(y1, clip[3])
     if x1 <= x0 or y1 <= y0:
         return
     r = rgb[y0 - y:y1 - y, x0 - x:x1 - x]
@@ -668,12 +1087,26 @@ def run(ref, plate, scene, params, out: Path, own_assets: bool, log=print, rende
     H, W = ref.shape[:2]
     plate = component_plate(ref, scene, params)
     layers, exact = decompose(ref, plate, scene, params)
+    if HALO:
+        clean_rings(layers)
     textures = share(layers)
     for t in textures:
         t["rgb"], t["a"] = _quantize(t)
+    plate = np.round(plate * 255) / 255
+    fixed = compensate(ref, layers, textures, plate)
+    (adir / "masks").mkdir(exist_ok=True)
+    for t in textures:
         rgba = np.dstack([t["rgb"], t["a"]])
         Image.fromarray((rgba * 255).round().astype(np.uint8), "RGBA").save(adir / f"{t['name']}.png")
         t["file"] = f"assets/components/{t['name']}.png"
+        sm = t.get("seen_mask")
+        if sm is not None and sm.shape == t["a"].shape and t.get("seen", 1.0) < 0.98:
+            # was von dieser Textur in der Vorlage wirklich zu sehen war (der Rest ist verdeckt und nur gefüllt)
+            Image.fromarray((sm * 255).astype(np.uint8)).save(adir / "masks" / f"{t['name']}.png")
+            t["mask"] = f"assets/components/masks/{t['name']}.png"
+        if t.get("shape") is not None:
+            Image.fromarray((t["shape"] * 255).astype(np.uint8)).save(adir / "masks" / f"{t['name']}.shape.png")
+            t["shape_file"] = f"assets/components/masks/{t['name']}.shape.png"
     Image.fromarray((np.clip(plate, 0, 1) * 255).round().astype(np.uint8)).save(adir / "Background.png")
     img = assemble(np.round(plate * 255) / 255, layers, textures)
     Image.fromarray((np.clip(img, 0, 1) * 255).round().astype(np.uint8)).save(out / "assembled.png")
@@ -683,8 +1116,9 @@ def run(ref, plate, scene, params, out: Path, own_assets: bool, log=print, rende
     Image.fromarray(hm).save(out / "assembled-heatmap.png")
     ui = np.zeros((H, W), bool)
     for l in layers:
-        x0, y0, x1, y1 = l["box"]
-        ui[y0:y1, x0:x1] = True
+        c = _cut(l["box"], W, H)
+        if c:
+            ui[c[0]] |= l["valid"][c[1]] | (l["kind"] != "slot")
     total = fidelity(ref, img)
     res = {"active": True, "total": total, "ui": fidelity(ref, img, ui), "exact": fidelity(ref, exact),
            "layers": len(layers), "textures": len(textures), "components": []}
@@ -694,10 +1128,9 @@ def run(ref, plate, scene, params, out: Path, own_assets: bool, log=print, rende
         m = np.zeros((H, W), bool)
         for u in t["uses"]:
             l = by_layer[u["id"]]
-            x0, y0, x1, y1 = l["box"]
-            sub = np.zeros((H, W), bool)
-            sub[y0:y1, x0:x1] = l["valid"] & (l["a"] > 0.5)
-            m |= sub
+            c = _cut(l["box"], W, H)
+            if c:
+                m[c[0]] |= (l["valid"] & (l["a"] > 0.5))[c[1]]
         f = fidelity(ref, img, m) if m.any() else None
         t["fidelity"] = f
         if t["component"]:
@@ -713,9 +1146,12 @@ def run(ref, plate, scene, params, out: Path, own_assets: bool, log=print, rende
     res["order"] = [l["id"] for l in layers]
     res["texture_list"] = [{"name": t["name"], "file": t["file"], "component": t["component"], "variant": t["variant"],
                             "kind": t["kind"], "slice": t.get("slice"), "size": [int(t["a"].shape[1]), int(t["a"].shape[0])],
-                            "instances": len(t["uses"]), "fidelity": (t.get("fidelity") or {}).get("fidelity")} for t in textures]
-    res["placement"] = [{"id": u["id"], "texture": t["name"], "x": u["x"], "y": u["y"],
-                         "w": int(u["w"]), "h": int(u["h"])} for t in textures for u in t["uses"]]
+                            "instances": len(t["uses"]), "fidelity": (t.get("fidelity") or {}).get("fidelity"),
+                            "seen": t.get("seen", 1.0), **({"mask": t["mask"]} if t.get("mask") else {}),
+                            **({"shape": t["shape_file"]} if t.get("shape_file") else {}),
+                            **({"veil": t["veil"]} if t.get("veil") else {})} for t in textures]
+    res["placement"] = [{"id": u["id"], "texture": t["name"], "x": u["x"], "y": u["y"], "w": int(u["w"]), "h": int(u["h"]),
+                         **({"clip": u["clip"]} if u.get("clip") else {})} for t in textures for u in t["uses"]]
     doc = build_doc(scene, layers, textures, out, name=name)
     (out / "ui-components.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False), encoding="utf8")
     if render:
@@ -774,6 +1210,8 @@ def build_doc(scene, layers, textures, out: Path, name="RefUI"):
         else:
             x, y, w, h = [int(round(v)) for v in n["box"]]
             props, cls = {}, "Frame"
+            if n.get("clip"):
+                props["ClipsDescendants"] = True
         props.update({"Position": build.U2(x - origin[0], y - origin[1]), "Size": build.U2(w, h),
                       "BackgroundTransparency": 1, "BorderSizePixel": 0, "ZIndex": zi})
         node = {"id": nid, "name": build._inst_name(nid), "className": cls, "properties": props}

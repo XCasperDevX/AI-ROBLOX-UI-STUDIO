@@ -222,3 +222,59 @@ def test_components_share_identical_cards():
     assert len(textures) == 1 and len(textures[0]["uses"]) == 2
     img = components.assemble(plate, layers, textures)
     assert components.fidelity(ref, img)["fidelity"] > 0.995
+
+
+def test_components_veil_and_clip():
+    """Zwei gleiche Karten, die untere unter einem Schleier und am Scroll-Rand abgeschnitten:
+    Der Schleier wird als Verlauf gemessen, beide Karten teilen eine Textur, nichts wird über den Schnitt gemalt."""
+    from ref2ui import components
+    H, W = 240, 200
+    rng = np.random.default_rng(3)
+    ref = np.zeros((H, W, 3), np.float32)
+    ref[:] = (0.12, 0.10, 0.20)
+    card = np.zeros((90, 120, 3), np.float32)
+    card[:] = (0.25, 0.45, 0.75)
+    card[:4] = card[-4:] = card[:, :4] = card[:, -4:] = (0.9, 0.95, 1.0)
+    card += rng.uniform(-0.12, 0.12, card.shape).astype(np.float32) * (np.arange(120)[None, :, None] % 7 < 3)
+    card = np.clip(card, 0, 1)
+    ref[20:110, 40:160] = card
+    ref[130:220, 40:160] = card
+    color = np.array([0.03, 0.02, 0.06], np.float32)
+    alpha = np.clip((np.arange(H) - 140) / 60.0, 0, 1).astype(np.float32)[:, None, None]
+    ref = ((1 - alpha) * ref + alpha * color).astype(np.float32)
+    ref[200:] = (0.3, 0.3, 0.3)                    # unter dem Scroll-Bereich: etwas anderes, darf nicht übermalt werden
+    nodes = [{"id": "list", "kind": "group", "box": [0, 0, 200, 200], "parent": None, "z": 1, "clip": True},
+             {"id": "card-a", "kind": "panel", "box": [40, 20, 120, 90], "parent": "list", "z": 1, "component": "Card", "variant": "blue"},
+             {"id": "card-b", "kind": "panel", "box": [40, 130, 120, 90], "parent": "list", "z": 1, "component": "Card", "variant": "blue"},
+             {"id": "veil", "kind": "slot", "slot_kind": "effect", "veil": "down", "box": [0, 135, 200, 65], "parent": "list", "z": 5}]
+    scene = {"version": 1, "image": {"width": W, "height": H}, "nodes": nodes}
+    params = {n["id"]: dict(zip("xywh", n["box"])) for n in nodes}
+    plate = components.component_plate(ref, scene, params)
+    layers, exact = components.decompose(ref, plate, scene, params)
+    assert components.fidelity(ref, exact)["fidelity"] > 0.999
+    veil = next(l for l in layers if l["id"] == "veil")["veil"]
+    rows = np.arange(135, 200)
+    want = np.clip((rows - 140) / 60.0, 0, 1)
+    assert np.abs(veil["alpha"] - want).max() < 0.08
+    assert np.abs(veil["color"] - color).max() < 0.05
+    textures = components.share(layers)
+    cards = [t for t in textures if t["component"] == "Card"]
+    assert len(cards) == 1 and len(cards[0]["uses"]) == 2
+    img = components.assemble(plate, layers, textures)
+    assert np.abs(img[200:] - ref[200:]).max() < 0.02     # Schnitt eingehalten
+
+
+def test_components_compensate_restores_under_soft_layer():
+    """Eine einmalige Fläche gleicht aus, was eine halbdurchsichtige Ebene darüber nicht trifft."""
+    from ref2ui import components
+    ref = np.full((20, 20, 3), 0.5, np.float32)
+    ref[5:15, 5:15] = (0.6, 0.4, 0.5)
+    base = {"id": "base", "kind": "panel", "box": [0, 0, 20, 20]}
+    soft = {"id": "soft", "kind": "panel", "box": [5, 5, 15, 15]}
+    tb = {"name": "Base", "rgb": np.full((20, 20, 3), 0.5, np.float32), "a": np.ones((20, 20), np.float32),
+          "uses": [{"id": "base", "x": 0, "y": 0, "w": 20, "h": 20}]}
+    ts = {"name": "Soft", "rgb": np.full((10, 10, 3), 0.9, np.float32), "a": np.full((10, 10), 0.2, np.float32),
+          "uses": [{"id": "soft", "x": 5, "y": 5, "w": 10, "h": 10}, {"id": "soft2", "x": 99, "y": 99, "w": 10, "h": 10}]}
+    components.compensate(ref, [base, soft], [tb, ts])
+    img = components.assemble(np.zeros_like(ref), [base, soft], [tb, ts])
+    assert np.abs(img - ref).max() < 0.01
