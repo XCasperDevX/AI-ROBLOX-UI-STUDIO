@@ -15,6 +15,22 @@ from .imageops import rgb_of
 S = 8  # Supersampling
 
 KEYWORDS = [
+    # Richtungs- und Bedien-Icons zuerst (spezifischer als die allgemeinen Stichworte unten)
+    ("return", ("rückkehr", "return", "zurück-pfeil", "u-pfeil")),
+    ("refresh", ("kreispfeil", "zurücksetzen", "reset", "refresh", "neu laden")),
+    ("diamond-up", ("rautenpfeil nach oben",)),
+    ("diamond-down", ("rautenpfeil nach unten",)),
+    ("dchev-right", ("doppel-winkelpfeil nach rechts", "doppelpfeil nach rechts", "doppel-chevron")),
+    ("dchev-left", ("doppel-winkelpfeil nach links", "doppelpfeil nach links")),
+    ("chev-left", ("winkelpfeil nach links", "chevron nach links", "chevron links")),
+    ("chev-right", ("winkelpfeil nach rechts", "chevron nach rechts", "chevron rechts")),
+    ("tri-down", ("dreieck nach unten", "aufklapp")),
+    ("tri-up", ("dreieck nach oben",)),
+    ("arrow-left", ("pfeil nach links",)),
+    ("arrow-right", ("pfeil nach rechts",)),
+    ("speaker", ("lautsprecher", "speaker")),
+    ("monitor", ("monitor", "bildschirm")),
+    ("cross", (" x ", " x,", "weisses x", "schliessen")),
     ("star4", ("stern", "star", "funkel", "spark")),
     ("lock", ("schloss", "lock")),
     ("sword", ("atk", "schwert", "sword", "angriff")),
@@ -33,7 +49,7 @@ KEYWORDS = [
 
 
 def pick(description: str) -> str:
-    d = description.lower()
+    d = " " + description.lower().replace(",", " ,") + " "
     for name, kws in KEYWORDS:
         if any(k in d for k in kws):
             return name
@@ -110,6 +126,44 @@ def draw(name, w, h, color, outline):
         for sgn in (-1, 1):
             d.polygon([(cx, cy + r * 0.5), (cx + sgn * r, cy - r * 0.6), (cx + sgn * r * 0.7, cy + r * 0.1), (cx + sgn * r * 0.35, cy + r * 0.6)], fill=color)
         d.ellipse([cx - r * 0.22, cy - r * 0.3, cx + r * 0.22, cy + r * 0.5], fill=outline)
+    elif name in ("chev-left", "chev-right", "dchev-left", "dchev-right"):
+        sgn = 1 if name.endswith("right") else -1
+        rx, ry = min(r, W * 0.45), min(r, H * 0.45)
+        offs = (-0.28, 0.28) if name.startswith("dchev") else (0.0,)
+        for o in offs:
+            ox = cx + o * rx * 1.6
+            d.line([(ox - sgn * rx * 0.35, cy - ry * 0.8), (ox + sgn * rx * 0.35, cy), (ox - sgn * rx * 0.35, cy + ry * 0.8)],
+                   fill=color, width=int(lw * 1.3), joint="curve")
+    elif name in ("arrow-left", "arrow-right"):
+        sgn = 1 if name.endswith("right") else -1
+        d.line([(cx - sgn * r * 0.85, cy), (cx + sgn * r * 0.8, cy)], fill=color, width=int(lw * 1.2))
+        d.line([(cx + sgn * r * 0.15, cy - r * 0.6), (cx + sgn * r * 0.85, cy), (cx + sgn * r * 0.15, cy + r * 0.6)],
+               fill=color, width=int(lw * 1.2), joint="curve")
+    elif name in ("tri-down", "tri-up"):
+        s = 1 if name == "tri-down" else -1
+        d.polygon([(cx - r * 0.75, cy - s * r * 0.5), (cx + r * 0.75, cy - s * r * 0.5), (cx, cy + s * r * 0.6)], fill=color)
+    elif name in ("diamond-up", "diamond-down"):
+        s = -1 if name == "diamond-up" else 1
+        ry = H * 0.45
+        d.polygon([(cx, cy + s * ry), (cx - r * 0.55, cy), (cx, cy - s * ry * 0.35), (cx + r * 0.55, cy)], outline=color, width=max(S, lw // 2))
+    elif name == "speaker":
+        d.rectangle([cx - r * 0.85, cy - r * 0.28, cx - r * 0.5, cy + r * 0.28], fill=color)
+        d.polygon([(cx - r * 0.5, cy - r * 0.28), (cx - r * 0.05, cy - r * 0.7), (cx - r * 0.05, cy + r * 0.7), (cx - r * 0.5, cy + r * 0.28)], fill=color)
+        for k in (0.45, 0.8):
+            d.arc([cx - r * k + r * 0.05, cy - r * k, cx + r * k + r * 0.05, cy + r * k], -50, 50, fill=color, width=max(S, int(lw * 0.9)))
+    elif name == "monitor":
+        d.rectangle([cx - r * 0.95, cy - r * 0.75, cx + r * 0.55, cy + r * 0.35], outline=color, width=lw)
+        d.rectangle([cx - r * 0.5, cy + r * 0.35, cx + r * 0.1, cy + r * 0.75], fill=color)
+        d.rounded_rectangle([cx + r * 0.35, cy - r * 0.35, cx + r * 0.95, cy + r * 0.85], radius=r * 0.08, fill=color, outline=outline, width=max(S, lw // 2))
+    elif name == "return":
+        d.arc([cx - r * 0.5, cy - r * 0.75, cx + r * 0.9, cy + r * 0.75], -90, 90, fill=color, width=lw)
+        d.line([(cx + r * 0.2, cy + r * 0.75), (cx - r * 0.4, cy + r * 0.75)], fill=color, width=lw)
+        d.line([(cx + r * 0.2, cy - r * 0.75), (cx - r * 0.75, cy - r * 0.75)], fill=color, width=lw)
+        d.polygon([(cx - r * 0.95, cy - r * 0.75), (cx - r * 0.45, cy - r * 1.05), (cx - r * 0.45, cy - r * 0.45)], fill=color)
+    elif name == "refresh":
+        d.arc([cx - r * 0.75, cy - r * 0.75, cx + r * 0.75, cy + r * 0.75], 40, 330, fill=color, width=lw)
+        ax, ay = cx + r * 0.75 * math.cos(math.radians(330)), cy + r * 0.75 * math.sin(math.radians(330))
+        d.polygon([(ax - r * 0.35, ay - r * 0.05), (ax + r * 0.3, ay - r * 0.35), (ax + r * 0.25, ay + r * 0.35)], fill=color)
     else:
         d.ellipse([cx - r * 0.4, cy - r * 0.4, cx + r * 0.4, cy + r * 0.4], fill=color)
     return im.resize((w, h), Image.LANCZOS)

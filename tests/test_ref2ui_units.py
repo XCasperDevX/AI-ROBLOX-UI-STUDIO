@@ -1,0 +1,138 @@
+"""ref2ui: Bausteine ohne Browser (Schrift-Rollen, Icons, Eckradius, Balken, Rand, Bühne)."""
+import os
+import sys
+
+import numpy as np
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+cv2 = pytest.importorskip("cv2")
+
+from ref2ui import build, config, icons, measure, vision  # noqa: E402
+from ref2ui.fit import Fitter  # noqa: E402
+
+
+def test_font_variants_italic():
+    v = config.font_variants("RobotoCondensed")
+    assert {"family": "RobotoCondensed", "weight": "Bold", "style": "Italic"} in v
+    assert build.font_value(v[-1])["style"] == "Italic"
+    assert "style" not in build.font_value({"family": "Merriweather", "weight": "Bold"})
+
+
+def test_font_of_role():
+    font = {"family": "Merriweather", "weight": "Bold",
+            "roles": {"tab": {"family": "RobotoCondensed", "weight": "Bold", "style": "Italic"}}}
+    assert build.font_of(font, {"font_role": "tab"})["family"] == "RobotoCondensed"
+    assert build.font_of(font, {"font_role": "unbekannt"})["family"] == "Merriweather"
+    assert build.font_of(font, {})["family"] == "Merriweather"
+
+
+def test_scene_schema_accepts_font_role_and_hints():
+    scene = {"version": 1, "image": {"width": 100, "height": 50}, "font_family": "Merriweather",
+             "font_hints": {"tab": "RobotoCondensed"}, "ignore": [],
+             "background": {"description": "dunkel", "protected": False},
+             "nodes": [{"id": "t", "kind": "text", "box": [1, 1, 40, 20], "parent": None, "z": 1,
+                        "text": "Hi", "font_role": "tab"}]}
+    vision.validate(scene)
+
+
+@pytest.mark.parametrize("desc,name", [
+    ("schmaler heller Winkelpfeil nach links", "chev-left"),
+    ("weisser Doppel-Winkelpfeil nach rechts", "dchev-right"),
+    ("weisses gefülltes Dreieck nach unten", "tri-down"),
+    ("goldener Lautsprecher mit Schallwellen", "speaker"),
+    ("heller Kreispfeil (Zurücksetzen)", "refresh"),
+    ("weisses X, dünne Striche", "cross"),
+    ("helles Icon für ATK", "sword"),
+    ("Farbton warm", "dot"),
+])
+def test_icon_pick(desc, name):
+    assert icons.pick(desc) == name
+
+
+def _panel_scene(radius, noise=0.0, seed=1):
+    rng = np.random.default_rng(seed)
+    ref = np.full((200, 300, 3), 0.1, np.float32) + rng.normal(0, noise, (200, 300, 1)).astype(np.float32)
+    m = np.zeros((200, 300), np.uint8)
+    cv2.rectangle(m, (50, 40), (249, 159), 255, -1) if radius == 0 else None
+    if radius:
+        cv2.rectangle(m, (50 + radius, 40), (249 - radius, 159), 255, -1)
+        cv2.rectangle(m, (50, 40 + radius), (249, 159 - radius), 255, -1)
+        for cx, cy in ((50 + radius, 40 + radius), (249 - radius, 40 + radius), (50 + radius, 159 - radius), (249 - radius, 159 - radius)):
+            cv2.circle(m, (cx, cy), radius, 255, -1)
+    ref[m > 0] = 0.6
+    return np.clip(ref, 0, 1), np.full_like(ref, 0.1)
+
+
+def test_corner_radius_square_and_round():
+    ref, plate = _panel_scene(0)
+    assert measure.corner_radius(ref, plate, (50, 40, 200, 120), np.array([0.6, 0.6, 0.6], np.float32)) <= 2
+    ref, plate = _panel_scene(16)
+    assert abs(measure.corner_radius(ref, plate, (50, 40, 200, 120), np.array([0.6, 0.6, 0.6], np.float32)) - 16) <= 3
+
+
+def test_corner_radius_texture_stays_square():
+    # Fläche kaum anders als der Grund, starkes Rauschen: kein zufällig grosser Radius
+    rng = np.random.default_rng(3)
+    ref = np.clip(0.1 + rng.normal(0, 0.05, (200, 300, 3)), 0, 1).astype(np.float32)
+    plate = np.full_like(ref, 0.1)
+    r = measure.corner_radius(ref, plate, (50, 40, 200, 120), np.array([0.11, 0.11, 0.11], np.float32))
+    assert r <= 8
+
+
+def test_stroke_outside_edge_grows_box():
+    ref = np.full((120, 300, 3), 0.08, np.float32)
+    ref[30:90, 40:260] = 0.45      # heller Rahmen 2 px
+    ref[32:88, 42:258] = 0.05      # dunkle Füllung
+    st = measure.stroke_band(ref, (42, 32, 216, 56), np.array([0.05] * 3, np.float32), np.array([0.08] * 3, np.float32))
+    assert st and st[0] == 2 and st[2] == [2, 2, 2, 2]
+
+
+def test_bar_square_vs_pill():
+    plate = np.full((60, 300, 3), 0.1, np.float32)
+    sq = plate.copy()
+    sq[20:34, 50:250] = 0.3
+    sq[20:34, 50:170] = 0.8
+    node = {"id": "b", "kind": "bar", "box": [50, 20, 200, 14]}
+    assert measure.measure_bar(sq, plate, node)["square"] is True
+    pill = (plate * 255).astype(np.uint8).copy()
+    cv2.rectangle(pill, (57, 20), (243, 33), (76, 76, 76), -1)
+    cv2.circle(pill, (57, 27), 7, (76, 76, 76), -1)
+    cv2.circle(pill, (243, 27), 7, (76, 76, 76), -1)
+    assert measure.measure_bar(pill.astype(np.float32) / 255, plate, node)["square"] is False
+
+
+def test_fit_near_limits():
+    f = Fitter.__new__(Fitter)
+    f.start = {"t": {"ts": 20, "x": 100, "w": 200}}
+    assert f._near("t", "ts", 6) == 15
+    assert f._near("t", "x", 130) == 108
+    assert f._near("t", "w", 150) == 176
+    assert Fitter._clamp("L", 0.9, "text") == 0.15
+    assert Fitter._clamp("L", 0.9, "panel") == 0.9
+
+
+def test_shape_err_prefers_same_glyphs():
+    a = np.zeros((20, 60), np.uint8)
+    cv2.putText(a, "Ab", (2, 17), cv2.FONT_HERSHEY_SIMPLEX, 0.6, 255, 1)
+    a = a.astype(np.float32) / 255
+    b = cv2.resize(a, (120, 40))
+    c = np.zeros((20, 60), np.uint8)
+    cv2.putText(c, "Ab", (2, 17), cv2.FONT_HERSHEY_TRIPLEX, 0.6, 255, 3)
+    c = c.astype(np.float32) / 255
+    assert Fitter._shape_err(a, b) < Fitter._shape_err(a, c)
+
+
+def test_stage_wraps_export():
+    root = {"id": "ref-gui", "className": "ScreenGui", "children": [
+        {"id": "background", "className": "ImageLabel"}, {"id": "panel", "className": "Frame"}]}
+    r, sheets = build._stage(root, 1920, 1080)
+    ids = [c["id"] for c in r["children"]]
+    assert ids[0] == "background" and ids[-1] == "stage" and r["styleLink"] == "ref-stage"
+    stage = r["children"][-1]
+    assert stage["children"][0]["className"] == "UIScale" and stage["children"][1]["id"] == "panel"
+    scales = [rule["properties"]["Scale"] for rule in sheets[0]["rules"]]
+    assert max(scales) == 0.95 and min(scales) == 0.3
+    pr = [rule["priority"] for rule in sheets[0]["rules"]]
+    assert pr == sorted(pr), "kleinere Stufen müssen gewinnen"

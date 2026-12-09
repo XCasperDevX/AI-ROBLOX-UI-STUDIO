@@ -38,6 +38,12 @@ def normalize(image_path: Path, out: Path):
     return im, p
 
 
+def _fonts_txt(font):
+    if font.get("roles"):
+        return ", ".join(f"{r}: {config.font_label(f)}" for r, f in font["roles"].items())
+    return config.font_label(font)
+
+
 def run(image: str, out: str, vision_file: str | None = None, own_assets: bool = False,
         refresh_vision: bool = False, rounds: int | None = None, log=print, thread: str | None = None) -> dict:
     """Wie _run, meldet dabei per Live-Heartbeat (.rui-live/) an die Web-App, welches Dokument entsteht."""
@@ -115,10 +121,10 @@ def _run(image: str, out: str, vision_file: str | None = None, own_assets: bool 
             meas.update(cached.get("meas_overlay", {}))
             if any(v.get("applied") for v in fit_info.get("overlays", {}).values()):
                 fitter.slots = slotmod.fit_assets(ref, scene, work / "slots", overlays=fit_info["overlays"])
-            log(f"[fit] aus Cache, Schrift: {font['family']} {font['weight']}")
+            log(f"[fit] aus Cache, Schrift: {_fonts_txt(font)}")
         else:
             font, font_table = fitter.match_font(params)
-            log(f"[fit] Schrift: {font['family']} {font['weight']}")
+            log(f"[fit] Schrift: {_fonts_txt(font)}")
             # durchscheinende Overlays gegen die UI darunter messen, Slot-Ausschnitte darunter entmischen
             ov = overlay.measure(fitter, scene, meas, params, work, log=log)
             under = []

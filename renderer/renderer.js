@@ -139,7 +139,7 @@
         if (a.source.uri) return a.source.uri;
         // lokale Datei: nur wenn der Host einen Asset-Pfad anbietet (Web-App); sonst leer wie in Studio ohne Upload
         if (a.source.file && OPTS.assetBase) {
-          const url = OPTS.assetBase + encodeURIComponent(a.source.file);
+          const url = OPTS.assetBase.endsWith("/") ? OPTS.assetBase + encodeURI(a.source.file) : OPTS.assetBase + encodeURIComponent(a.source.file);
           if (a.size && a.size.value) IMAGE_SIZE.set(url, a.size.value);
           return url;
         }
@@ -465,13 +465,19 @@
     "rbxasset://fonts/families/Ubuntu.json": { css: "'Ubuntu', sans-serif", substitute: false },
     "rbxasset://fonts/families/TitilliumWeb.json": { css: "'Titillium Web', sans-serif", substitute: false },
     "rbxasset://fonts/families/SourceSansPro.json": { css: "'Source Sans 3', sans-serif", substitute: true },
+    "rbxasset://fonts/families/Merriweather.json": { css: "'Merriweather', serif", substitute: false },
+    "rbxasset://fonts/families/RobotoCondensed.json": { css: "'Roboto Condensed', sans-serif", substitute: false },
+    "rbxasset://fonts/families/Roboto.json": { css: "'Roboto', sans-serif", substitute: false },
+    "rbxasset://fonts/families/Arimo.json": { css: "'Arimo', sans-serif", substitute: false },
+    "rbxasset://fonts/families/DenkOne.json": { css: "'Denk One', sans-serif", substitute: false },
+    "rbxasset://fonts/families/Sarpanch.json": { css: "'Sarpanch', sans-serif", substitute: false },
   };
   // Lokale Roblox-Schriften (aus der Studio-Installation, vom Render-Server registriert): exakte Glyphen.
   // Schlüssel "<family json>|<weight>" -> CSS-Familie. Fehlt eine Schnitt-Datei lokal, gilt FONT_MAP.
   function fontFor(ff, dflt) {
     const loc = window.RUI_LOCAL_FONTS || {};
     const w = WEIGHTS[ff.weight] || 400;
-    const css = loc[ff.family + "|" + w];
+    const css = loc[ff.family + "|" + w + (ff.style === "Italic" ? "|italic" : "")] || loc[ff.family + "|" + w];
     const base = FONT_MAP[ff.family] || dflt;
     if (css) return { css: `'${css}', ${base ? base.css : "sans-serif"}`, substitute: false, local: true };
     return base;
@@ -597,7 +603,7 @@
           const t = document.createElement("span");
           t.textContent = shownText;
           Object.assign(t.style, {
-            fontFamily: f.css, fontWeight: weight, fontSize: cssSize + "px", letterSpacing: letterSpacing + "px",
+            fontFamily: f.css, fontWeight: weight, fontStyle: p.FontFace.style === "Italic" ? "italic" : "normal", fontSize: cssSize + "px", letterSpacing: letterSpacing + "px",
             lineHeight: ts + "px", color: rgba(textColor, p.TextTransparency), whiteSpace: p.TextWrapped ? "normal" : "pre", gridArea: "1 / 1",
           });
           if (fm) { const cal = (window.RUI_RENDER_CAL || {})[fontKey(p.FontFace)] || {}; if (cal.baselineShift) t.style.transform = `translateY(${cal.baselineShift * ts}px)`; }

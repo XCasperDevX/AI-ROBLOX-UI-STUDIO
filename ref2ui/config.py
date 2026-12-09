@@ -4,7 +4,7 @@ Alles, was das Ergebnis beeinflusst, steht hier im Code und nicht in einem Promp
 Gleiche Eingabe (Bild + Szene) ergibt so immer dasselbe Dokument.
 """
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 # Normalisierung: das Referenzbild wird auf diese Breite skaliert (Seitenverhältnis bleibt).
 # 1920 ist die Design-Auflösung der bestehenden Beispiele und der Studio-Messungen.
@@ -41,7 +41,7 @@ SLOT_KINDS = ("background", "figure", "portrait", "icon", "effect", "decor")
 # Schriften, die das Font-Matching prüft (Roblox-Familien mit frei verfügbarer Vorschau-Schrift)
 FONT_CANDIDATES = (
     "FredokaOne", "BuilderSans", "Montserrat", "LuckiestGuy", "Bangers", "Nunito", "Oswald", "Ubuntu",
-    "TitilliumWeb", "Roboto", "Arimo", "SourceSansPro", "DenkOne", "Sarpanch",
+    "TitilliumWeb", "Roboto", "Arimo", "SourceSansPro", "DenkOne", "Sarpanch", "Merriweather", "RobotoCondensed",
 )
 # Roblox-Enum FontWeight: Regular, Medium, SemiBold, Bold, ExtraBold, Heavy (900 heisst "Heavy", nicht "Black").
 # Der Render-Server nutzt die lokalen Roblox-Schriftdateien der Studio-Installation (exakte Glyphen), sonst Google Fonts.
@@ -49,4 +49,24 @@ FONT_WEIGHTS = {"FredokaOne": ["Regular"], "BuilderSans": ["Bold", "ExtraBold"],
                 "Montserrat": ["Bold", "ExtraBold", "Heavy"], "LuckiestGuy": ["Regular"], "Bangers": ["Regular"],
                 "Nunito": ["Bold", "ExtraBold", "Heavy"], "Oswald": ["Bold"], "Ubuntu": ["Bold"],
                 "TitilliumWeb": ["Bold", "Heavy"], "Roboto": ["Bold"], "Arimo": ["Bold"], "SourceSansPro": ["Bold"],
-                "DenkOne": ["Regular"], "Sarpanch": ["Bold"]}
+                "DenkOne": ["Regular"], "Sarpanch": ["Bold"],
+                "Merriweather": ["Regular", "Bold"], "RobotoCondensed": ["Bold", "Bold Italic"]}
+# Einträge "<Gewicht> Italic" sind kursive Schnitte (FontFace.Style = Italic).
+# Rollen (Szenen-Feld font_role): jede Rolle bekommt ihre eigene Schrift aus dem Font-Matching.
+# Texte ohne Rolle teilen sich die Rolle "default".
+FONT_ROLE_DEFAULT = "default"
+
+
+def font_variants(fam):
+    out = []
+    for wt in FONT_WEIGHTS.get(fam, ["Regular"]):
+        w, _, st = wt.partition(" ")
+        f = {"family": fam, "weight": w}
+        if st == "Italic":
+            f["style"] = "Italic"
+        out.append(f)
+    return out
+
+
+def font_label(f):
+    return f"{f['family']} {f['weight']}" + (" Italic" if f.get("style") == "Italic" else "")

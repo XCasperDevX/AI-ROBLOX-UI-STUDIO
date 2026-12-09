@@ -45,6 +45,9 @@ SCENE_SCHEMA = {
         "image": {"type": "object", "additionalProperties": False, "required": ["width", "height"],
                   "properties": {"width": {"type": "integer"}, "height": {"type": "integer"}}},
         "font_family": {"type": "string", "description": "Vermutete Roblox-Schrift, z. B. FredokaOne"},
+        "font_hints": {"type": "object", "additionalProperties": {"type": "string"},
+                       "description": "Schriftfamilie je font_role, wenn eindeutig erkennbar (z. B. Serifen -> Merriweather). "
+                                      "Das Font-Matching wählt dann nur noch Gewicht und Kursiv dieser Familie."},
         "ignore": {"type": "array", "items": {
             "type": "object", "additionalProperties": False, "required": ["box", "reason"],
             "properties": {"box": BOX, "reason": {"type": "string"}}}},
@@ -68,6 +71,8 @@ SCENE_SCHEMA = {
                 "slot_kind": {"enum": list(config.SLOT_KINDS)},
                 "protected": {"type": "boolean", "description": "Fremde Figur, Logo oder Marke: nie kopieren"},
                 "description": {"type": "string"},
+                "font_role": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$",
+                              "description": "Texte mit gleicher Schriftart teilen eine Rolle (z. B. title, label, tab)"},
             },
         }},
     },
@@ -94,7 +99,10 @@ PROMPTS = {
         "Durchgang 3 von 3: Details. Übernimm jeden Text exakt (Gross/Klein, Satzzeichen), setze align. Für jeden slot:"
         " slot_kind (background, figure, portrait, icon, effect, decor), description (Pose, Bildausschnitt, Farben, Stil)"
         " und protected=true für bekannte fremde Figuren, Logos und Marken. Gib die vermutete Roblox-Schrift in"
-        " font_family an. Gib die vollständige Szene nach dem Schema aus."
+        " font_family an. Nutzt die UI mehrere Schriftarten (z. B. Serifen-Titel, kursive Reiter, schmale Zahlen), gib"
+        " jedem Text eine font_role; Texte mit gleicher Schriftart teilen dieselbe Rolle. Ist die Familie einer"
+        " Rolle eindeutig (z. B. Serifenschrift -> Merriweather, schmale Kursive -> RobotoCondensed), trage sie in"
+        " font_hints ein. Gib die vollständige Szene nach dem Schema aus."
     ),
 }
 

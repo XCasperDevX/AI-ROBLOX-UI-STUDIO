@@ -1,0 +1,616 @@
+[
+ {
+  "id": "btn-close-icon",
+  "kind": "icon",
+  "box": [
+   29,
+   13,
+   26,
+   26
+  ],
+  "protected": false,
+  "method": "icon-library:cross",
+  "palette": [
+   "#FAFAFA",
+   "#868584",
+   "#C2C2C2",
+   "#1D1B1B"
+  ],
+  "prompt": "weisses X, dünne Striche",
+  "file": "assets/btn-close-icon.png"
+ },
+ {
+  "id": "btn-next-icon",
+  "kind": "icon",
+  "box": [
+   1852,
+   12,
+   30,
+   30
+  ],
+  "protected": false,
+  "method": "icon-library:dchev-right",
+  "palette": [
+   "#FBFBFB",
+   "#6E6E6D",
+   "#BFBFBF",
+   "#9E9E9E"
+  ],
+  "prompt": "weisser Doppel-Winkelpfeil nach rechts",
+  "file": "assets/btn-next-icon.png"
+ },
+ {
+  "id": "btn-back-icon",
+  "kind": "icon",
+  "box": [
+   26,
+   529,
+   34,
+   26
+  ],
+  "protected": false,
+  "method": "icon-library:arrow-left",
+  "palette": [
+   "#FEFEFE",
+   "#555554",
+   "#B0B0B0",
+   "#E7E7E7"
+  ],
+  "prompt": "weisser Pfeil nach links",
+  "file": "assets/btn-back-icon.png"
+ },
+ {
+  "id": "header-band",
+  "kind": "decor",
+  "box": [
+   282,
+   68,
+   564,
+   58
+  ],
+  "protected": false,
+  "method": "colorfield+grain",
+  "palette": [
+   "#393734",
+   "#6E5B45",
+   "#8F7F6D",
+   "#B6B6B5"
+  ],
+  "prompt": "dunkler, fast schwarzer Pinselstrich, waagrecht, nach rechts ausfransend",
+  "file": "assets/header-band.png"
+ },
+ {
+  "id": "tab1",
+  "kind": "decor",
+  "box": [
+   438,
+   169,
+   252,
+   91
+  ],
+  "protected": false,
+  "method": "colorfield+grain",
+  "palette": [
+   "#BFBEBC",
+   "#4A4847",
+   "#7E7D7B",
+   "#0B0A08"
+  ],
+  "prompt": "inaktiver Reiter: dunkle, fast schwarze Steintextur mit abgeschrägten Ecken und schwachem eingeprägtem Rautenemblem rechts",
+  "file": "assets/tab1.png"
+ },
+ {
+  "id": "tab2",
+  "kind": "decor",
+  "box": [
+   696,
+   169,
+   252,
+   91
+  ],
+  "protected": false,
+  "method": "colorfield+grain",
+  "palette": [
+   "#151311",
+   "#A19F9D",
+   "#5E5D5B",
+   "#D1CFCD"
+  ],
+  "prompt": "inaktiver Reiter: dunkle, fast schwarze Steintextur mit abgeschrägten Ecken und schwachem eingeprägtem Rautenemblem rechts",
+  "file": "assets/tab2.png"
+ },
+ {
+  "id": "tab3",
+  "kind": "decor",
+  "box": [
+   971,
+   166,
+   249,
+   96
+  ],
+  "protected": false,
+  "method": "colorfield+grain",
+  "palette": [
+   "#D6D7D7",
+   "#B9B7B3",
+   "#8C8881",
+   "#423F3B"
+  ],
+  "prompt": "aktiver Reiter: helle silbrig-weisse Wolken-/Marmortextur, rechteckig mit kleiner Kerbe oben und unten in der Mitte, Ränder leicht ausgefranst",
+  "file": "assets/tab3.png"
+ },
+ {
+  "id": "tab4",
+  "kind": "decor",
+  "box": [
+   1243,
+   169,
+   247,
+   91
+  ],
+  "protected": false,
+  "method": "colorfield+grain",
+  "palette": [
+   "#15120F",
+   "#CECCCA",
+   "#9E9D9B",
+   "#615F5E"
+  ],
+  "prompt": "inaktiver Reiter: dunkle, fast schwarze Steintextur mit abgeschrägten Ecken und schwachem eingeprägtem Rautenemblem rechts",
+  "file": "assets/tab4.png"
+ },
+ {
+  "id": "audio-icon",
+  "kind": "icon",
+  "box": [
+   476,
+   291,
+   30,
+   22
+  ],
+  "protected": false,
+  "method": "icon-library:speaker",
+  "palette": [
+   "#100E0B",
+   "#B6965D",
+   "#725E3D",
+   "#463419"
+  ],
+  "prompt": "goldener Lautsprecher mit Schallwellen",
+  "file": "assets/audio-icon.png"
+ },
+ {
+  "id": "audio-row1-prev",
+  "kind": "icon",
+  "box": [
+   941,
+   338,
+   16,
+   22
+  ],
+  "protected": false,
+  "method": "icon-library:chev-left",
+  "palette": [
+   "#BEBFBD",
+   "#464644",
+   "#90918F",
+   "#6D6D6C"
+  ],
+  "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss",
+  "file": "assets/audio-row1-prev.png"
+ },
+ {
+  "id": "audio-row1-next",
+  "kind": "icon",
+  "box": [
+   1366,
+   338,
+   16,
+   22
+  ],
+  "protected": false,
+  "method": "icon-library:chev-right",
+  "palette": [
+   "#C3C3C3",
+   "#707070",
+   "#A1A1A1",
+   "#4B4B4B"
+  ],
+  "prompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss",
+  "file": "assets/audio-row1-next.png"
+ },
+ {
+  "id": "audio-row2-prev",
+  "kind": "icon",
+  "box": [
+   979,
+   390,
+   16,
+   22
+  ],
+  "protected": false,
+  "method": "icon-library:chev-left",
+  "palette": [
+   "#BDBDBC",
+   "#4B4B4B",
+   "#929291",
+   "#6A6A6A"
+  ],
+  "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss",
+  "file": "assets/audio-row2-prev.png"
+ },
+ {
+  "id": "audio-row2-next",
+  "kind": "icon",
+  "box": [
+   1272,
+   390,
+   16,
+   22
+  ],
+  "protected": false,
+  "method": "icon-library:chev-right",
+  "palette": [
+   "#494A49",
+   "#A5A5A4",
+   "#C7C7C6",
+   "#7A7A79"
+  ],
+  "prompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss",
+  "file": "assets/audio-row2-next.png"
+ },
+ {
+  "id": "audio-row3-prev",
+  "kind": "icon",
+  "box": [
+   979,
+   444,
+   16,
+   22
+  ],
+  "protected": false,
+  "method": "icon-library:chev-left",
+  "palette": [
+   "#A2A3A1",
+   "#70706E",
+   "#C6C6C5",
+   "#474746"
+  ],
+  "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss",
+  "file": "assets/audio-row3-prev.png"
+ },
+ {
+  "id": "audio-row3-next",
+  "kind": "icon",
+  "box": [
+   1272,
+   444,
+   16,
+   22
+  ],
+  "protected": false,
+  "method": "icon-library:chev-right",
+  "palette": [
+   "#A7A8A5",
+   "#727270",
+   "#464644",
+   "#C9C9C7"
+  ],
+  "prompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss",
+  "file": "assets/audio-row3-next.png"
+ },
+ {
+  "id": "audio-row4-dropdown-arrow",
+  "kind": "icon",
+  "box": [
+   1348,
+   501,
+   16,
+   14
+  ],
+  "protected": false,
+  "method": "icon-library:tri-down",
+  "palette": [
+   "#F4F4F4",
+   "#686868",
+   "#A6A6A6",
+   "#363636"
+  ],
+  "prompt": "weisses gefülltes Dreieck nach unten",
+  "file": "assets/audio-row4-dropdown-arrow.png"
+ },
+ {
+  "id": "audio-row5-prev",
+  "kind": "icon",
+  "box": [
+   979,
+   547,
+   16,
+   22
+  ],
+  "protected": false,
+  "method": "icon-library:chev-left",
+  "palette": [
+   "#969694",
+   "#5B5B59",
+   "#C2C3C1",
+   "#3D3D3B"
+  ],
+  "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss",
+  "file": "assets/audio-row5-prev.png"
+ },
+ {
+  "id": "graphics-icon",
+  "kind": "icon",
+  "box": [
+   476,
+   594,
+   30,
+   22
+  ],
+  "protected": false,
+  "method": "icon-library:monitor",
+  "palette": [
+   "#F7B162",
+   "#896545",
+   "#CBA278",
+   "#472D18"
+  ],
+  "prompt": "goldener Monitor mit Smartphone davor",
+  "file": "assets/graphics-icon.png"
+ },
+ {
+  "id": "graphics-row1-prev",
+  "kind": "icon",
+  "box": [
+   941,
+   641,
+   16,
+   22
+  ],
+  "protected": false,
+  "method": "icon-library:chev-left",
+  "palette": [
+   "#575755",
+   "#C3C4C1",
+   "#A0A09E",
+   "#818280"
+  ],
+  "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss",
+  "file": "assets/graphics-row1-prev.png"
+ },
+ {
+  "id": "graphics-row1-next",
+  "kind": "icon",
+  "box": [
+   1366,
+   641,
+   16,
+   22
+  ],
+  "protected": false,
+  "method": "icon-library:chev-right",
+  "palette": [
+   "#AAAAAA",
+   "#767676",
+   "#464646",
+   "#CCCCCC"
+  ],
+  "prompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss",
+  "file": "assets/graphics-row1-next.png"
+ },
+ {
+  "id": "graphics-row2-prev",
+  "kind": "icon",
+  "box": [
+   979,
+   693,
+   16,
+   22
+  ],
+  "protected": false,
+  "method": "icon-library:chev-left",
+  "palette": [
+   "#090909",
+   "#5A5A5A",
+   "#BDBDBD",
+   "#949494"
+  ],
+  "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss",
+  "file": "assets/graphics-row2-prev.png"
+ },
+ {
+  "id": "graphics-row2-next",
+  "kind": "icon",
+  "box": [
+   1272,
+   693,
+   16,
+   22
+  ],
+  "protected": false,
+  "method": "icon-library:chev-right",
+  "palette": [
+   "#C2C2C2",
+   "#515151",
+   "#9B9B9B",
+   "#727272"
+  ],
+  "prompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss",
+  "file": "assets/graphics-row2-next.png"
+ },
+ {
+  "id": "graphics-row3-prev",
+  "kind": "icon",
+  "box": [
+   979,
+   747,
+   16,
+   22
+  ],
+  "protected": false,
+  "method": "icon-library:chev-left",
+  "palette": [
+   "#7A7B79",
+   "#C5C6C4",
+   "#4A4B49",
+   "#A5A6A3"
+  ],
+  "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss",
+  "file": "assets/graphics-row3-prev.png"
+ },
+ {
+  "id": "graphics-row3-next",
+  "kind": "icon",
+  "box": [
+   1272,
+   747,
+   16,
+   22
+  ],
+  "protected": false,
+  "method": "icon-library:chev-right",
+  "palette": [
+   "#787877",
+   "#3D3D3C",
+   "#AFAFAF",
+   "#CDCDCB"
+  ],
+  "prompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss",
+  "file": "assets/graphics-row3-next.png"
+ },
+ {
+  "id": "graphics-row4-dropdown-arrow",
+  "kind": "icon",
+  "box": [
+   1348,
+   804,
+   16,
+   14
+  ],
+  "protected": false,
+  "method": "icon-library:tri-down",
+  "palette": [
+   "#FBFBFB",
+   "#DBDBDB",
+   "#3D3D3D",
+   "#8F8F8F"
+  ],
+  "prompt": "weisses gefülltes Dreieck nach unten",
+  "file": "assets/graphics-row4-dropdown-arrow.png"
+ },
+ {
+  "id": "graphics-row5-prev",
+  "kind": "icon",
+  "box": [
+   979,
+   850,
+   16,
+   22
+  ],
+  "protected": false,
+  "method": "icon-library:chev-left",
+  "palette": [
+   "#A7A7A5",
+   "#C8C8C6",
+   "#4F504D",
+   "#7A7A78"
+  ],
+  "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss",
+  "file": "assets/graphics-row5-prev.png"
+ },
+ {
+  "id": "scroll-up",
+  "kind": "icon",
+  "box": [
+   1452,
+   330,
+   16,
+   20
+  ],
+  "protected": false,
+  "method": "icon-library:diamond-up",
+  "palette": [
+   "#606060",
+   "#747474",
+   "#4D4D4D",
+   "#393939"
+  ],
+  "prompt": "kleiner grauer Rautenpfeil nach oben",
+  "file": "assets/scroll-up.png"
+ },
+ {
+  "id": "scroll-down",
+  "kind": "icon",
+  "box": [
+   1452,
+   696,
+   16,
+   20
+  ],
+  "protected": false,
+  "method": "icon-library:diamond-down",
+  "palette": [
+   "#626262",
+   "#787878",
+   "#4D4D4D",
+   "#3C3C3C"
+  ],
+  "prompt": "kleiner grauer Rautenpfeil nach unten",
+  "file": "assets/scroll-down.png"
+ },
+ {
+  "id": "footer-back-icon",
+  "kind": "icon",
+  "box": [
+   45,
+   1037,
+   20,
+   18
+  ],
+  "protected": false,
+  "method": "icon-library:return",
+  "palette": [
+   "#302C25",
+   "#EFEDE7",
+   "#9F9B94",
+   "#66625B"
+  ],
+  "prompt": "heller Rückkehr-Pfeil, Haken nach links",
+  "file": "assets/footer-back-icon.png"
+ },
+ {
+  "id": "footer-reset-icon",
+  "kind": "icon",
+  "box": [
+   286,
+   1037,
+   20,
+   18
+  ],
+  "protected": false,
+  "method": "icon-library:refresh",
+  "palette": [
+   "#3C372F",
+   "#F3EFE9",
+   "#7C7871",
+   "#BEB9B1"
+  ],
+  "prompt": "heller Kreispfeil (Zurücksetzen)",
+  "file": "assets/footer-reset-icon.png"
+ },
+ {
+  "id": "background",
+  "kind": "background",
+  "box": [
+   0,
+   0,
+   1920,
+   1086
+  ],
+  "protected": false,
+  "method": "colorfield+grain",
+  "prompt": "dunkle, kohlschwarze Stein-/Kreidetextur mit Kratzern und unscharfem Rauch, Mitte etwas heller, Ränder dunkler",
+  "file": "assets/background.png"
+ }
+]

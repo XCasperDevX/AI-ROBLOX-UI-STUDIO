@@ -88,6 +88,8 @@ function fileUrl(p) { return url.pathToFileURL(p).href; }
       if (s.play) q.set("play", "1");
       if (s.zones) q.set("zones", "1");
       if (s.press) q.set("press", s.press);
+      // Bilder mit relativem Pfad (source.file) liegen neben dem Dokument
+      q.set("assets", fileUrl(path.dirname(path.resolve(docPath))) + "/");
       const page = await browser.newPage({ viewport: { width: s.w, height: s.h }, deviceScaleFactor: 1 });
       const errors = [];
       page.on("pageerror", (e) => errors.push(String(e.message || e)));

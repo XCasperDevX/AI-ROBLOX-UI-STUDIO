@@ -64,8 +64,18 @@ def fit_assets(ref_rgb, scene, outdir: Path, params=None, overlays=None):
         if x1 <= x0 or y1 <= y0:
             continue
         p = outdir / f"{n['id']}.png"
-        crop = u8[y0:y1, x0:x1]
+        crop = u8[y0:y1, x0:x1].copy()
         alpha = np.full(crop.shape[:2], 255, np.uint8)
+        # Texte, die über dem Bild liegen, aus dem Mess-Ausschnitt entfernen (Inpainting): sonst steht der
+        # Referenz-Text schon im Bild und die Diff-Schleife kann die Textfarbe beliebig wählen
+        tmask = np.zeros(crop.shape[:2], np.uint8)
+        for m in scene["nodes"]:
+            if m["kind"] == "text" and pos[m["id"]] > pos[n["id"]]:
+                bx0, by0, bx1, by1 = clip_box((m["box"][0] - 3, m["box"][1] - 3, m["box"][2] + 6, m["box"][3] + 6), W, H)
+                if bx1 > x0 and bx0 < x1 and by1 > y0 and by0 < y1:
+                    tmask[max(0, by0 - y0):max(0, by1 - y0), max(0, bx0 - x0):max(0, bx1 - x0)] = 255
+        if tmask.any():
+            crop = cv2.inpaint(np.ascontiguousarray(crop), tmask, 6, cv2.INPAINT_TELEA)
         # Bereiche, die später gezeichnete fremde Panels (z. B. Tooltip) überdecken, frei lassen,
         # sonst würde die Überdeckung im Messmodus doppelt wirken
         # Ist das Overlay gemessen (overlay.py), wird die Mischung stattdessen rückgerechnet.
@@ -150,12 +160,19 @@ def _figure_placeholder(w, h, palette, path):
     im.save(path)
 
 
-def _background(ref_rgb, ui_ignore_mask, plate_rgb, path, seed=config.FIT_SEED):
-    """Farbfeld aus der Hintergrund-Platte (32x18, nur Verlauf) + prozedurale Sterne."""
+STAR_WORDS = ("stern", "star", "weltraum", "space", "nebel", "galax")
+
+
+def _background(ref_rgb, ui_ignore_mask, plate_rgb, path, seed=config.FIT_SEED, description=""):
+    """Farbfeld aus der Hintergrund-Platte (32x18, nur Verlauf) + prozedurale Struktur:
+    Sterne bei Weltraum-Motiven, sonst Korn und Kratzer (Stein, Leder, Metall). Kein Motiv aus dem Bild."""
     H, W = plate_rgb.shape[:2]
     field = color_field(plate_rgb, (32, 18))
     big = cv2.resize(field, (W, H), interpolation=cv2.INTER_CUBIC)
     big = cv2.GaussianBlur(big, (0, 0), 18)
+    if not any(w in (description or "").lower() for w in STAR_WORDS):
+        _grain(big, plate_rgb, seed).save(path)
+        return "colorfield+grain"
     img = Image.fromarray((np.clip(big, 0, 1) * 255).astype(np.uint8)).convert("RGBA")
     # Sterne: Dichte und Helligkeit aus kleinen hellen Punkten der Platte geschätzt, Positionen zufällig (Seed)
     L = cv2.cvtColor((plate_rgb * 255).astype(np.uint8), cv2.COLOR_RGB2GRAY).astype(np.float32)
@@ -170,6 +187,27 @@ def _background(ref_rgb, ui_ignore_mask, plate_rgb, path, seed=config.FIT_SEED):
         d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 240, 255, a))
     img = img.filter(ImageFilter.GaussianBlur(0.6))
     img.convert("RGB").save(path)
+    return "colorfield+stars"
+
+
+def _grain(big, plate_rgb, seed):
+    """Korn + feine Kratzer, Stärke aus der Feinstruktur der Platte (Standardabweichung), Muster zufällig (Seed)."""
+    H, W = big.shape[:2]
+    L = cv2.cvtColor((np.clip(plate_rgb, 0, 1) * 255).astype(np.uint8), cv2.COLOR_RGB2GRAY).astype(np.float32) / 255.0
+    hf = L - cv2.GaussianBlur(L, (0, 0), 6)
+    amp = float(np.clip(np.percentile(np.abs(hf), 90), 0.004, 0.06))
+    rng = np.random.default_rng(seed)
+    fine = cv2.GaussianBlur(rng.standard_normal((H, W)).astype(np.float32), (0, 0), 1.0)
+    coarse = cv2.GaussianBlur(rng.standard_normal((H, W)).astype(np.float32), (0, 0), 8.0)
+    # Kratzer: gerichtetes Rauschen (Bewegungsunschärfe schräg)
+    k = np.zeros((31, 31), np.float32)
+    cv2.line(k, (0, 24), (30, 6), 1.0, 1)
+    k /= k.sum()
+    streak = cv2.filter2D(rng.standard_normal((H, W)).astype(np.float32), -1, k)
+    n = 0.5 * fine / (fine.std() + 1e-6) + 0.3 * coarse / (coarse.std() + 1e-6) + 0.6 * streak / (streak.std() + 1e-6)
+    n = n / (n.std() + 1e-6) * amp
+    out = np.clip(big * (1.0 + 2.2 * n[..., None]), 0, 1)
+    return Image.fromarray((out * 255).astype(np.uint8))
 
 
 def export_assets(ref_rgb, plate_rgb, scene, meas, params, outdir: Path, own_assets=False, renderer=None):
@@ -198,6 +236,13 @@ def export_assets(ref_rgb, plate_rgb, scene, meas, params, outdir: Path, own_ass
         elif sk == "figure":
             _figure_placeholder(w, h, pal, p)
             method = "placeholder-figure"
+        elif sk == "decor":
+            # gemalte Flächen (Reiter, Pinselstriche, Texturen): nur Farbverteilung + eigenes Korn, kein Motiv
+            sub = ref_rgb[y0:y1, x0:x1]
+            gw, gh = max(2, min(12, w // 24)), max(2, min(6, h // 24))
+            big = cv2.GaussianBlur(cv2.resize(color_field(sub, (gw, gh)), (w, h), interpolation=cv2.INTER_CUBIC), (0, 0), max(2.0, min(w, h) / 12))
+            _grain(big, sub, config.FIT_SEED).save(p)
+            method = "colorfield+grain"
         else:
             Image.new("RGBA", (w, h), (255, 255, 255, 40)).save(p)
             method = "placeholder"
@@ -214,8 +259,7 @@ def export_assets(ref_rgb, plate_rgb, scene, meas, params, outdir: Path, own_ass
         Image.fromarray((np.clip(plate_rgb, 0, 1) * 255).astype(np.uint8)).save(bgp)
         bg_method = "plate"
     else:
-        _background(ref_rgb, None, plate_rgb, bgp)
-        bg_method = "colorfield+stars"
+        bg_method = _background(ref_rgb, None, plate_rgb, bgp, description=scene["background"].get("description", ""))
     slots["__background__"] = {"asset": "img-background", "assets": {"img-background": {
         "file": "assets/background.png", "preview": file_url(bgp), "name": "Background",
         "generatedBy": f"ref2ui/{bg_method}", "prompt": scene["background"]["description"]}}}

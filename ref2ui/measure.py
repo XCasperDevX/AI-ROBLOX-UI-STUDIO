@@ -143,7 +143,12 @@ def fit_gradient(obs, valid):
     return {"rotation": int(rot), "c0": hex_of(c0), "c1": hex_of(c1)}
 
 
-def corner_radius(ref, plate, box, fill_rgb):
+CORNER_DECISIVE_DE = 4.0
+CORNER_MIN_GAIN = 0.004
+CORNER_MAX_EVAL = 48  # grössere Radien findet die Diff-Schleife (Parameter corner)
+
+
+def corner_radius(ref, plate, box, fill_rgb, corners="tl tr bl br"):
     """Eckradius: welcher Radius erklärt die Ecken am besten (Pixel näher an Füllung als an Platte)."""
     H, W = ref.shape[:2]
     x0, y0, x1, y1 = clip_box(box, W, H)
@@ -155,8 +160,14 @@ def corner_radius(ref, plate, box, fill_rgb):
     dl = delta_e(srgb_to_lab(r), srgb_to_lab(np.broadcast_to(fill_rgb, r.shape).astype(np.float32)))
     db = delta_e(srgb_to_lab(r), srgb_to_lab(p))
     inside = dl < db
+    # Nur eindeutige Pixel zählen: auf Texturen (Stein, Rauch) liegen Füllung und Platte oft gleich nah,
+    # dann entscheidet Rauschen und der Radius wird zufällig gross. Zu wenig eindeutige Pixel -> eckig.
+    decisive = np.abs(dl - db) > CORNER_DECISIVE_DE
     best, best_score = 0, -1
-    rmax = int(min(w, h) / 2)
+    rmax = min(int(min(w, h) / 2), CORNER_MAX_EVAL)
+    # alle Radien auf derselben Eckregion vergleichen (sonst gewinnen grosse Radien auf Texturen,
+    # nur weil ihre Region mehr eindeutige Pixel enthält)
+    k = max(3, rmax + 2)
     yy, xx = np.mgrid[0:h, 0:w]
     for rad in range(0, rmax + 1, 1 if rmax < 24 else 2):
         m = np.ones((h, w), bool)
@@ -165,48 +176,76 @@ def corner_radius(ref, plate, box, fill_rgb):
                 q = ((xx < rad) if cx == rad else (xx > w - rad - 1)) & ((yy < rad) if cy == rad else (yy > h - rad - 1))
                 m[q & ((xx - cx) ** 2 + (yy - cy) ** 2 > rad * rad)] = False
         # nur Eckregionen bewerten
-        k = max(3, rad + 2)
         reg = np.zeros((h, w), bool)
-        reg[:k, :k] = reg[:k, -k:] = reg[-k:, :k] = reg[-k:, -k:] = True
+        if "tl" in corners:
+            reg[:k, :k] = True
+        if "tr" in corners:
+            reg[:k, -k:] = True
+        if "bl" in corners:
+            reg[-k:, :k] = True
+        if "br" in corners:
+            reg[-k:, -k:] = True
+        reg &= decisive
+        if reg.sum() < 12:
+            continue
         score = (m[reg] == inside[reg]).mean()
-        if score > best_score + 1e-4:
+        # grösserer Radius nur bei klarem Gewinn (sonst bleibt der kleinere)
+        if score > best_score + (1e-4 if best_score < 0 else CORNER_MIN_GAIN):
             best, best_score = rad, score
     return int(best)
 
 
 def stroke_band(ref, box, fill_rgb, outside_rgb):
-    """Rand: Band an der Kante, das sich von innen UND aussen abhebt. -> (dicke, farbe) oder None."""
+    """Rand: Band an der Kante, das sich von innen UND aussen abhebt.
+
+    Je Seite (links, oben, rechts, unten) ein Profil quer zur Kante, 4 px aussen bis 8 px innen. Der Rand ist der
+    zusammenhängende Lauf nahe der Kante, der sich von Füllung und Aussenfarbe abhebt. Liegt er (teilweise)
+    ausserhalb der Box (Kanten-Snap auf der Innenkante eines hellen Rahmens), meldet `grow` je Seite, um wie viele
+    Pixel die Fläche wachsen muss. -> (dicke, farbe, grow[l, t, r, b]) oder None."""
     H, W = ref.shape[:2]
     x, y, w, h = [int(round(v)) for v in box]
     lab = srgb_to_lab(ref)
     fl = _lab(np.asarray(fill_rgb, np.float32)[None])[0]
     ol = _lab(np.asarray(outside_rgb, np.float32)[None])[0]
-    samples = []
-    # Profil quer zur linken und oberen Kante (Mitte), von innen nach aussen
-    for t in range(0, 8):
-        cols = []
-        yy = slice(max(0, y + h // 3), min(H, y + 2 * h // 3))
-        if 0 <= x + t < W:
-            cols.append(lab[yy, x + t].mean(0))
-        xx = slice(max(0, x + w // 3), min(W, x + 2 * w // 3))
-        if 0 <= y + t < H:
-            cols.append(lab[y + t, xx].mean(0))
-        if cols:
-            samples.append(np.mean(cols, 0))
-    thick = 0
-    band = []
-    for s in samples:
-        if np.linalg.norm(s - fl) > 12 and np.linalg.norm(s - ol) > 8:
-            thick += 1
-            band.append(s)
-        else:
-            break
-    if thick == 0:
+    ys = slice(max(0, y + h // 3), min(H, y + 2 * h // 3))
+    xs = slice(max(0, x + w // 3), min(W, x + 2 * w // 3))
+
+    def sample(side, t):  # t > 0 innen, t <= 0 aussen (0 = erstes Pixel ausserhalb)
+        if side == "l":
+            c = x + t - 1 if t > 0 else x + t - 1
+            return lab[ys, c].mean(0) if 0 <= c < W else None
+        if side == "r":
+            c = x + w - t
+            return lab[ys, c].mean(0) if 0 <= c < W else None
+        if side == "t":
+            r = y + t - 1
+            return lab[r, xs].mean(0) if 0 <= r < H else None
+        r = y + h - t
+        return lab[r, xs].mean(0) if 0 <= r < H else None
+
+    runs = {}
+    for side in "ltrb":
+        prof = [(t, sample(side, t)) for t in range(-3, 9)]
+        best = None
+        cur = []
+        for t, smp in prof + [(99, None)]:
+            ok = smp is not None and np.linalg.norm(smp - fl) > 12 and np.linalg.norm(smp - ol) > 8
+            if ok:
+                cur.append((t, smp))
+            else:
+                if cur and cur[0][0] <= 2 and (best is None or len(cur) > len(best)):
+                    best = cur
+                cur = []
+        if best and len(best) <= 6:
+            runs[side] = best
+    if len(runs) < 2:
         return None
-    # Lab -> RGB über OpenCV
+    thick = int(round(float(np.median([len(r) for r in runs.values()]))))
+    band = [smp for r in runs.values() for _, smp in r]
     lab_mean = np.mean(band, 0).astype(np.float32)[None, None]
     rgb = cv2.cvtColor(lab_mean, cv2.COLOR_LAB2RGB)[0, 0]
-    return thick, hex_of(rgb)
+    grow = [max(0, 1 - runs[sd][0][0]) if sd in runs else 0 for sd in "ltrb"]
+    return thick, hex_of(rgb), grow
 
 
 def fade_profile(obs, bg, C, direction):
@@ -272,6 +311,10 @@ def measure_panel(ref, plate, node, child_boxes=()):
     st = stroke_band(ref, box, fill_vis, ring)
     if st:
         out["stroke"] = {"thickness": st[0], "color": st[1]}
+        gl, gt, gr, gb = st[2]
+        if any(st[2]):
+            # Rand liegt (teilweise) aussen: Fläche so vergrössern, dass der innen gezeichnete Rand passt
+            out["box"] = [box[0] - gl, box[1] - gt, box[2] + gl + gr, box[3] + gt + gb]
     return out
 
 
@@ -290,7 +333,8 @@ def _corner_from_edges(ref, plate, box, fill_rgb):
     """Ecken teilweise verdeckt: nur die unteren Ecken (Karten mit Bild oben) oder Standardwert."""
     x, y, w, h = box
     hb = max(8, int(h * 0.3))
-    r = corner_radius(ref, plate, (x, y + h - hb * 2, w, hb * 2), fill_rgb)
+    # nur die echten (unteren) Ecken bewerten: die oberen Ecken des Ausschnitts liegen mitten in der Fläche
+    r = corner_radius(ref, plate, (x, y + h - hb * 2, w, hb * 2), fill_rgb, corners="bl br")
     return min(r, hb)
 
 
@@ -458,8 +502,12 @@ def measure_bar(ref, plate, node):
     # Höhe der Spur: Zeilen, die deutlich von der Platte abweichen, in Spaltenmitte
     col = m[:, (bx - origin[0]) + bw // 3] if bw > 3 else m[:, 0]
     thick = int(max(2, col.sum()))
+    # Enden: eckig, wenn eine Endspalte fast über die ganze Höhe Tinte ist (Pillen sind an den Enden schmal)
+    ox, oy = bx - origin[0], by - origin[1]
+    ends = [m[oy:oy + bh, ox + dx].mean() for dx in (0, 1, bw - 2, bw - 1) if 0 <= ox + dx < m.shape[1]]
+    square = bh >= 6 and bool(ends) and max(ends) >= 0.85
     return {"box": [bx, cy - thick // 2, bw, thick], "fill": hex_of(fill), "track": hex_of(track),
-            "ratio": round(end / max(1, bw), 3)}
+            "ratio": round(end / max(1, bw), 3), "square": bool(square)}
 
 
 def measure_divider(ref, plate, node):
@@ -506,6 +554,13 @@ def measure_all(ref, plate, scene):
             if nodes[p]["kind"] == "panel":
                 return True
             p = nodes[p]["parent"]
+        # Text auf einem gemalten Bild (Slot, z. B. Reiter-Textur): Hintergrund ist das Bild, nicht die Platte
+        bx, by, bw, bh = n["box"]
+        for s in scene["nodes"]:
+            if s["kind"] == "slot" and s.get("slot_kind") != "background":
+                sx, sy, sw, sh = s["box"]
+                if sx <= bx and sy <= by and bx + bw <= sx + sw and by + bh <= sy + sh:
+                    return True
         return False
 
     out = {}

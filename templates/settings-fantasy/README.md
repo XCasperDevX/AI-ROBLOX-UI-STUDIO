@@ -1,0 +1,47 @@
+# Vorlage: Einstellungsmenü „Dark Fantasy“
+
+Showcase-Vorlage für ein Einstellungsmenü im dunklen Fantasy-Stil: Titel mit Initiale, vier Reiter,
+Abschnitte „Audio Volumes“ und „Graphics“, Auswahl mit Pfeilen, Schieberegler, Aufklappliste, Schalter,
+Scrollleiste und Fusszeile („Return Back“, „Reset to Default“).
+
+Nachgebaut mit `python -m ref2ui run` aus einer Stil-Referenz aus dem Internet (fremdes Design). Übernommen
+sind nur Layout, Farben und Masse, die das Werkzeug gemessen hat. Alle Bilder sind eigene Ersatzbilder
+(Icon-Bibliothek, Farbfeld mit Korn). Das Referenzbild liegt nicht im Repo.
+
+## Dateien
+
+- `settings-fantasy.json`: Roblox-UI-Dokument (Schema v2), 1920×1086 als Designgrösse.
+- `assets/`: Ersatzbilder (Hintergrund, Reiter, Pinselband, Icons, gebackener Glow) und `slots.json`
+  (Box, Art, Palette und Beschreibung je Bild-Slot, Grundlage für Bildgeneratoren).
+- `PROMPTS.md`: Prompts für bessere Reiter-, Pinsel- und Hintergrund-Grafiken (OpenAI-API oder selbst in ChatGPT).
+
+## Benutzen
+
+```
+python ai/rui.py render templates/settings-fantasy/settings-fantasy.json --devices desktop,tablet,phone
+python ai/rui.py export templates/settings-fantasy/settings-fantasy.json --format react-luau
+```
+
+Für ein eigenes Spiel den ganzen Ordner kopieren (das Dokument verweist relativ auf `assets/`).
+
+## Treue (Qualitäts-Gate bestanden)
+
+| Bereich | gleiche Pixel (dE < 8) |
+|---|---|
+| UI gewertet (Messmodus) | 90.0 % |
+| Inhaltspanel | 91.2 % |
+| Fusszeile | 90.2 % |
+| Reiter (Texte und Ränder, Texturen sind Bild-Slots) | 81.0 % |
+| Bild-Slots mit Ersatzbildern | 72.2 % |
+| Gesamtbild (Export) | 94.1 % |
+
+Geometrie: Median 1.0 px. Schriften je Rolle: Titel und Abschnitte Merriweather Bold, Zeilen Merriweather Bold,
+Reiter und Fusszeile Roboto Condensed Bold Italic, Aufklappliste Arimo Bold.
+
+## Grenzen
+
+- Die Titelschrift der Referenz (Kapitälchen mit Initiale) gibt es in Roblox nicht. Merriweather kommt am nächsten.
+- Reiter-Texturen, Pinselband und Steinhintergrund sind Farbfeld + Korn. Für das echte Showcase-Aussehen die
+  Bilder aus `PROMPTS.md` erzeugen und an denselben Pfad legen.
+- Die Bühne skaliert per `UIScale` in 5-%-Schritten (StyleQuery-Regeln `RefStage`). Auf Telefonen wird alles
+  entsprechend klein (Faktor 0.35 bei 844×390). Für Telefone wäre ein eigenes Layout nötig.

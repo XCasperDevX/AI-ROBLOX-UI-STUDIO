@@ -35,7 +35,21 @@ FONT_FAMILY = {
     "SourceSansPro": "rbxasset://fonts/families/SourceSansPro.json",
     "DenkOne": "rbxasset://fonts/families/DenkOne.json",
     "Sarpanch": "rbxasset://fonts/families/Sarpanch.json",
+    "Merriweather": "rbxasset://fonts/families/Merriweather.json",
+    "RobotoCondensed": "rbxasset://fonts/families/RobotoCondensed.json",
 }
+
+
+def font_value(font):
+    v = {"$type": "Font", "family": FONT_FAMILY.get(font["family"], FONT_FAMILY["FredokaOne"]), "weight": font.get("weight", "Regular")}
+    if font.get("style") == "Italic":
+        v["style"] = "Italic"
+    return v
+
+
+def font_of(font, node):
+    """Schrift eines Text-Bausteins: Rolle aus der Szene (font_role), sonst die Standard-Schrift."""
+    return (font.get("roles") or {}).get(node.get("font_role") or config.FONT_ROLE_DEFAULT) or font
 
 
 def U2(x, y, w=None, h=None, sx=0.0, sy=0.0):
@@ -115,7 +129,6 @@ def build_doc(scene, meas, params, slots, font, mode="export", plate_preview=Non
         kids.setdefault(n["parent"], []).append((n.get("z", 1), i, n))
     for k in kids:
         kids[k].sort(key=lambda t: (t[0], t[1]))
-    font_v = {"$type": "Font", "family": FONT_FAMILY.get(font["family"], FONT_FAMILY["FredokaOne"]), "weight": font.get("weight", "Regular")}
     assets = []
     asset_ids = set()
 
@@ -218,7 +231,7 @@ def build_doc(scene, meas, params, slots, font, mode="export", plate_preview=Non
             if grad and p.get("L", 0.0):
                 grad = dict(grad, c0=_lum(grad["c0"], p["L"]), c1=_lum(grad["c1"], p["L"]))
             props.update({
-                "BackgroundTransparency": 1, "Text": n.get("text", ""), "FontFace": font_v,
+                "BackgroundTransparency": 1, "Text": n.get("text", ""), "FontFace": font_value(font_of(font, n)),
                 "TextSize": round(p["ts"] / child_scale, 1),
                 "TextColor3": C3("#FFFFFF" if grad else _lum(m.get("color", "#FFFFFF"), p.get("L", 0.0))),
                 "TextXAlignment": E("TextXAlignment", {"left": "Left", "right": "Right", "center": "Center"}[n.get("align", "left")]),
@@ -234,11 +247,13 @@ def build_doc(scene, meas, params, slots, font, mode="export", plate_preview=Non
             node["className"] = "Frame"
             props["BackgroundColor3"] = C3(m.get("track", "#333333"))
             props["BackgroundTransparency"] = 0
-            children.append({"id": nid + "-corner", "className": "UICorner", "properties": {"CornerRadius": UD(1, 0)}})
+            sq = m.get("square")
+            if not sq:
+                children.append({"id": nid + "-corner", "className": "UICorner", "properties": {"CornerRadius": UD(1, 0)}})
             children.append({"id": nid + "-fill", "name": "Fill", "className": "Frame", "properties": {
                 "Size": {"$type": "UDim2", "value": [round(float(p.get("ratio", 1.0)), 3), 0, 1, 0]},
                 "BackgroundColor3": C3(m.get("fill", "#FFFFFF")), "BorderSizePixel": 0},
-                "children": [{"id": nid + "-fill-corner", "className": "UICorner", "properties": {"CornerRadius": UD(1, 0)}}]})
+                "children": [] if sq else [{"id": nid + "-fill-corner", "className": "UICorner", "properties": {"CornerRadius": UD(1, 0)}}]})
         elif k == "slot":
             sl = slots.get(nid, {})
             sk = n.get("slot_kind")
@@ -298,15 +313,52 @@ def build_doc(scene, meas, params, slots, font, mode="export", plate_preview=Non
                        "IgnoreGuiInset": True, "ScreenInsets": E("ScreenInsets", "None")},
         "children": top,
     }
+    sheets = []
+    if mode == "export":
+        root, sheets = _stage(root, W, H)
     doc = {
         "$schema": "../roblox-ui-document.schema.json",
         "schemaVersion": 2, "target": "roblox",
         "meta": {"name": name, "description": "Automatisch aus einem Referenzbild erzeugt (ref2ui).",
                  "generator": f"swissui-studio/ref2ui-{config.VERSION}",
                  "designViewport": {"$type": "Vector2", "value": [W, H]}},
-        "stylesheets": [], "assets": assets, "root": root,
+        "stylesheets": sheets, "assets": assets, "root": root,
     }
     return _order(doc)
+
+
+STAGE_STEPS = [round(1 - 0.05 * i, 2) for i in range(1, 15)]  # 0.95 .. 0.30
+
+
+def _stage(root, W, H):
+    """Export: alles ausser dem Hintergrund in eine Bühne in Designgrösse (Mitte des Bildschirms), die per
+    UIScale mitskaliert. Die Stufe wählen StyleQuery-Regeln nach Bildschirmgrösse (5-%-Schritte, die Bühne passt
+    immer ganz hinein). Bei Designgrösse greift keine Regel: Ergebnis pixelgleich zum Messmodus."""
+    kids = root["children"]
+    bg = [c for c in kids if c.get("id") == "background"]
+    rest = [c for c in kids if c.get("id") != "background"]
+    stage = {"id": "stage", "name": "Stage", "className": "Frame", "properties": {
+        "AnchorPoint": {"$type": "Vector2", "value": [0.5, 0.5]},
+        "Position": {"$type": "UDim2", "value": [0.5, 0, 0.5, 0]},
+        "Size": {"$type": "UDim2", "value": [0, W, 0, H]},
+        "BackgroundTransparency": 1, "BorderSizePixel": 0, "ZIndex": 2},
+        "children": [{"id": "stage-scale", "name": "StageScale", "className": "UIScale"}] + rest}
+    ratio = round(W / H, 4)
+    queries, rules = [], []
+    for k, s in enumerate(STAGE_STEPS):
+        pct = int(round(s * 100))
+        up = round(s + 0.05, 2)
+        queries.append({"id": f"stage-q-h{pct}", "className": "StyleQuery", "name": f"StageH{pct}", "conditions": {
+            "MaxSize": {"$type": "Vector2", "value": [100000, int(H * up)]},
+            "AspectRatioRange": {"$type": "NumberRange", "value": [ratio, 100]}}})
+        queries.append({"id": f"stage-q-w{pct}", "className": "StyleQuery", "name": f"StageW{pct}", "conditions": {
+            "MaxSize": {"$type": "Vector2", "value": [int(W * up), 100000]},
+            "AspectRatioRange": {"$type": "NumberRange", "value": [0, ratio]}}})
+        for q in ("H", "W"):
+            rules.append({"id": f"stage-r-{q.lower()}{pct}", "selector": f"@Stage{q}{pct} >> #StageScale",
+                          "priority": k + 1, "properties": {"Scale": s}})
+    root = dict(root, children=bg + queries + [stage], styleLink="ref-stage")
+    return root, [{"id": "ref-stage", "name": "RefStage", "role": "design", "rules": rules}]
 
 
 def _lum(h, L):

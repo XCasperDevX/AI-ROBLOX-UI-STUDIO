@@ -28,13 +28,13 @@ const path = require("path"); const fs = require("fs"); const url = require("url
       const cssName = "RBX " + f.replace(".json", "");
       for (const face of fam.faces || []) {
         const m = /^rbxasset:\/\/fonts\/(.+)$/.exec(face.assetId || "");
-        if (!m || face.style !== "normal") continue;
+        if (!m || (face.style !== "normal" && face.style !== "italic")) continue;
         const file = path.join(dir, m[1]);
         if (!fs.existsSync(file)) continue;
-        css += `@font-face{font-family:'${cssName}';src:url('${url.pathToFileURL(file).href}');font-weight:${face.weight};font-style:normal;font-display:block}
+        css += `@font-face{font-family:'${cssName}';src:url('${url.pathToFileURL(file).href}');font-weight:${face.weight};font-style:${face.style};font-display:block}
 `;
-        map[`rbxasset://fonts/families/${f}|${face.weight}`] = cssName;
-        faces.push([cssName, face.weight]);
+        map[`rbxasset://fonts/families/${f}|${face.weight}${face.style === "italic" ? "|italic" : ""}`] = cssName;
+        faces.push([cssName, face.weight, face.style]);
       }
     }
     return { css, map, faces };
@@ -55,13 +55,13 @@ const path = require("path"); const fs = require("fs"); const url = require("url
       await page.addStyleTag({ content: RBX.css });
       await page.evaluate(async ({ map, faces }) => {
         window.RUI_LOCAL_FONTS = map;
-        await Promise.all(faces.map(([f, wt]) => document.fonts.load(`${wt} 40px '${f}'`).catch(() => null)));
+        await Promise.all(faces.map(([f, wt, st]) => document.fonts.load(`${st === "italic" ? "italic " : ""}${wt} 40px '${f}'`).catch(() => null)));
       }, { map: RBX.map, faces: RBX.faces });
     }
     // alle Vorschau-Schriften laden, damit das erste Rendering stimmt
     await page.evaluate(async () => {
-      const fams = ["Fredoka", "Montserrat", "Luckiest Guy", "Bangers", "Nunito", "Oswald", "Ubuntu", "Titillium Web"];
-      await Promise.all(fams.flatMap((f) => [400, 600, 700, 800, 900].map((wt) => document.fonts.load(`${wt} 40px '${f}'`).catch(() => null))));
+      const fams = ["Fredoka", "Montserrat", "Luckiest Guy", "Bangers", "Nunito", "Oswald", "Ubuntu", "Titillium Web", "Merriweather", "Roboto Condensed", "Roboto", "Arimo", "Denk One", "Sarpanch"];
+      await Promise.all(fams.flatMap((f) => [400, 600, 700, 800, 900].flatMap((wt) => ["", "italic "].map((st) => document.fonts.load(`${st}${wt} 40px '${f}'`).catch(() => null)))));
     });
     pages[k] = page;
     return page;

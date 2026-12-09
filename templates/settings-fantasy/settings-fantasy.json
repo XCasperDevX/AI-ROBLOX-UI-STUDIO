@@ -1,0 +1,6380 @@
+{
+ "$schema": "../../schema/roblox-ui-document.schema.json",
+ "schemaVersion": 2,
+ "target": "roblox",
+ "meta": {
+  "name": "SettingsFantasy",
+  "description": "Showcase-Vorlage: Einstellungsmenü im dunklen Fantasy-Stil (Reiter, Audio/Grafik, Schieberegler, Auswahl, Aufklappliste). Mit ref2ui aus einer Stil-Referenz nachgebaut; Grafiken sind eigene Ersatzbilder.",
+  "generator": "swissui-studio/ref2ui-0.2.0",
+  "designViewport": {
+   "$type": "Vector2",
+   "value": [
+    1920,
+    1086
+   ]
+  }
+ },
+ "stylesheets": [
+  {
+   "id": "ref-stage",
+   "name": "RefStage",
+   "role": "design",
+   "rules": [
+    {
+     "id": "stage-r-h95",
+     "selector": "@StageH95 >> #StageScale",
+     "priority": 1,
+     "properties": {
+      "Scale": 0.95
+     }
+    },
+    {
+     "id": "stage-r-w95",
+     "selector": "@StageW95 >> #StageScale",
+     "priority": 1,
+     "properties": {
+      "Scale": 0.95
+     }
+    },
+    {
+     "id": "stage-r-h90",
+     "selector": "@StageH90 >> #StageScale",
+     "priority": 2,
+     "properties": {
+      "Scale": 0.9
+     }
+    },
+    {
+     "id": "stage-r-w90",
+     "selector": "@StageW90 >> #StageScale",
+     "priority": 2,
+     "properties": {
+      "Scale": 0.9
+     }
+    },
+    {
+     "id": "stage-r-h85",
+     "selector": "@StageH85 >> #StageScale",
+     "priority": 3,
+     "properties": {
+      "Scale": 0.85
+     }
+    },
+    {
+     "id": "stage-r-w85",
+     "selector": "@StageW85 >> #StageScale",
+     "priority": 3,
+     "properties": {
+      "Scale": 0.85
+     }
+    },
+    {
+     "id": "stage-r-h80",
+     "selector": "@StageH80 >> #StageScale",
+     "priority": 4,
+     "properties": {
+      "Scale": 0.8
+     }
+    },
+    {
+     "id": "stage-r-w80",
+     "selector": "@StageW80 >> #StageScale",
+     "priority": 4,
+     "properties": {
+      "Scale": 0.8
+     }
+    },
+    {
+     "id": "stage-r-h75",
+     "selector": "@StageH75 >> #StageScale",
+     "priority": 5,
+     "properties": {
+      "Scale": 0.75
+     }
+    },
+    {
+     "id": "stage-r-w75",
+     "selector": "@StageW75 >> #StageScale",
+     "priority": 5,
+     "properties": {
+      "Scale": 0.75
+     }
+    },
+    {
+     "id": "stage-r-h70",
+     "selector": "@StageH70 >> #StageScale",
+     "priority": 6,
+     "properties": {
+      "Scale": 0.7
+     }
+    },
+    {
+     "id": "stage-r-w70",
+     "selector": "@StageW70 >> #StageScale",
+     "priority": 6,
+     "properties": {
+      "Scale": 0.7
+     }
+    },
+    {
+     "id": "stage-r-h65",
+     "selector": "@StageH65 >> #StageScale",
+     "priority": 7,
+     "properties": {
+      "Scale": 0.65
+     }
+    },
+    {
+     "id": "stage-r-w65",
+     "selector": "@StageW65 >> #StageScale",
+     "priority": 7,
+     "properties": {
+      "Scale": 0.65
+     }
+    },
+    {
+     "id": "stage-r-h60",
+     "selector": "@StageH60 >> #StageScale",
+     "priority": 8,
+     "properties": {
+      "Scale": 0.6
+     }
+    },
+    {
+     "id": "stage-r-w60",
+     "selector": "@StageW60 >> #StageScale",
+     "priority": 8,
+     "properties": {
+      "Scale": 0.6
+     }
+    },
+    {
+     "id": "stage-r-h55",
+     "selector": "@StageH55 >> #StageScale",
+     "priority": 9,
+     "properties": {
+      "Scale": 0.55
+     }
+    },
+    {
+     "id": "stage-r-w55",
+     "selector": "@StageW55 >> #StageScale",
+     "priority": 9,
+     "properties": {
+      "Scale": 0.55
+     }
+    },
+    {
+     "id": "stage-r-h50",
+     "selector": "@StageH50 >> #StageScale",
+     "priority": 10,
+     "properties": {
+      "Scale": 0.5
+     }
+    },
+    {
+     "id": "stage-r-w50",
+     "selector": "@StageW50 >> #StageScale",
+     "priority": 10,
+     "properties": {
+      "Scale": 0.5
+     }
+    },
+    {
+     "id": "stage-r-h45",
+     "selector": "@StageH45 >> #StageScale",
+     "priority": 11,
+     "properties": {
+      "Scale": 0.45
+     }
+    },
+    {
+     "id": "stage-r-w45",
+     "selector": "@StageW45 >> #StageScale",
+     "priority": 11,
+     "properties": {
+      "Scale": 0.45
+     }
+    },
+    {
+     "id": "stage-r-h40",
+     "selector": "@StageH40 >> #StageScale",
+     "priority": 12,
+     "properties": {
+      "Scale": 0.4
+     }
+    },
+    {
+     "id": "stage-r-w40",
+     "selector": "@StageW40 >> #StageScale",
+     "priority": 12,
+     "properties": {
+      "Scale": 0.4
+     }
+    },
+    {
+     "id": "stage-r-h35",
+     "selector": "@StageH35 >> #StageScale",
+     "priority": 13,
+     "properties": {
+      "Scale": 0.35
+     }
+    },
+    {
+     "id": "stage-r-w35",
+     "selector": "@StageW35 >> #StageScale",
+     "priority": 13,
+     "properties": {
+      "Scale": 0.35
+     }
+    },
+    {
+     "id": "stage-r-h30",
+     "selector": "@StageH30 >> #StageScale",
+     "priority": 14,
+     "properties": {
+      "Scale": 0.3
+     }
+    },
+    {
+     "id": "stage-r-w30",
+     "selector": "@StageW30 >> #StageScale",
+     "priority": 14,
+     "properties": {
+      "Scale": 0.3
+     }
+    }
+   ]
+  }
+ ],
+ "assets": [
+  {
+   "id": "img-background",
+   "kind": "image",
+   "name": "Background",
+   "source": {
+    "file": "assets/background.png",
+    "generatedBy": "ref2ui/colorfield+grain",
+    "prompt": "dunkle, kohlschwarze Stein-/Kreidetextur mit Kratzern und unscharfem Rauch, Mitte etwas heller, Ränder dunkler"
+   }
+  },
+  {
+   "id": "img-fx-graphics-row2",
+   "kind": "image",
+   "name": "img-fx-graphics-row2",
+   "source": {
+    "file": "assets/fx-graphics-row2.png",
+    "generatedBy": "ref2ui/baked-glow"
+   },
+   "sliceCenter": {
+    "$type": "Rect",
+    "value": [
+     21,
+     21,
+     23,
+     23
+    ]
+   }
+  },
+  {
+   "id": "img-header-band",
+   "kind": "image",
+   "name": "header-band",
+   "source": {
+    "file": "assets/header-band.png",
+    "generatedBy": "ref2ui/colorfield+grain",
+    "prompt": "dunkler, fast schwarzer Pinselstrich, waagrecht, nach rechts ausfransend"
+   }
+  },
+  {
+   "id": "img-tab1",
+   "kind": "image",
+   "name": "tab1",
+   "source": {
+    "file": "assets/tab1.png",
+    "generatedBy": "ref2ui/colorfield+grain",
+    "prompt": "inaktiver Reiter: dunkle, fast schwarze Steintextur mit abgeschrägten Ecken und schwachem eingeprägtem Rautenemblem rechts"
+   }
+  },
+  {
+   "id": "img-tab2",
+   "kind": "image",
+   "name": "tab2",
+   "source": {
+    "file": "assets/tab2.png",
+    "generatedBy": "ref2ui/colorfield+grain",
+    "prompt": "inaktiver Reiter: dunkle, fast schwarze Steintextur mit abgeschrägten Ecken und schwachem eingeprägtem Rautenemblem rechts"
+   }
+  },
+  {
+   "id": "img-tab4",
+   "kind": "image",
+   "name": "tab4",
+   "source": {
+    "file": "assets/tab4.png",
+    "generatedBy": "ref2ui/colorfield+grain",
+    "prompt": "inaktiver Reiter: dunkle, fast schwarze Steintextur mit abgeschrägten Ecken und schwachem eingeprägtem Rautenemblem rechts"
+   }
+  },
+  {
+   "id": "img-tab3",
+   "kind": "image",
+   "name": "tab3",
+   "source": {
+    "file": "assets/tab3.png",
+    "generatedBy": "ref2ui/colorfield+grain",
+    "prompt": "aktiver Reiter: helle silbrig-weisse Wolken-/Marmortextur, rechteckig mit kleiner Kerbe oben und unten in der Mitte, Ränder leicht ausgefranst"
+   }
+  },
+  {
+   "id": "img-audio-icon",
+   "kind": "image",
+   "name": "audio-icon",
+   "source": {
+    "file": "assets/audio-icon.png",
+    "generatedBy": "ref2ui/icon-library:speaker",
+    "prompt": "goldener Lautsprecher mit Schallwellen"
+   }
+  },
+  {
+   "id": "img-audio-row1-prev",
+   "kind": "image",
+   "name": "audio-row1-prev",
+   "source": {
+    "file": "assets/audio-row1-prev.png",
+    "generatedBy": "ref2ui/icon-library:chev-left",
+    "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
+   }
+  },
+  {
+   "id": "img-audio-row1-next",
+   "kind": "image",
+   "name": "audio-row1-next",
+   "source": {
+    "file": "assets/audio-row1-next.png",
+    "generatedBy": "ref2ui/icon-library:chev-right",
+    "prompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
+   }
+  },
+  {
+   "id": "img-audio-row2-prev",
+   "kind": "image",
+   "name": "audio-row2-prev",
+   "source": {
+    "file": "assets/audio-row2-prev.png",
+    "generatedBy": "ref2ui/icon-library:chev-left",
+    "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
+   }
+  },
+  {
+   "id": "img-audio-row2-next",
+   "kind": "image",
+   "name": "audio-row2-next",
+   "source": {
+    "file": "assets/audio-row2-next.png",
+    "generatedBy": "ref2ui/icon-library:chev-right",
+    "prompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
+   }
+  },
+  {
+   "id": "img-audio-row3-prev",
+   "kind": "image",
+   "name": "audio-row3-prev",
+   "source": {
+    "file": "assets/audio-row3-prev.png",
+    "generatedBy": "ref2ui/icon-library:chev-left",
+    "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
+   }
+  },
+  {
+   "id": "img-audio-row3-next",
+   "kind": "image",
+   "name": "audio-row3-next",
+   "source": {
+    "file": "assets/audio-row3-next.png",
+    "generatedBy": "ref2ui/icon-library:chev-right",
+    "prompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
+   }
+  },
+  {
+   "id": "img-audio-row4-dropdown-arrow",
+   "kind": "image",
+   "name": "audio-row4-dropdown-arrow",
+   "source": {
+    "file": "assets/audio-row4-dropdown-arrow.png",
+    "generatedBy": "ref2ui/icon-library:tri-down",
+    "prompt": "weisses gefülltes Dreieck nach unten"
+   }
+  },
+  {
+   "id": "img-audio-row5-prev",
+   "kind": "image",
+   "name": "audio-row5-prev",
+   "source": {
+    "file": "assets/audio-row5-prev.png",
+    "generatedBy": "ref2ui/icon-library:chev-left",
+    "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
+   }
+  },
+  {
+   "id": "img-graphics-icon",
+   "kind": "image",
+   "name": "graphics-icon",
+   "source": {
+    "file": "assets/graphics-icon.png",
+    "generatedBy": "ref2ui/icon-library:monitor",
+    "prompt": "goldener Monitor mit Smartphone davor"
+   }
+  },
+  {
+   "id": "img-graphics-row1-prev",
+   "kind": "image",
+   "name": "graphics-row1-prev",
+   "source": {
+    "file": "assets/graphics-row1-prev.png",
+    "generatedBy": "ref2ui/icon-library:chev-left",
+    "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
+   }
+  },
+  {
+   "id": "img-graphics-row1-next",
+   "kind": "image",
+   "name": "graphics-row1-next",
+   "source": {
+    "file": "assets/graphics-row1-next.png",
+    "generatedBy": "ref2ui/icon-library:chev-right",
+    "prompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
+   }
+  },
+  {
+   "id": "img-graphics-row2-prev",
+   "kind": "image",
+   "name": "graphics-row2-prev",
+   "source": {
+    "file": "assets/graphics-row2-prev.png",
+    "generatedBy": "ref2ui/icon-library:chev-left",
+    "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
+   }
+  },
+  {
+   "id": "img-graphics-row2-next",
+   "kind": "image",
+   "name": "graphics-row2-next",
+   "source": {
+    "file": "assets/graphics-row2-next.png",
+    "generatedBy": "ref2ui/icon-library:chev-right",
+    "prompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
+   }
+  },
+  {
+   "id": "img-graphics-row3-prev",
+   "kind": "image",
+   "name": "graphics-row3-prev",
+   "source": {
+    "file": "assets/graphics-row3-prev.png",
+    "generatedBy": "ref2ui/icon-library:chev-left",
+    "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
+   }
+  },
+  {
+   "id": "img-graphics-row3-next",
+   "kind": "image",
+   "name": "graphics-row3-next",
+   "source": {
+    "file": "assets/graphics-row3-next.png",
+    "generatedBy": "ref2ui/icon-library:chev-right",
+    "prompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
+   }
+  },
+  {
+   "id": "img-graphics-row4-dropdown-arrow",
+   "kind": "image",
+   "name": "graphics-row4-dropdown-arrow",
+   "source": {
+    "file": "assets/graphics-row4-dropdown-arrow.png",
+    "generatedBy": "ref2ui/icon-library:tri-down",
+    "prompt": "weisses gefülltes Dreieck nach unten"
+   }
+  },
+  {
+   "id": "img-graphics-row5-prev",
+   "kind": "image",
+   "name": "graphics-row5-prev",
+   "source": {
+    "file": "assets/graphics-row5-prev.png",
+    "generatedBy": "ref2ui/icon-library:chev-left",
+    "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
+   }
+  },
+  {
+   "id": "img-scroll-up",
+   "kind": "image",
+   "name": "scroll-up",
+   "source": {
+    "file": "assets/scroll-up.png",
+    "generatedBy": "ref2ui/icon-library:diamond-up",
+    "prompt": "kleiner grauer Rautenpfeil nach oben"
+   }
+  },
+  {
+   "id": "img-scroll-down",
+   "kind": "image",
+   "name": "scroll-down",
+   "source": {
+    "file": "assets/scroll-down.png",
+    "generatedBy": "ref2ui/icon-library:diamond-down",
+    "prompt": "kleiner grauer Rautenpfeil nach unten"
+   }
+  },
+  {
+   "id": "img-footer-back-icon",
+   "kind": "image",
+   "name": "footer-back-icon",
+   "source": {
+    "file": "assets/footer-back-icon.png",
+    "generatedBy": "ref2ui/icon-library:return",
+    "prompt": "heller Rückkehr-Pfeil, Haken nach links"
+   }
+  },
+  {
+   "id": "img-footer-reset-icon",
+   "kind": "image",
+   "name": "footer-reset-icon",
+   "source": {
+    "file": "assets/footer-reset-icon.png",
+    "generatedBy": "ref2ui/icon-library:refresh",
+    "prompt": "heller Kreispfeil (Zurücksetzen)"
+   }
+  },
+  {
+   "id": "img-btn-close-icon",
+   "kind": "image",
+   "name": "btn-close-icon",
+   "source": {
+    "file": "assets/btn-close-icon.png",
+    "generatedBy": "ref2ui/icon-library:cross",
+    "prompt": "weisses X, dünne Striche"
+   }
+  },
+  {
+   "id": "img-btn-next-icon",
+   "kind": "image",
+   "name": "btn-next-icon",
+   "source": {
+    "file": "assets/btn-next-icon.png",
+    "generatedBy": "ref2ui/icon-library:dchev-right",
+    "prompt": "weisser Doppel-Winkelpfeil nach rechts"
+   }
+  },
+  {
+   "id": "img-btn-back-icon",
+   "kind": "image",
+   "name": "btn-back-icon",
+   "source": {
+    "file": "assets/btn-back-icon.png",
+    "generatedBy": "ref2ui/icon-library:arrow-left",
+    "prompt": "weisser Pfeil nach links"
+   }
+  }
+ ],
+ "root": {
+  "id": "ref-gui",
+  "className": "ScreenGui",
+  "name": "SettingsRefUI",
+  "properties": {
+   "ResetOnSpawn": false,
+   "ZIndexBehavior": {
+    "$type": "Enum",
+    "enum": "ZIndexBehavior",
+    "value": "Sibling"
+   },
+   "IgnoreGuiInset": true,
+   "ScreenInsets": {
+    "$type": "Enum",
+    "enum": "ScreenInsets",
+    "value": "None"
+   }
+  },
+  "children": [
+   {
+    "id": "background",
+    "name": "Background",
+    "className": "ImageLabel",
+    "properties": {
+     "Size": {
+      "$type": "UDim2",
+      "value": [
+       1,
+       0,
+       1,
+       0
+      ]
+     },
+     "BackgroundTransparency": 1,
+     "BorderSizePixel": 0,
+     "Image": {
+      "$type": "Content",
+      "asset": "img-background"
+     },
+     "ScaleType": {
+      "$type": "Enum",
+      "enum": "ScaleType",
+      "value": "Crop"
+     }
+    },
+    "attributes": {
+     "RuiSlot": "background"
+    }
+   },
+   {
+    "id": "stage-q-h95",
+    "className": "StyleQuery",
+    "name": "StageH95",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       100000,
+       1086
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       1.768,
+       100
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-w95",
+    "className": "StyleQuery",
+    "name": "StageW95",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       1920,
+       100000
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       0,
+       1.768
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-h90",
+    "className": "StyleQuery",
+    "name": "StageH90",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       100000,
+       1031
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       1.768,
+       100
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-w90",
+    "className": "StyleQuery",
+    "name": "StageW90",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       1824,
+       100000
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       0,
+       1.768
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-h85",
+    "className": "StyleQuery",
+    "name": "StageH85",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       100000,
+       977
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       1.768,
+       100
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-w85",
+    "className": "StyleQuery",
+    "name": "StageW85",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       1728,
+       100000
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       0,
+       1.768
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-h80",
+    "className": "StyleQuery",
+    "name": "StageH80",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       100000,
+       923
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       1.768,
+       100
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-w80",
+    "className": "StyleQuery",
+    "name": "StageW80",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       1632,
+       100000
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       0,
+       1.768
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-h75",
+    "className": "StyleQuery",
+    "name": "StageH75",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       100000,
+       868
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       1.768,
+       100
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-w75",
+    "className": "StyleQuery",
+    "name": "StageW75",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       1536,
+       100000
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       0,
+       1.768
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-h70",
+    "className": "StyleQuery",
+    "name": "StageH70",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       100000,
+       814
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       1.768,
+       100
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-w70",
+    "className": "StyleQuery",
+    "name": "StageW70",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       1440,
+       100000
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       0,
+       1.768
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-h65",
+    "className": "StyleQuery",
+    "name": "StageH65",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       100000,
+       760
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       1.768,
+       100
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-w65",
+    "className": "StyleQuery",
+    "name": "StageW65",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       1344,
+       100000
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       0,
+       1.768
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-h60",
+    "className": "StyleQuery",
+    "name": "StageH60",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       100000,
+       705
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       1.768,
+       100
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-w60",
+    "className": "StyleQuery",
+    "name": "StageW60",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       1248,
+       100000
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       0,
+       1.768
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-h55",
+    "className": "StyleQuery",
+    "name": "StageH55",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       100000,
+       651
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       1.768,
+       100
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-w55",
+    "className": "StyleQuery",
+    "name": "StageW55",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       1152,
+       100000
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       0,
+       1.768
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-h50",
+    "className": "StyleQuery",
+    "name": "StageH50",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       100000,
+       597
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       1.768,
+       100
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-w50",
+    "className": "StyleQuery",
+    "name": "StageW50",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       1056,
+       100000
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       0,
+       1.768
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-h45",
+    "className": "StyleQuery",
+    "name": "StageH45",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       100000,
+       543
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       1.768,
+       100
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-w45",
+    "className": "StyleQuery",
+    "name": "StageW45",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       960,
+       100000
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       0,
+       1.768
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-h40",
+    "className": "StyleQuery",
+    "name": "StageH40",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       100000,
+       488
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       1.768,
+       100
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-w40",
+    "className": "StyleQuery",
+    "name": "StageW40",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       864,
+       100000
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       0,
+       1.768
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-h35",
+    "className": "StyleQuery",
+    "name": "StageH35",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       100000,
+       434
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       1.768,
+       100
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-w35",
+    "className": "StyleQuery",
+    "name": "StageW35",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       768,
+       100000
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       0,
+       1.768
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-h30",
+    "className": "StyleQuery",
+    "name": "StageH30",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       100000,
+       380
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       1.768,
+       100
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage-q-w30",
+    "className": "StyleQuery",
+    "name": "StageW30",
+    "conditions": {
+     "MaxSize": {
+      "$type": "Vector2",
+      "value": [
+       672,
+       100000
+      ]
+     },
+     "AspectRatioRange": {
+      "$type": "NumberRange",
+      "value": [
+       0,
+       1.768
+      ]
+     }
+    }
+   },
+   {
+    "id": "stage",
+    "name": "Stage",
+    "className": "Frame",
+    "properties": {
+     "AnchorPoint": {
+      "$type": "Vector2",
+      "value": [
+       0.5,
+       0.5
+      ]
+     },
+     "Position": {
+      "$type": "UDim2",
+      "value": [
+       0.5,
+       0,
+       0.5,
+       0
+      ]
+     },
+     "Size": {
+      "$type": "UDim2",
+      "value": [
+       0,
+       1920,
+       0,
+       1086
+      ]
+     },
+     "BackgroundTransparency": 1,
+     "BorderSizePixel": 0,
+     "ZIndex": 2
+    },
+    "children": [
+     {
+      "id": "stage-scale",
+      "name": "StageScale",
+      "className": "UIScale"
+     },
+     {
+      "id": "fx-graphics-row2",
+      "name": "FxGraphicsRow2",
+      "className": "ImageLabel",
+      "properties": {
+       "Position": {
+        "$type": "UDim2",
+        "value": [
+         0,
+         461,
+         0,
+         665
+        ]
+       },
+       "Size": {
+        "$type": "UDim2",
+        "value": [
+         0,
+         985,
+         0,
+         82
+        ]
+       },
+       "BackgroundTransparency": 1,
+       "BorderSizePixel": 0,
+       "ZIndex": 1,
+       "Image": {
+        "$type": "Content",
+        "asset": "img-fx-graphics-row2"
+       },
+       "ScaleType": {
+        "$type": "Enum",
+        "enum": "ScaleType",
+        "value": "Slice"
+       },
+       "SliceCenter": {
+        "$type": "Rect",
+        "value": [
+         21,
+         21,
+         23,
+         23
+        ]
+       }
+      },
+      "attributes": {
+       "RuiEffect": "glow",
+       "RuiSigma": 5.19
+      }
+     },
+     {
+      "id": "header",
+      "name": "Header",
+      "className": "Frame",
+      "properties": {
+       "Position": {
+        "$type": "UDim2",
+        "value": [
+         0.0,
+         0,
+         0.0,
+         40
+        ]
+       },
+       "Size": {
+        "$type": "UDim2",
+        "value": [
+         0.0,
+         1117,
+         0.0,
+         101
+        ]
+       },
+       "BorderSizePixel": 0,
+       "ZIndex": 3,
+       "BackgroundTransparency": 1
+      },
+      "children": [
+       {
+        "id": "header-band",
+        "name": "HeaderBand",
+        "className": "ImageLabel",
+        "attributes": {
+         "RuiSlot": "decor",
+         "RuiSlotPrompt": "dunkler, fast schwarzer Pinselstrich, waagrecht, nach rechts ausfransend"
+        },
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           282,
+           0.0,
+           28
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           564,
+           0.0,
+           58
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 2,
+         "BackgroundTransparency": 1,
+         "Image": {
+          "$type": "Content",
+          "asset": "img-header-band"
+         }
+        },
+        "children": []
+       },
+       {
+        "id": "header-line-top",
+        "name": "HeaderLineTop",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           8,
+           0.0,
+           2
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           587,
+           0.0,
+           14
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 3,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#392E22"
+         },
+         "BackgroundTransparency": 0.6
+        },
+        "children": []
+       },
+       {
+        "id": "header-line-low",
+        "name": "HeaderLineLow",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           201,
+           0.0,
+           89
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           371,
+           0.0,
+           9
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 4,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#4B3F30"
+         },
+         "BackgroundTransparency": 0.6
+        },
+        "children": []
+       },
+       {
+        "id": "header-line-right",
+        "name": "HeaderLineRight",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           840,
+           0.0,
+           67
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           316,
+           0.0,
+           11
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 5,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#3C362E"
+         },
+         "BackgroundTransparency": 0.6
+        },
+        "children": []
+       },
+       {
+        "id": "title-initial",
+        "name": "TitleInitial",
+        "className": "TextLabel",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           73,
+           0.0,
+           14
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           45,
+           0.0,
+           72
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 6,
+         "BackgroundTransparency": 1,
+         "Text": "S",
+         "FontFace": {
+          "$type": "Font",
+          "family": "rbxasset://fonts/families/Merriweather.json",
+          "weight": "Bold"
+         },
+         "TextSize": 59.0,
+         "TextColor3": {
+          "$type": "Color3",
+          "value": "#E09F44"
+         },
+         "TextXAlignment": {
+          "$type": "Enum",
+          "enum": "TextXAlignment",
+          "value": "Left"
+         },
+         "TextYAlignment": {
+          "$type": "Enum",
+          "enum": "TextYAlignment",
+          "value": "Center"
+         }
+        },
+        "children": []
+       },
+       {
+        "id": "title",
+        "name": "Title",
+        "className": "TextLabel",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           107,
+           0.0,
+           28
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           185,
+           0.0,
+           56
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 7,
+         "BackgroundTransparency": 1,
+         "Text": "ETTINGS",
+         "FontFace": {
+          "$type": "Font",
+          "family": "rbxasset://fonts/families/Merriweather.json",
+          "weight": "Bold"
+         },
+         "TextSize": 43.0,
+         "TextColor3": {
+          "$type": "Color3",
+          "value": "#ADABAA"
+         },
+         "TextXAlignment": {
+          "$type": "Enum",
+          "enum": "TextXAlignment",
+          "value": "Left"
+         },
+         "TextYAlignment": {
+          "$type": "Enum",
+          "enum": "TextYAlignment",
+          "value": "Center"
+         }
+        },
+        "children": []
+       },
+       {
+        "id": "subtitle",
+        "name": "Subtitle",
+        "className": "TextLabel",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           75,
+           0.0,
+           72
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           94,
+           0.0,
+           19
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 8,
+         "BackgroundTransparency": 1,
+         "Text": "MAIN MENU",
+         "FontFace": {
+          "$type": "Font",
+          "family": "rbxasset://fonts/families/Merriweather.json",
+          "weight": "Bold"
+         },
+         "TextSize": 14.0,
+         "TextColor3": {
+          "$type": "Color3",
+          "value": "#ABABAC"
+         },
+         "TextXAlignment": {
+          "$type": "Enum",
+          "enum": "TextXAlignment",
+          "value": "Left"
+         },
+         "TextYAlignment": {
+          "$type": "Enum",
+          "enum": "TextYAlignment",
+          "value": "Center"
+         }
+        },
+        "children": []
+       }
+      ]
+     },
+     {
+      "id": "tabs",
+      "name": "Tabs",
+      "className": "Frame",
+      "properties": {
+       "Position": {
+        "$type": "UDim2",
+        "value": [
+         0.0,
+         438,
+         0.0,
+         166
+        ]
+       },
+       "Size": {
+        "$type": "UDim2",
+        "value": [
+         0.0,
+         1052,
+         0.0,
+         96
+        ]
+       },
+       "BorderSizePixel": 0,
+       "ZIndex": 4,
+       "BackgroundTransparency": 1
+      },
+      "children": [
+       {
+        "id": "tab1",
+        "name": "Tab1",
+        "className": "ImageLabel",
+        "attributes": {
+         "RuiSlot": "decor",
+         "RuiSlotPrompt": "inaktiver Reiter: dunkle, fast schwarze Steintextur mit abgeschrägten Ecken und schwachem eingeprägtem Rautenemblem rechts"
+        },
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           0,
+           0.0,
+           3
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           252,
+           0.0,
+           91
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 2,
+         "BackgroundTransparency": 1,
+         "Image": {
+          "$type": "Content",
+          "asset": "img-tab1"
+         }
+        },
+        "children": []
+       },
+       {
+        "id": "tab2",
+        "name": "Tab2",
+        "className": "ImageLabel",
+        "attributes": {
+         "RuiSlot": "decor",
+         "RuiSlotPrompt": "inaktiver Reiter: dunkle, fast schwarze Steintextur mit abgeschrägten Ecken und schwachem eingeprägtem Rautenemblem rechts"
+        },
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           258,
+           0.0,
+           3
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           252,
+           0.0,
+           91
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 3,
+         "BackgroundTransparency": 1,
+         "Image": {
+          "$type": "Content",
+          "asset": "img-tab2"
+         }
+        },
+        "children": []
+       },
+       {
+        "id": "tab4",
+        "name": "Tab4",
+        "className": "ImageLabel",
+        "attributes": {
+         "RuiSlot": "decor",
+         "RuiSlotPrompt": "inaktiver Reiter: dunkle, fast schwarze Steintextur mit abgeschrägten Ecken und schwachem eingeprägtem Rautenemblem rechts"
+        },
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           805,
+           0.0,
+           3
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           247,
+           0.0,
+           91
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 4,
+         "BackgroundTransparency": 1,
+         "Image": {
+          "$type": "Content",
+          "asset": "img-tab4"
+         }
+        },
+        "children": []
+       },
+       {
+        "id": "tab3",
+        "name": "Tab3",
+        "className": "ImageLabel",
+        "attributes": {
+         "RuiSlot": "decor",
+         "RuiSlotPrompt": "aktiver Reiter: helle silbrig-weisse Wolken-/Marmortextur, rechteckig mit kleiner Kerbe oben und unten in der Mitte, Ränder leicht ausgefranst"
+        },
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           533,
+           0.0,
+           0
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           249,
+           0.0,
+           96
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 5,
+         "BackgroundTransparency": 1,
+         "Image": {
+          "$type": "Content",
+          "asset": "img-tab3"
+         }
+        },
+        "children": []
+       },
+       {
+        "id": "tab1-label",
+        "name": "Tab1Label",
+        "className": "TextLabel",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           44,
+           0.0,
+           35
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           163,
+           0.0,
+           29
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 6,
+         "BackgroundTransparency": 1,
+         "Text": "Current Mission",
+         "FontFace": {
+          "$type": "Font",
+          "family": "rbxasset://fonts/families/RobotoCondensed.json",
+          "weight": "Bold",
+          "style": "Italic"
+         },
+         "TextSize": 25.0,
+         "TextColor3": {
+          "$type": "Color3",
+          "value": "#BDBBBA"
+         },
+         "TextXAlignment": {
+          "$type": "Enum",
+          "enum": "TextXAlignment",
+          "value": "Center"
+         },
+         "TextYAlignment": {
+          "$type": "Enum",
+          "enum": "TextYAlignment",
+          "value": "Center"
+         }
+        },
+        "children": []
+       },
+       {
+        "id": "tab2-label",
+        "name": "Tab2Label",
+        "className": "TextLabel",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           298,
+           0.0,
+           34
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           163,
+           0.0,
+           29
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 7,
+         "BackgroundTransparency": 1,
+         "Text": "Current Mission",
+         "FontFace": {
+          "$type": "Font",
+          "family": "rbxasset://fonts/families/RobotoCondensed.json",
+          "weight": "Bold",
+          "style": "Italic"
+         },
+         "TextSize": 25.0,
+         "TextColor3": {
+          "$type": "Color3",
+          "value": "#BDBBBA"
+         },
+         "TextXAlignment": {
+          "$type": "Enum",
+          "enum": "TextXAlignment",
+          "value": "Center"
+         },
+         "TextYAlignment": {
+          "$type": "Enum",
+          "enum": "TextYAlignment",
+          "value": "Center"
+         }
+        },
+        "children": []
+       },
+       {
+        "id": "tab3-label",
+        "name": "Tab3Label",
+        "className": "TextLabel",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           573,
+           0.0,
+           30
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           168,
+           0.0,
+           39
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 8,
+         "BackgroundTransparency": 1,
+         "Text": "Current Mission",
+         "FontFace": {
+          "$type": "Font",
+          "family": "rbxasset://fonts/families/RobotoCondensed.json",
+          "weight": "Bold",
+          "style": "Italic"
+         },
+         "TextSize": 29.0,
+         "TextColor3": {
+          "$type": "Color3",
+          "value": "#373636"
+         },
+         "TextXAlignment": {
+          "$type": "Enum",
+          "enum": "TextXAlignment",
+          "value": "Center"
+         },
+         "TextYAlignment": {
+          "$type": "Enum",
+          "enum": "TextYAlignment",
+          "value": "Center"
+         }
+        },
+        "children": []
+       },
+       {
+        "id": "tab4-label",
+        "name": "Tab4Label",
+        "className": "TextLabel",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           845,
+           0.0,
+           35
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           164,
+           0.0,
+           29
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 9,
+         "BackgroundTransparency": 1,
+         "Text": "Current Mission",
+         "FontFace": {
+          "$type": "Font",
+          "family": "rbxasset://fonts/families/RobotoCondensed.json",
+          "weight": "Bold",
+          "style": "Italic"
+         },
+         "TextSize": 25.0,
+         "TextColor3": {
+          "$type": "Color3",
+          "value": "#C7C6C4"
+         },
+         "TextXAlignment": {
+          "$type": "Enum",
+          "enum": "TextXAlignment",
+          "value": "Center"
+         },
+         "TextYAlignment": {
+          "$type": "Enum",
+          "enum": "TextYAlignment",
+          "value": "Center"
+         }
+        },
+        "children": []
+       }
+      ]
+     },
+     {
+      "id": "content",
+      "name": "Content",
+      "className": "Frame",
+      "properties": {
+       "Position": {
+        "$type": "UDim2",
+        "value": [
+         0.0,
+         437,
+         0.0,
+         262
+        ]
+       },
+       "Size": {
+        "$type": "UDim2",
+        "value": [
+         0.0,
+         1056,
+         0.0,
+         680
+        ]
+       },
+       "BorderSizePixel": 0,
+       "ZIndex": 5,
+       "BackgroundColor3": {
+        "$type": "Color3",
+        "value": "#12100D"
+       },
+       "BackgroundTransparency": 0.1
+      },
+      "children": [
+       {
+        "id": "audio-icon",
+        "name": "AudioIcon",
+        "className": "ImageLabel",
+        "attributes": {
+         "RuiSlot": "icon",
+         "RuiSlotPrompt": "goldener Lautsprecher mit Schallwellen"
+        },
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           39,
+           0.0,
+           29
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           30,
+           0.0,
+           22
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 2,
+         "BackgroundTransparency": 1,
+         "Image": {
+          "$type": "Content",
+          "asset": "img-audio-icon"
+         }
+        },
+        "children": []
+       },
+       {
+        "id": "audio-title",
+        "name": "AudioTitle",
+        "className": "TextLabel",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           75,
+           0.0,
+           24
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           192,
+           0.0,
+           32
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 3,
+         "BackgroundTransparency": 1,
+         "Text": "Audio Volumes",
+         "FontFace": {
+          "$type": "Font",
+          "family": "rbxasset://fonts/families/Merriweather.json",
+          "weight": "Bold"
+         },
+         "TextSize": 26.0,
+         "TextColor3": {
+          "$type": "Color3",
+          "value": "#C49869"
+         },
+         "TextXAlignment": {
+          "$type": "Enum",
+          "enum": "TextXAlignment",
+          "value": "Left"
+         },
+         "TextYAlignment": {
+          "$type": "Enum",
+          "enum": "TextYAlignment",
+          "value": "Center"
+         }
+        },
+        "children": []
+       },
+       {
+        "id": "audio-line",
+        "name": "AudioLine",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           42,
+           0.0,
+           50
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           964,
+           0.0,
+           10
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 4,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#1A1815"
+         },
+         "BackgroundTransparency": 0.15
+        },
+        "children": []
+       },
+       {
+        "id": "audio-row1",
+        "name": "AudioRow1",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           39,
+           0.0,
+           67
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           975,
+           0.0,
+           37
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 5,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#11110F"
+         },
+         "BackgroundTransparency": 0.0
+        },
+        "children": [
+         {
+          "id": "audio-row1-label",
+          "name": "AudioRow1Label",
+          "className": "TextLabel",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             28,
+             0.0,
+             10
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             140,
+             0.0,
+             24
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 2,
+           "BackgroundTransparency": 1,
+           "Text": "Speaker Volume",
+           "FontFace": {
+            "$type": "Font",
+            "family": "rbxasset://fonts/families/Merriweather.json",
+            "weight": "Bold"
+           },
+           "TextSize": 18.0,
+           "TextColor3": {
+            "$type": "Color3",
+            "value": "#A5A5A4"
+           },
+           "TextXAlignment": {
+            "$type": "Enum",
+            "enum": "TextXAlignment",
+            "value": "Left"
+           },
+           "TextYAlignment": {
+            "$type": "Enum",
+            "enum": "TextYAlignment",
+            "value": "Center"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "audio-row1-prev",
+          "name": "AudioRow1Prev",
+          "className": "ImageLabel",
+          "attributes": {
+           "RuiSlot": "icon",
+           "RuiSlotPrompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
+          },
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             465,
+             0.0,
+             9
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             16,
+             0.0,
+             22
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 3,
+           "BackgroundTransparency": 1,
+           "Image": {
+            "$type": "Content",
+            "asset": "img-audio-row1-prev"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "audio-row1-value",
+          "name": "AudioRow1Value",
+          "className": "TextLabel",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             603,
+             0.0,
+             9
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             196,
+             0.0,
+             24
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 4,
+           "BackgroundTransparency": 1,
+           "Text": "Macbook Pro Speakers",
+           "FontFace": {
+            "$type": "Font",
+            "family": "rbxasset://fonts/families/RobotoCondensed.json",
+            "weight": "Bold",
+            "style": "Italic"
+           },
+           "TextSize": 21.0,
+           "TextColor3": {
+            "$type": "Color3",
+            "value": "#CFCFCF"
+           },
+           "TextXAlignment": {
+            "$type": "Enum",
+            "enum": "TextXAlignment",
+            "value": "Center"
+           },
+           "TextYAlignment": {
+            "$type": "Enum",
+            "enum": "TextYAlignment",
+            "value": "Center"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "audio-row1-next",
+          "name": "AudioRow1Next",
+          "className": "ImageLabel",
+          "attributes": {
+           "RuiSlot": "icon",
+           "RuiSlotPrompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
+          },
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             890,
+             0.0,
+             9
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             16,
+             0.0,
+             22
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 5,
+           "BackgroundTransparency": 1,
+           "Image": {
+            "$type": "Content",
+            "asset": "img-audio-row1-next"
+           }
+          },
+          "children": []
+         }
+        ]
+       },
+       {
+        "id": "audio-row2",
+        "name": "AudioRow2",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           40,
+           0.0,
+           117
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           953,
+           0.0,
+           46
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 6,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#0E0D0B"
+         },
+         "BackgroundTransparency": 0.55
+        },
+        "children": [
+         {
+          "id": "audio-row2-corner",
+          "className": "UICorner",
+          "properties": {
+           "CornerRadius": {
+            "$type": "UDim",
+            "value": [
+             0,
+             2
+            ]
+           }
+          },
+          "name": "Corner"
+         },
+         {
+          "id": "audio-row2-stroke",
+          "className": "UIStroke",
+          "properties": {
+           "ApplyStrokeMode": {
+            "$type": "Enum",
+            "enum": "ApplyStrokeMode",
+            "value": "Border"
+           },
+           "Color": {
+            "$type": "Color3",
+            "value": "#4D463B"
+           },
+           "Thickness": 2.0,
+           "BorderStrokePosition": {
+            "$type": "Enum",
+            "enum": "BorderStrokePosition",
+            "value": "Inner"
+           }
+          },
+          "name": "Stroke"
+         },
+         {
+          "id": "audio-row2-label",
+          "name": "AudioRow2Label",
+          "className": "TextLabel",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             27,
+             0.0,
+             12
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             140,
+             0.0,
+             24
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 2,
+           "BackgroundTransparency": 1,
+           "Text": "Speaker Volume",
+           "FontFace": {
+            "$type": "Font",
+            "family": "rbxasset://fonts/families/Merriweather.json",
+            "weight": "Bold"
+           },
+           "TextSize": 18.0,
+           "TextColor3": {
+            "$type": "Color3",
+            "value": "#C3C1BF"
+           },
+           "TextXAlignment": {
+            "$type": "Enum",
+            "enum": "TextXAlignment",
+            "value": "Left"
+           },
+           "TextYAlignment": {
+            "$type": "Enum",
+            "enum": "TextYAlignment",
+            "value": "Center"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "audio-row2-prev",
+          "name": "AudioRow2Prev",
+          "className": "ImageLabel",
+          "attributes": {
+           "RuiSlot": "icon",
+           "RuiSlotPrompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
+          },
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             502,
+             0.0,
+             11
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             16,
+             0.0,
+             22
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 3,
+           "BackgroundTransparency": 1,
+           "Image": {
+            "$type": "Content",
+            "asset": "img-audio-row2-prev"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "audio-row2-value",
+          "name": "AudioRow2Value",
+          "className": "TextLabel",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             532,
+             0.0,
+             13
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             38,
+             0.0,
+             21
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 4,
+           "BackgroundTransparency": 1,
+           "Text": "100",
+           "FontFace": {
+            "$type": "Font",
+            "family": "rbxasset://fonts/families/Merriweather.json",
+            "weight": "Bold"
+           },
+           "TextSize": 17.0,
+           "TextColor3": {
+            "$type": "Color3",
+            "value": "#A4A4A4"
+           },
+           "TextXAlignment": {
+            "$type": "Enum",
+            "enum": "TextXAlignment",
+            "value": "Center"
+           },
+           "TextYAlignment": {
+            "$type": "Enum",
+            "enum": "TextYAlignment",
+            "value": "Center"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "audio-row2-bar",
+          "name": "AudioRow2Bar",
+          "className": "Frame",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             585,
+             0.0,
+             15
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             185,
+             0.0,
+             14
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 5,
+           "BackgroundColor3": {
+            "$type": "Color3",
+            "value": "#353535"
+           },
+           "BackgroundTransparency": 0
+          },
+          "children": [
+           {
+            "id": "audio-row2-bar-fill",
+            "name": "Fill",
+            "className": "Frame",
+            "properties": {
+             "Size": {
+              "$type": "UDim2",
+              "value": [
+               0.643,
+               0,
+               1,
+               0
+              ]
+             },
+             "BackgroundColor3": {
+              "$type": "Color3",
+              "value": "#B07E47"
+             },
+             "BorderSizePixel": 0
+            },
+            "children": []
+           }
+          ]
+         },
+         {
+          "id": "audio-row2-next",
+          "name": "AudioRow2Next",
+          "className": "ImageLabel",
+          "attributes": {
+           "RuiSlot": "icon",
+           "RuiSlotPrompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
+          },
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             795,
+             0.0,
+             11
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             16,
+             0.0,
+             22
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 6,
+           "BackgroundTransparency": 1,
+           "Image": {
+            "$type": "Content",
+            "asset": "img-audio-row2-next"
+           }
+          },
+          "children": []
+         }
+        ]
+       },
+       {
+        "id": "audio-row3",
+        "name": "AudioRow3",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           39,
+           0.0,
+           176
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           947,
+           0.0,
+           38
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 7,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#121210"
+         },
+         "BackgroundTransparency": 0.25
+        },
+        "children": [
+         {
+          "id": "audio-row3-label",
+          "name": "AudioRow3Label",
+          "className": "TextLabel",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             28,
+             0.0,
+             7
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             140,
+             0.0,
+             24
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 2,
+           "BackgroundTransparency": 1,
+           "Text": "Speaker Volume",
+           "FontFace": {
+            "$type": "Font",
+            "family": "rbxasset://fonts/families/Merriweather.json",
+            "weight": "Bold"
+           },
+           "TextSize": 18.0,
+           "TextColor3": {
+            "$type": "Color3",
+            "value": "#9C9C9C"
+           },
+           "TextXAlignment": {
+            "$type": "Enum",
+            "enum": "TextXAlignment",
+            "value": "Left"
+           },
+           "TextYAlignment": {
+            "$type": "Enum",
+            "enum": "TextYAlignment",
+            "value": "Center"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "audio-row3-prev",
+          "name": "AudioRow3Prev",
+          "className": "ImageLabel",
+          "attributes": {
+           "RuiSlot": "icon",
+           "RuiSlotPrompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
+          },
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             503,
+             0.0,
+             6
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             16,
+             0.0,
+             22
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 3,
+           "BackgroundTransparency": 1,
+           "Image": {
+            "$type": "Content",
+            "asset": "img-audio-row3-prev"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "audio-row3-value",
+          "name": "AudioRow3Value",
+          "className": "TextLabel",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             533,
+             0.0,
+             7
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             38,
+             0.0,
+             21
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 4,
+           "BackgroundTransparency": 1,
+           "Text": "100",
+           "FontFace": {
+            "$type": "Font",
+            "family": "rbxasset://fonts/families/Merriweather.json",
+            "weight": "Bold"
+           },
+           "TextSize": 17.0,
+           "TextColor3": {
+            "$type": "Color3",
+            "value": "#B0B0B0"
+           },
+           "TextXAlignment": {
+            "$type": "Enum",
+            "enum": "TextXAlignment",
+            "value": "Center"
+           },
+           "TextYAlignment": {
+            "$type": "Enum",
+            "enum": "TextYAlignment",
+            "value": "Center"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "audio-row3-bar",
+          "name": "AudioRow3Bar",
+          "className": "Frame",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             587,
+             0.0,
+             12
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             188,
+             0.0,
+             12
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 5,
+           "BackgroundColor3": {
+            "$type": "Color3",
+            "value": "#383837"
+           },
+           "BackgroundTransparency": 0
+          },
+          "children": [
+           {
+            "id": "audio-row3-bar-fill",
+            "name": "Fill",
+            "className": "Frame",
+            "properties": {
+             "Size": {
+              "$type": "UDim2",
+              "value": [
+               0.623,
+               0,
+               1,
+               0
+              ]
+             },
+             "BackgroundColor3": {
+              "$type": "Color3",
+              "value": "#B27E43"
+             },
+             "BorderSizePixel": 0
+            },
+            "children": []
+           }
+          ]
+         },
+         {
+          "id": "audio-row3-next",
+          "name": "AudioRow3Next",
+          "className": "ImageLabel",
+          "attributes": {
+           "RuiSlot": "icon",
+           "RuiSlotPrompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
+          },
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             796,
+             0.0,
+             6
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             16,
+             0.0,
+             22
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 6,
+           "BackgroundTransparency": 1,
+           "Image": {
+            "$type": "Content",
+            "asset": "img-audio-row3-next"
+           }
+          },
+          "children": []
+         }
+        ]
+       },
+       {
+        "id": "audio-row4",
+        "name": "AudioRow4",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           39,
+           0.0,
+           222
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           974,
+           0.0,
+           48
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 8,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#10100E"
+         },
+         "BackgroundTransparency": 0.0
+        },
+        "children": [
+         {
+          "id": "audio-row4-corner",
+          "className": "UICorner",
+          "properties": {
+           "CornerRadius": {
+            "$type": "UDim",
+            "value": [
+             0,
+             4
+            ]
+           }
+          },
+          "name": "Corner"
+         },
+         {
+          "id": "audio-row4-label",
+          "name": "AudioRow4Label",
+          "className": "TextLabel",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             28,
+             0.0,
+             12
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             140,
+             0.0,
+             24
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 2,
+           "BackgroundTransparency": 1,
+           "Text": "Speaker Volume",
+           "FontFace": {
+            "$type": "Font",
+            "family": "rbxasset://fonts/families/Merriweather.json",
+            "weight": "Bold"
+           },
+           "TextSize": 18.0,
+           "TextColor3": {
+            "$type": "Color3",
+            "value": "#C0C0BF"
+           },
+           "TextXAlignment": {
+            "$type": "Enum",
+            "enum": "TextXAlignment",
+            "value": "Left"
+           },
+           "TextYAlignment": {
+            "$type": "Enum",
+            "enum": "TextYAlignment",
+            "value": "Center"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "audio-row4-value",
+          "name": "AudioRow4Value",
+          "className": "TextLabel",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             621,
+             0.0,
+             14
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             37,
+             0.0,
+             21
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 3,
+           "BackgroundTransparency": 1,
+           "Text": "100",
+           "FontFace": {
+            "$type": "Font",
+            "family": "rbxasset://fonts/families/Merriweather.json",
+            "weight": "Bold"
+           },
+           "TextSize": 17.0,
+           "TextColor3": {
+            "$type": "Color3",
+            "value": "#A8A8A8"
+           },
+           "TextXAlignment": {
+            "$type": "Enum",
+            "enum": "TextXAlignment",
+            "value": "Right"
+           },
+           "TextYAlignment": {
+            "$type": "Enum",
+            "enum": "TextYAlignment",
+            "value": "Center"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "audio-row4-dropdown",
+          "name": "AudioRow4Dropdown",
+          "className": "Frame",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             670,
+             0.0,
+             12
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             250,
+             0.0,
+             24
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 4,
+           "BackgroundColor3": {
+            "$type": "Color3",
+            "value": "#0B0B0B"
+           },
+           "BackgroundTransparency": 0.0
+          },
+          "children": [
+           {
+            "id": "audio-row4-dropdown-corner",
+            "className": "UICorner",
+            "properties": {
+             "CornerRadius": {
+              "$type": "UDim",
+              "value": [
+               0,
+               22
+              ]
+             }
+            },
+            "name": "Corner"
+           },
+           {
+            "id": "audio-row4-dropdown-text",
+            "name": "AudioRow4DropdownText",
+            "className": "TextLabel",
+            "properties": {
+             "Position": {
+              "$type": "UDim2",
+              "value": [
+               0.0,
+               15,
+               0.0,
+               5
+              ]
+             },
+             "Size": {
+              "$type": "UDim2",
+              "value": [
+               0.0,
+               57,
+               0.0,
+               15
+              ]
+             },
+             "BorderSizePixel": 0,
+             "ZIndex": 2,
+             "BackgroundTransparency": 1,
+             "Text": "Medium",
+             "FontFace": {
+              "$type": "Font",
+              "family": "rbxasset://fonts/families/Arimo.json",
+              "weight": "Bold"
+             },
+             "TextSize": 13.0,
+             "TextColor3": {
+              "$type": "Color3",
+              "value": "#BFBFBF"
+             },
+             "TextXAlignment": {
+              "$type": "Enum",
+              "enum": "TextXAlignment",
+              "value": "Left"
+             },
+             "TextYAlignment": {
+              "$type": "Enum",
+              "enum": "TextYAlignment",
+              "value": "Center"
+             }
+            },
+            "children": []
+           },
+           {
+            "id": "audio-row4-dropdown-arrow",
+            "name": "AudioRow4DropdownArrow",
+            "className": "ImageLabel",
+            "attributes": {
+             "RuiSlot": "icon",
+             "RuiSlotPrompt": "weisses gefülltes Dreieck nach unten"
+            },
+            "properties": {
+             "Position": {
+              "$type": "UDim2",
+              "value": [
+               0.0,
+               202,
+               0.0,
+               5
+              ]
+             },
+             "Size": {
+              "$type": "UDim2",
+              "value": [
+               0.0,
+               16,
+               0.0,
+               14
+              ]
+             },
+             "BorderSizePixel": 0,
+             "ZIndex": 3,
+             "BackgroundTransparency": 1,
+             "Image": {
+              "$type": "Content",
+              "asset": "img-audio-row4-dropdown-arrow"
+             }
+            },
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "id": "audio-row5",
+        "name": "AudioRow5",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           39,
+           0.0,
+           275
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           952,
+           0.0,
+           51
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 9,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#111110"
+         },
+         "BackgroundTransparency": 0.0
+        },
+        "children": [
+         {
+          "id": "audio-row5-label",
+          "name": "AudioRow5Label",
+          "className": "TextLabel",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             34,
+             0.0,
+             11
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             140,
+             0.0,
+             24
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 2,
+           "BackgroundTransparency": 1,
+           "Text": "Speaker Volume",
+           "FontFace": {
+            "$type": "Font",
+            "family": "rbxasset://fonts/families/Merriweather.json",
+            "weight": "Bold"
+           },
+           "TextSize": 18.0,
+           "TextColor3": {
+            "$type": "Color3",
+            "value": "#BFBFBE"
+           },
+           "TextXAlignment": {
+            "$type": "Enum",
+            "enum": "TextXAlignment",
+            "value": "Left"
+           },
+           "TextYAlignment": {
+            "$type": "Enum",
+            "enum": "TextYAlignment",
+            "value": "Center"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "audio-row5-prev",
+          "name": "AudioRow5Prev",
+          "className": "ImageLabel",
+          "attributes": {
+           "RuiSlot": "icon",
+           "RuiSlotPrompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
+          },
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             503,
+             0.0,
+             10
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             16,
+             0.0,
+             22
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 3,
+           "BackgroundTransparency": 1,
+           "Image": {
+            "$type": "Content",
+            "asset": "img-audio-row5-prev"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "audio-row5-value",
+          "name": "AudioRow5Value",
+          "className": "TextLabel",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             533,
+             0.0,
+             12
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             38,
+             0.0,
+             21
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 4,
+           "BackgroundTransparency": 1,
+           "Text": "100",
+           "FontFace": {
+            "$type": "Font",
+            "family": "rbxasset://fonts/families/Merriweather.json",
+            "weight": "Bold"
+           },
+           "TextSize": 17.0,
+           "TextColor3": {
+            "$type": "Color3",
+            "value": "#B8B9B6"
+           },
+           "TextXAlignment": {
+            "$type": "Enum",
+            "enum": "TextXAlignment",
+            "value": "Center"
+           },
+           "TextYAlignment": {
+            "$type": "Enum",
+            "enum": "TextYAlignment",
+            "value": "Center"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "audio-row5-switch",
+          "name": "AudioRow5Switch",
+          "className": "Frame",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             590,
+             0.0,
+             11
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             64,
+             0.0,
+             21
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 5,
+           "BackgroundColor3": {
+            "$type": "Color3",
+            "value": "#FFFFFF"
+           },
+           "BackgroundTransparency": 0.0
+          },
+          "children": [
+           {
+            "id": "audio-row5-switch-grad",
+            "className": "UIGradient",
+            "properties": {
+             "Color": {
+              "$type": "ColorSequence",
+              "keypoints": [
+               {
+                "time": 0,
+                "color": "#1A1B19"
+               },
+               {
+                "time": 1,
+                "color": "#322D24"
+               }
+              ]
+             },
+             "Rotation": 90
+            },
+            "name": "Gradient"
+           },
+           {
+            "id": "audio-row5-switch-knob",
+            "name": "AudioRow5SwitchKnob",
+            "className": "Frame",
+            "properties": {
+             "Position": {
+              "$type": "UDim2",
+              "value": [
+               0.0,
+               0,
+               0.0,
+               0
+              ]
+             },
+             "Size": {
+              "$type": "UDim2",
+              "value": [
+               0.0,
+               16,
+               0.0,
+               19
+              ]
+             },
+             "BorderSizePixel": 0,
+             "ZIndex": 2,
+             "BackgroundColor3": {
+              "$type": "Color3",
+              "value": "#FFFFFF"
+             },
+             "BackgroundTransparency": 0.0
+            },
+            "children": [
+             {
+              "id": "audio-row5-switch-knob-stroke",
+              "className": "UIStroke",
+              "properties": {
+               "ApplyStrokeMode": {
+                "$type": "Enum",
+                "enum": "ApplyStrokeMode",
+                "value": "Border"
+               },
+               "Color": {
+                "$type": "Color3",
+                "value": "#575654"
+               },
+               "Thickness": 2.0,
+               "BorderStrokePosition": {
+                "$type": "Enum",
+                "enum": "BorderStrokePosition",
+                "value": "Inner"
+               }
+              },
+              "name": "Stroke"
+             },
+             {
+              "id": "audio-row5-switch-knob-grad",
+              "className": "UIGradient",
+              "properties": {
+               "Color": {
+                "$type": "ColorSequence",
+                "keypoints": [
+                 {
+                  "time": 0,
+                  "color": "#C9C9CA"
+                 },
+                 {
+                  "time": 1,
+                  "color": "#B7B6B5"
+                 }
+                ]
+               },
+               "Rotation": 90
+              },
+              "name": "Gradient"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "id": "graphics-icon",
+        "name": "GraphicsIcon",
+        "className": "ImageLabel",
+        "attributes": {
+         "RuiSlot": "icon",
+         "RuiSlotPrompt": "goldener Monitor mit Smartphone davor"
+        },
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           39,
+           0.0,
+           332
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           30,
+           0.0,
+           22
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 10,
+         "BackgroundTransparency": 1,
+         "Image": {
+          "$type": "Content",
+          "asset": "img-graphics-icon"
+         }
+        },
+        "children": []
+       },
+       {
+        "id": "graphics-title",
+        "name": "GraphicsTitle",
+        "className": "TextLabel",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           75,
+           0.0,
+           328
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           115,
+           0.0,
+           30
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 11,
+         "BackgroundTransparency": 1,
+         "Text": "Graphics",
+         "FontFace": {
+          "$type": "Font",
+          "family": "rbxasset://fonts/families/Merriweather.json",
+          "weight": "Bold"
+         },
+         "TextSize": 25.0,
+         "TextColor3": {
+          "$type": "Color3",
+          "value": "#C29968"
+         },
+         "TextXAlignment": {
+          "$type": "Enum",
+          "enum": "TextXAlignment",
+          "value": "Left"
+         },
+         "TextYAlignment": {
+          "$type": "Enum",
+          "enum": "TextYAlignment",
+          "value": "Center"
+         }
+        },
+        "children": []
+       },
+       {
+        "id": "graphics-line",
+        "name": "GraphicsLine",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           39,
+           0.0,
+           364
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           782,
+           0.0,
+           10
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 12,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#1C1A15"
+         },
+         "BackgroundTransparency": 0.5
+        },
+        "children": []
+       },
+       {
+        "id": "graphics-row1",
+        "name": "GraphicsRow1",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           39,
+           0.0,
+           369
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           952,
+           0.0,
+           56
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 13,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#FFFFFF"
+         },
+         "BackgroundTransparency": 0.15
+        },
+        "children": [
+         {
+          "id": "graphics-row1-grad",
+          "className": "UIGradient",
+          "properties": {
+           "Color": {
+            "$type": "ColorSequence",
+            "keypoints": [
+             {
+              "time": 0,
+              "color": "#0B0C0C"
+             },
+             {
+              "time": 1,
+              "color": "#191714"
+             }
+            ]
+           },
+           "Rotation": 90
+          },
+          "name": "Gradient"
+         },
+         {
+          "id": "graphics-row1-label",
+          "name": "GraphicsRow1Label",
+          "className": "TextLabel",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             34,
+             0.0,
+             11
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             140,
+             0.0,
+             23
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 2,
+           "BackgroundTransparency": 1,
+           "Text": "Speaker Volume",
+           "FontFace": {
+            "$type": "Font",
+            "family": "rbxasset://fonts/families/Merriweather.json",
+            "weight": "Bold"
+           },
+           "TextSize": 17.0,
+           "TextColor3": {
+            "$type": "Color3",
+            "value": "#BEBEBE"
+           },
+           "TextXAlignment": {
+            "$type": "Enum",
+            "enum": "TextXAlignment",
+            "value": "Left"
+           },
+           "TextYAlignment": {
+            "$type": "Enum",
+            "enum": "TextYAlignment",
+            "value": "Center"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "graphics-row1-prev",
+          "name": "GraphicsRow1Prev",
+          "className": "ImageLabel",
+          "attributes": {
+           "RuiSlot": "icon",
+           "RuiSlotPrompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
+          },
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             465,
+             0.0,
+             10
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             16,
+             0.0,
+             22
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 3,
+           "BackgroundTransparency": 1,
+           "Image": {
+            "$type": "Content",
+            "asset": "img-graphics-row1-prev"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "graphics-row1-value",
+          "name": "GraphicsRow1Value",
+          "className": "TextLabel",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             603,
+             0.0,
+             9
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             196,
+             0.0,
+             24
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 4,
+           "BackgroundTransparency": 1,
+           "Text": "Macbook Pro Speakers",
+           "FontFace": {
+            "$type": "Font",
+            "family": "rbxasset://fonts/families/RobotoCondensed.json",
+            "weight": "Bold",
+            "style": "Italic"
+           },
+           "TextSize": 21.0,
+           "TextColor3": {
+            "$type": "Color3",
+            "value": "#D4D4D4"
+           },
+           "TextXAlignment": {
+            "$type": "Enum",
+            "enum": "TextXAlignment",
+            "value": "Center"
+           },
+           "TextYAlignment": {
+            "$type": "Enum",
+            "enum": "TextYAlignment",
+            "value": "Center"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "graphics-row1-next",
+          "name": "GraphicsRow1Next",
+          "className": "ImageLabel",
+          "attributes": {
+           "RuiSlot": "icon",
+           "RuiSlotPrompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
+          },
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             890,
+             0.0,
+             10
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             16,
+             0.0,
+             22
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 5,
+           "BackgroundTransparency": 1,
+           "Image": {
+            "$type": "Content",
+            "asset": "img-graphics-row1-next"
+           }
+          },
+          "children": []
+         }
+        ]
+       },
+       {
+        "id": "graphics-row2",
+        "name": "GraphicsRow2",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           40,
+           0.0,
+           419
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           953,
+           0.0,
+           50
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 14,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#0E0E0D"
+         },
+         "BackgroundTransparency": 0.0
+        },
+        "children": [
+         {
+          "id": "graphics-row2-corner",
+          "className": "UICorner",
+          "properties": {
+           "CornerRadius": {
+            "$type": "UDim",
+            "value": [
+             0,
+             4
+            ]
+           }
+          },
+          "name": "Corner"
+         },
+         {
+          "id": "graphics-row2-stroke",
+          "className": "UIStroke",
+          "properties": {
+           "ApplyStrokeMode": {
+            "$type": "Enum",
+            "enum": "ApplyStrokeMode",
+            "value": "Border"
+           },
+           "Color": {
+            "$type": "Color3",
+            "value": "#544B40"
+           },
+           "Thickness": 2.0,
+           "BorderStrokePosition": {
+            "$type": "Enum",
+            "enum": "BorderStrokePosition",
+            "value": "Inner"
+           }
+          },
+          "name": "Stroke"
+         },
+         {
+          "id": "graphics-row2-label",
+          "name": "GraphicsRow2Label",
+          "className": "TextLabel",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             27,
+             0.0,
+             13
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             140,
+             0.0,
+             24
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 2,
+           "BackgroundTransparency": 1,
+           "Text": "Speaker Volume",
+           "FontFace": {
+            "$type": "Font",
+            "family": "rbxasset://fonts/families/Merriweather.json",
+            "weight": "Bold"
+           },
+           "TextSize": 18.0,
+           "TextColor3": {
+            "$type": "Color3",
+            "value": "#A4A3A1"
+           },
+           "TextXAlignment": {
+            "$type": "Enum",
+            "enum": "TextXAlignment",
+            "value": "Left"
+           },
+           "TextYAlignment": {
+            "$type": "Enum",
+            "enum": "TextYAlignment",
+            "value": "Center"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "graphics-row2-prev",
+          "name": "GraphicsRow2Prev",
+          "className": "ImageLabel",
+          "attributes": {
+           "RuiSlot": "icon",
+           "RuiSlotPrompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
+          },
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             502,
+             0.0,
+             12
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             16,
+             0.0,
+             22
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 3,
+           "BackgroundTransparency": 1,
+           "Image": {
+            "$type": "Content",
+            "asset": "img-graphics-row2-prev"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "graphics-row2-value",
+          "name": "GraphicsRow2Value",
+          "className": "TextLabel",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             532,
+             0.0,
+             13
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             38,
+             0.0,
+             21
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 4,
+           "BackgroundTransparency": 1,
+           "Text": "100",
+           "FontFace": {
+            "$type": "Font",
+            "family": "rbxasset://fonts/families/Merriweather.json",
+            "weight": "Bold"
+           },
+           "TextSize": 17.0,
+           "TextColor3": {
+            "$type": "Color3",
+            "value": "#BABABA"
+           },
+           "TextXAlignment": {
+            "$type": "Enum",
+            "enum": "TextXAlignment",
+            "value": "Center"
+           },
+           "TextYAlignment": {
+            "$type": "Enum",
+            "enum": "TextYAlignment",
+            "value": "Center"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "graphics-row2-bar",
+          "name": "GraphicsRow2Bar",
+          "className": "Frame",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             585,
+             0.0,
+             18
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             190,
+             0.0,
+             12
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 5,
+           "BackgroundColor3": {
+            "$type": "Color3",
+            "value": "#353435"
+           },
+           "BackgroundTransparency": 0
+          },
+          "children": [
+           {
+            "id": "graphics-row2-bar-fill",
+            "name": "Fill",
+            "className": "Frame",
+            "properties": {
+             "Size": {
+              "$type": "UDim2",
+              "value": [
+               0.627,
+               0,
+               1,
+               0
+              ]
+             },
+             "BackgroundColor3": {
+              "$type": "Color3",
+              "value": "#AF7F49"
+             },
+             "BorderSizePixel": 0
+            },
+            "children": []
+           }
+          ]
+         },
+         {
+          "id": "graphics-row2-next",
+          "name": "GraphicsRow2Next",
+          "className": "ImageLabel",
+          "attributes": {
+           "RuiSlot": "icon",
+           "RuiSlotPrompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
+          },
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             795,
+             0.0,
+             12
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             16,
+             0.0,
+             22
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 6,
+           "BackgroundTransparency": 1,
+           "Image": {
+            "$type": "Content",
+            "asset": "img-graphics-row2-next"
+           }
+          },
+          "children": []
+         }
+        ]
+       },
+       {
+        "id": "graphics-row3",
+        "name": "GraphicsRow3",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           39,
+           0.0,
+           477
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           952,
+           0.0,
+           43
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 15,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#121210"
+         },
+         "BackgroundTransparency": 0.1
+        },
+        "children": [
+         {
+          "id": "graphics-row3-label",
+          "name": "GraphicsRow3Label",
+          "className": "TextLabel",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             28,
+             0.0,
+             8
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             140,
+             0.0,
+             24
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 2,
+           "BackgroundTransparency": 1,
+           "Text": "Speaker Volume",
+           "FontFace": {
+            "$type": "Font",
+            "family": "rbxasset://fonts/families/Merriweather.json",
+            "weight": "Bold"
+           },
+           "TextSize": 18.0,
+           "TextColor3": {
+            "$type": "Color3",
+            "value": "#9B9C9A"
+           },
+           "TextXAlignment": {
+            "$type": "Enum",
+            "enum": "TextXAlignment",
+            "value": "Left"
+           },
+           "TextYAlignment": {
+            "$type": "Enum",
+            "enum": "TextYAlignment",
+            "value": "Center"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "graphics-row3-prev",
+          "name": "GraphicsRow3Prev",
+          "className": "ImageLabel",
+          "attributes": {
+           "RuiSlot": "icon",
+           "RuiSlotPrompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
+          },
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             503,
+             0.0,
+             8
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             16,
+             0.0,
+             22
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 3,
+           "BackgroundTransparency": 1,
+           "Image": {
+            "$type": "Content",
+            "asset": "img-graphics-row3-prev"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "graphics-row3-value",
+          "name": "GraphicsRow3Value",
+          "className": "TextLabel",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             533,
+             0.0,
+             8
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             38,
+             0.0,
+             21
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 4,
+           "BackgroundTransparency": 1,
+           "Text": "100",
+           "FontFace": {
+            "$type": "Font",
+            "family": "rbxasset://fonts/families/Merriweather.json",
+            "weight": "Bold"
+           },
+           "TextSize": 18.0,
+           "TextColor3": {
+            "$type": "Color3",
+            "value": "#AEAEAE"
+           },
+           "TextXAlignment": {
+            "$type": "Enum",
+            "enum": "TextXAlignment",
+            "value": "Center"
+           },
+           "TextYAlignment": {
+            "$type": "Enum",
+            "enum": "TextYAlignment",
+            "value": "Center"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "graphics-row3-bar",
+          "name": "GraphicsRow3Bar",
+          "className": "Frame",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             586,
+             0.0,
+             11
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             185,
+             0.0,
+             11
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 5,
+           "BackgroundColor3": {
+            "$type": "Color3",
+            "value": "#393937"
+           },
+           "BackgroundTransparency": 0
+          },
+          "children": [
+           {
+            "id": "graphics-row3-bar-fill",
+            "name": "Fill",
+            "className": "Frame",
+            "properties": {
+             "Size": {
+              "$type": "UDim2",
+              "value": [
+               0.643,
+               0,
+               1,
+               0
+              ]
+             },
+             "BackgroundColor3": {
+              "$type": "Color3",
+              "value": "#AF7F47"
+             },
+             "BorderSizePixel": 0
+            },
+            "children": []
+           }
+          ]
+         },
+         {
+          "id": "graphics-row3-next",
+          "name": "GraphicsRow3Next",
+          "className": "ImageLabel",
+          "attributes": {
+           "RuiSlot": "icon",
+           "RuiSlotPrompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
+          },
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             796,
+             0.0,
+             8
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             16,
+             0.0,
+             22
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 6,
+           "BackgroundTransparency": 1,
+           "Image": {
+            "$type": "Content",
+            "asset": "img-graphics-row3-next"
+           }
+          },
+          "children": []
+         }
+        ]
+       },
+       {
+        "id": "graphics-row4",
+        "name": "GraphicsRow4",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           40,
+           0.0,
+           526
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           979,
+           0.0,
+           47
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 16,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#11110F"
+         },
+         "BackgroundTransparency": 0.0
+        },
+        "children": [
+         {
+          "id": "graphics-row4-label",
+          "name": "GraphicsRow4Label",
+          "className": "TextLabel",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             32,
+             0.0,
+             11
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             140,
+             0.0,
+             23
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 2,
+           "BackgroundTransparency": 1,
+           "Text": "Speaker Volume",
+           "FontFace": {
+            "$type": "Font",
+            "family": "rbxasset://fonts/families/Merriweather.json",
+            "weight": "Bold"
+           },
+           "TextSize": 17.0,
+           "TextColor3": {
+            "$type": "Color3",
+            "value": "#C0C0BE"
+           },
+           "TextXAlignment": {
+            "$type": "Enum",
+            "enum": "TextXAlignment",
+            "value": "Left"
+           },
+           "TextYAlignment": {
+            "$type": "Enum",
+            "enum": "TextYAlignment",
+            "value": "Center"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "graphics-row4-value",
+          "name": "GraphicsRow4Value",
+          "className": "TextLabel",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             620,
+             0.0,
+             11
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             37,
+             0.0,
+             21
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 3,
+           "BackgroundTransparency": 1,
+           "Text": "100",
+           "FontFace": {
+            "$type": "Font",
+            "family": "rbxasset://fonts/families/Merriweather.json",
+            "weight": "Bold"
+           },
+           "TextSize": 18.0,
+           "TextColor3": {
+            "$type": "Color3",
+            "value": "#A1A1A1"
+           },
+           "TextXAlignment": {
+            "$type": "Enum",
+            "enum": "TextXAlignment",
+            "value": "Right"
+           },
+           "TextYAlignment": {
+            "$type": "Enum",
+            "enum": "TextYAlignment",
+            "value": "Center"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "graphics-row4-dropdown",
+          "name": "GraphicsRow4Dropdown",
+          "className": "Frame",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             669,
+             0.0,
+             10
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             248,
+             0.0,
+             25
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 4,
+           "BackgroundColor3": {
+            "$type": "Color3",
+            "value": "#090909"
+           },
+           "BackgroundTransparency": 0.35
+          },
+          "children": [
+           {
+            "id": "graphics-row4-dropdown-corner",
+            "className": "UICorner",
+            "properties": {
+             "CornerRadius": {
+              "$type": "UDim",
+              "value": [
+               0,
+               10
+              ]
+             }
+            },
+            "name": "Corner"
+           },
+           {
+            "id": "graphics-row4-dropdown-text",
+            "name": "GraphicsRow4DropdownText",
+            "className": "TextLabel",
+            "properties": {
+             "Position": {
+              "$type": "UDim2",
+              "value": [
+               0.0,
+               15,
+               0.0,
+               5
+              ]
+             },
+             "Size": {
+              "$type": "UDim2",
+              "value": [
+               0.0,
+               57,
+               0.0,
+               15
+              ]
+             },
+             "BorderSizePixel": 0,
+             "ZIndex": 2,
+             "BackgroundTransparency": 1,
+             "Text": "Medium",
+             "FontFace": {
+              "$type": "Font",
+              "family": "rbxasset://fonts/families/Arimo.json",
+              "weight": "Bold"
+             },
+             "TextSize": 13.0,
+             "TextColor3": {
+              "$type": "Color3",
+              "value": "#C0C0C0"
+             },
+             "TextXAlignment": {
+              "$type": "Enum",
+              "enum": "TextXAlignment",
+              "value": "Left"
+             },
+             "TextYAlignment": {
+              "$type": "Enum",
+              "enum": "TextYAlignment",
+              "value": "Center"
+             }
+            },
+            "children": []
+           },
+           {
+            "id": "graphics-row4-dropdown-arrow",
+            "name": "GraphicsRow4DropdownArrow",
+            "className": "ImageLabel",
+            "attributes": {
+             "RuiSlot": "icon",
+             "RuiSlotPrompt": "weisses gefülltes Dreieck nach unten"
+            },
+            "properties": {
+             "Position": {
+              "$type": "UDim2",
+              "value": [
+               0.0,
+               202,
+               0.0,
+               6
+              ]
+             },
+             "Size": {
+              "$type": "UDim2",
+              "value": [
+               0.0,
+               16,
+               0.0,
+               14
+              ]
+             },
+             "BorderSizePixel": 0,
+             "ZIndex": 3,
+             "BackgroundTransparency": 1,
+             "Image": {
+              "$type": "Content",
+              "asset": "img-graphics-row4-dropdown-arrow"
+             }
+            },
+            "children": []
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "id": "graphics-row5",
+        "name": "GraphicsRow5",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           39,
+           0.0,
+           578
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           953,
+           0.0,
+           50
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 17,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#10110F"
+         },
+         "BackgroundTransparency": 0.05
+        },
+        "children": [
+         {
+          "id": "graphics-row5-label",
+          "name": "GraphicsRow5Label",
+          "className": "TextLabel",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             28,
+             0.0,
+             11
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             140,
+             0.0,
+             24
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 2,
+           "BackgroundTransparency": 1,
+           "Text": "Speaker Volume",
+           "FontFace": {
+            "$type": "Font",
+            "family": "rbxasset://fonts/families/Merriweather.json",
+            "weight": "Bold"
+           },
+           "TextSize": 18.0,
+           "TextColor3": {
+            "$type": "Color3",
+            "value": "#BFC0BE"
+           },
+           "TextXAlignment": {
+            "$type": "Enum",
+            "enum": "TextXAlignment",
+            "value": "Left"
+           },
+           "TextYAlignment": {
+            "$type": "Enum",
+            "enum": "TextYAlignment",
+            "value": "Center"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "graphics-row5-prev",
+          "name": "GraphicsRow5Prev",
+          "className": "ImageLabel",
+          "attributes": {
+           "RuiSlot": "icon",
+           "RuiSlotPrompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
+          },
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             503,
+             0.0,
+             10
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             16,
+             0.0,
+             22
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 3,
+           "BackgroundTransparency": 1,
+           "Image": {
+            "$type": "Content",
+            "asset": "img-graphics-row5-prev"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "graphics-row5-value",
+          "name": "GraphicsRow5Value",
+          "className": "TextLabel",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             533,
+             0.0,
+             11
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             38,
+             0.0,
+             21
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 4,
+           "BackgroundTransparency": 1,
+           "Text": "100",
+           "FontFace": {
+            "$type": "Font",
+            "family": "rbxasset://fonts/families/Merriweather.json",
+            "weight": "Bold"
+           },
+           "TextSize": 17.0,
+           "TextColor3": {
+            "$type": "Color3",
+            "value": "#BEBFBD"
+           },
+           "TextXAlignment": {
+            "$type": "Enum",
+            "enum": "TextXAlignment",
+            "value": "Center"
+           },
+           "TextYAlignment": {
+            "$type": "Enum",
+            "enum": "TextYAlignment",
+            "value": "Center"
+           }
+          },
+          "children": []
+         },
+         {
+          "id": "graphics-row5-switch",
+          "name": "GraphicsRow5Switch",
+          "className": "Frame",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             584,
+             0.0,
+             10
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             71,
+             0.0,
+             21
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 5,
+           "BackgroundColor3": {
+            "$type": "Color3",
+            "value": "#FFFFFF"
+           },
+           "BackgroundTransparency": 0.05
+          },
+          "children": [
+           {
+            "id": "graphics-row5-switch-grad",
+            "className": "UIGradient",
+            "properties": {
+             "Color": {
+              "$type": "ColorSequence",
+              "keypoints": [
+               {
+                "time": 0,
+                "color": "#191919"
+               },
+               {
+                "time": 1,
+                "color": "#272727"
+               }
+              ]
+             },
+             "Rotation": 90
+            },
+            "name": "Gradient"
+           },
+           {
+            "id": "graphics-row5-switch-knob",
+            "name": "GraphicsRow5SwitchKnob",
+            "className": "Frame",
+            "properties": {
+             "Position": {
+              "$type": "UDim2",
+              "value": [
+               0.0,
+               48,
+               0.0,
+               3
+              ]
+             },
+             "Size": {
+              "$type": "UDim2",
+              "value": [
+               0.0,
+               15,
+               0.0,
+               18
+              ]
+             },
+             "BorderSizePixel": 0,
+             "ZIndex": 2,
+             "BackgroundColor3": {
+              "$type": "Color3",
+              "value": "#434343"
+             },
+             "BackgroundTransparency": 0.0
+            },
+            "children": [
+             {
+              "id": "graphics-row5-switch-knob-corner",
+              "className": "UICorner",
+              "properties": {
+               "CornerRadius": {
+                "$type": "UDim",
+                "value": [
+                 0,
+                 4
+                ]
+               }
+              },
+              "name": "Corner"
+             }
+            ]
+           }
+          ]
+         }
+        ]
+       },
+       {
+        "id": "scroll-track",
+        "name": "ScrollTrack",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           1018,
+           0.0,
+           74
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           12,
+           0.0,
+           376
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 18,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#2D2D2D"
+         },
+         "BackgroundTransparency": 0.1
+        },
+        "children": []
+       },
+       {
+        "id": "audio-row1-line",
+        "name": "AudioRow1Line",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           37,
+           0.0,
+           105
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           956,
+           0.0,
+           11
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 19,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#231D16"
+         },
+         "BackgroundTransparency": 0.0
+        },
+        "children": []
+       },
+       {
+        "id": "audio-row2-line",
+        "name": "AudioRow2Line",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           37,
+           0.0,
+           160
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           956,
+           0.0,
+           7
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 20,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#2E261D"
+         },
+         "BackgroundTransparency": 0.5
+        },
+        "children": []
+       },
+       {
+        "id": "audio-row3-line",
+        "name": "AudioRow3Line",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           45,
+           0.0,
+           207
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           968,
+           0.0,
+           9
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 21,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#171715"
+         },
+         "BackgroundTransparency": 0.05
+        },
+        "children": []
+       },
+       {
+        "id": "audio-row4-line",
+        "name": "AudioRow4Line",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           42,
+           0.0,
+           260
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           931,
+           0.0,
+           10
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 22,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#141414"
+         },
+         "BackgroundTransparency": 0.0
+        },
+        "children": []
+       },
+       {
+        "id": "audio-row5-line",
+        "name": "AudioRow5Line",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           132,
+           0.0,
+           316
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           823,
+           0.0,
+           11
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 23,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#151513"
+         },
+         "BackgroundTransparency": 0.1
+        },
+        "children": []
+       },
+       {
+        "id": "graphics-row1-line",
+        "name": "GraphicsRow1Line",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           53,
+           0.0,
+           408
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           934,
+           0.0,
+           11
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 24,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#261E16"
+         },
+         "BackgroundTransparency": 0.0
+        },
+        "children": []
+       },
+       {
+        "id": "graphics-row2-line",
+        "name": "GraphicsRow2Line",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           37,
+           0.0,
+           463
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           958,
+           0.0,
+           11
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 25,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#31281E"
+         },
+         "BackgroundTransparency": 0.1
+        },
+        "children": []
+       },
+       {
+        "id": "graphics-row3-line",
+        "name": "GraphicsRow3Line",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           49,
+           0.0,
+           508
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           905,
+           0.0,
+           11
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 26,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#171716"
+         },
+         "BackgroundTransparency": 0.1
+        },
+        "children": []
+       },
+       {
+        "id": "graphics-row4-line",
+        "name": "GraphicsRow4Line",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           43,
+           0.0,
+           563
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           739,
+           0.0,
+           7
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 27,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#161715"
+         },
+         "BackgroundTransparency": 0.0
+        },
+        "children": []
+       },
+       {
+        "id": "graphics-row5-line",
+        "name": "GraphicsRow5Line",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           49,
+           0.0,
+           613
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           654,
+           0.0,
+           11
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 28,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#171716"
+         },
+         "BackgroundTransparency": 0.05
+        },
+        "children": []
+       },
+       {
+        "id": "scroll-up",
+        "name": "ScrollUp",
+        "className": "ImageLabel",
+        "attributes": {
+         "RuiSlot": "icon",
+         "RuiSlotPrompt": "kleiner grauer Rautenpfeil nach oben"
+        },
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           1015,
+           0.0,
+           68
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           16,
+           0.0,
+           20
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 29,
+         "BackgroundTransparency": 1,
+         "Image": {
+          "$type": "Content",
+          "asset": "img-scroll-up"
+         }
+        },
+        "children": []
+       },
+       {
+        "id": "scroll-down",
+        "name": "ScrollDown",
+        "className": "ImageLabel",
+        "attributes": {
+         "RuiSlot": "icon",
+         "RuiSlotPrompt": "kleiner grauer Rautenpfeil nach unten"
+        },
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           1015,
+           0.0,
+           434
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           16,
+           0.0,
+           20
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 30,
+         "BackgroundTransparency": 1,
+         "Image": {
+          "$type": "Content",
+          "asset": "img-scroll-down"
+         }
+        },
+        "children": []
+       }
+      ]
+     },
+     {
+      "id": "footer",
+      "name": "Footer",
+      "className": "Frame",
+      "properties": {
+       "Position": {
+        "$type": "UDim2",
+        "value": [
+         0.0,
+         0,
+         0.0,
+         1006
+        ]
+       },
+       "Size": {
+        "$type": "UDim2",
+        "value": [
+         0.0,
+         624,
+         0.0,
+         79
+        ]
+       },
+       "BorderSizePixel": 0,
+       "ZIndex": 6,
+       "BackgroundTransparency": 1
+      },
+      "children": [
+       {
+        "id": "footer-band",
+        "name": "FooterBand",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           -1,
+           0.0,
+           7
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           501,
+           0.0,
+           68
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 2,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#23201D"
+         },
+         "BackgroundTransparency": 0.0
+        },
+        "children": [
+         {
+          "id": "footer-band-corner",
+          "className": "UICorner",
+          "properties": {
+           "CornerRadius": {
+            "$type": "UDim",
+            "value": [
+             0,
+             20
+            ]
+           }
+          },
+          "name": "Corner"
+         },
+         {
+          "id": "footer-band-grad",
+          "className": "UIGradient",
+          "properties": {
+           "Transparency": {
+            "$type": "NumberSequence",
+            "keypoints": [
+             {
+              "time": 0.0,
+              "value": 0.443
+             },
+             {
+              "time": 0.246,
+              "value": 0.443
+             },
+             {
+              "time": 1.0,
+              "value": 1.0
+             }
+            ]
+           },
+           "Rotation": 0
+          },
+          "name": "Gradient"
+         }
+        ]
+       },
+       {
+        "id": "footer-line",
+        "name": "FooterLine",
+        "className": "Frame",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           8,
+           0.0,
+           5
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           604,
+           0.0,
+           2
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 3,
+         "BackgroundColor3": {
+          "$type": "Color3",
+          "value": "#2A2823"
+         },
+         "BackgroundTransparency": 0.0
+        },
+        "children": []
+       },
+       {
+        "id": "footer-back-icon",
+        "name": "FooterBackIcon",
+        "className": "ImageLabel",
+        "attributes": {
+         "RuiSlot": "icon",
+         "RuiSlotPrompt": "heller Rückkehr-Pfeil, Haken nach links"
+        },
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           45,
+           0.0,
+           31
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           20,
+           0.0,
+           18
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 4,
+         "BackgroundTransparency": 1,
+         "Image": {
+          "$type": "Content",
+          "asset": "img-footer-back-icon"
+         }
+        },
+        "children": []
+       },
+       {
+        "id": "footer-back",
+        "name": "FooterBack",
+        "className": "TextLabel",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           76,
+           0.0,
+           28
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           83,
+           0.0,
+           26
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 5,
+         "BackgroundTransparency": 1,
+         "Text": "Return Back",
+         "FontFace": {
+          "$type": "Font",
+          "family": "rbxasset://fonts/families/RobotoCondensed.json",
+          "weight": "Bold",
+          "style": "Italic"
+         },
+         "TextSize": 20.0,
+         "TextColor3": {
+          "$type": "Color3",
+          "value": "#E3BC92"
+         },
+         "TextXAlignment": {
+          "$type": "Enum",
+          "enum": "TextXAlignment",
+          "value": "Left"
+         },
+         "TextYAlignment": {
+          "$type": "Enum",
+          "enum": "TextYAlignment",
+          "value": "Center"
+         }
+        },
+        "children": []
+       },
+       {
+        "id": "footer-reset-icon",
+        "name": "FooterResetIcon",
+        "className": "ImageLabel",
+        "attributes": {
+         "RuiSlot": "icon",
+         "RuiSlotPrompt": "heller Kreispfeil (Zurücksetzen)"
+        },
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           286,
+           0.0,
+           31
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           20,
+           0.0,
+           18
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 6,
+         "BackgroundTransparency": 1,
+         "Image": {
+          "$type": "Content",
+          "asset": "img-footer-reset-icon"
+         }
+        },
+        "children": []
+       },
+       {
+        "id": "footer-reset",
+        "name": "FooterReset",
+        "className": "TextLabel",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           317,
+           0.0,
+           32
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           102,
+           0.0,
+           18
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 7,
+         "BackgroundTransparency": 1,
+         "Text": "Reset to Default",
+         "FontFace": {
+          "$type": "Font",
+          "family": "rbxasset://fonts/families/RobotoCondensed.json",
+          "weight": "Bold",
+          "style": "Italic"
+         },
+         "TextSize": 15.0,
+         "TextColor3": {
+          "$type": "Color3",
+          "value": "#DAAB7D"
+         },
+         "TextXAlignment": {
+          "$type": "Enum",
+          "enum": "TextXAlignment",
+          "value": "Left"
+         },
+         "TextYAlignment": {
+          "$type": "Enum",
+          "enum": "TextYAlignment",
+          "value": "Center"
+         }
+        },
+        "children": []
+       }
+      ]
+     },
+     {
+      "id": "btn-close",
+      "name": "BtnClose",
+      "className": "Frame",
+      "properties": {
+       "Position": {
+        "$type": "UDim2",
+        "value": [
+         0.0,
+         15,
+         0.0,
+         -5
+        ]
+       },
+       "Size": {
+        "$type": "UDim2",
+        "value": [
+         0.0,
+         58,
+         0.0,
+         62
+        ]
+       },
+       "BorderSizePixel": 0,
+       "ZIndex": 7,
+       "BackgroundColor3": {
+        "$type": "Color3",
+        "value": "#040302"
+       },
+       "BackgroundTransparency": 0.25
+      },
+      "children": [
+       {
+        "id": "btn-close-corner",
+        "className": "UICorner",
+        "properties": {
+         "CornerRadius": {
+          "$type": "UDim",
+          "value": [
+           0,
+           20
+          ]
+         }
+        },
+        "name": "Corner"
+       },
+       {
+        "id": "btn-close-icon",
+        "name": "BtnCloseIcon",
+        "className": "ImageLabel",
+        "attributes": {
+         "RuiSlot": "icon",
+         "RuiSlotPrompt": "weisses X, dünne Striche"
+        },
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           14,
+           0.0,
+           18
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           26,
+           0.0,
+           26
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 2,
+         "BackgroundTransparency": 1,
+         "Image": {
+          "$type": "Content",
+          "asset": "img-btn-close-icon"
+         }
+        },
+        "children": []
+       }
+      ]
+     },
+     {
+      "id": "btn-next",
+      "name": "BtnNext",
+      "className": "Frame",
+      "properties": {
+       "Position": {
+        "$type": "UDim2",
+        "value": [
+         0.0,
+         1833,
+         0.0,
+         -2
+        ]
+       },
+       "Size": {
+        "$type": "UDim2",
+        "value": [
+         0.0,
+         67,
+         0.0,
+         60
+        ]
+       },
+       "BorderSizePixel": 0,
+       "ZIndex": 8,
+       "BackgroundColor3": {
+        "$type": "Color3",
+        "value": "#020202"
+       },
+       "BackgroundTransparency": 0.25
+      },
+      "children": [
+       {
+        "id": "btn-next-corner",
+        "className": "UICorner",
+        "properties": {
+         "CornerRadius": {
+          "$type": "UDim",
+          "value": [
+           0,
+           28
+          ]
+         }
+        },
+        "name": "Corner"
+       },
+       {
+        "id": "btn-next-icon",
+        "name": "BtnNextIcon",
+        "className": "ImageLabel",
+        "attributes": {
+         "RuiSlot": "icon",
+         "RuiSlotPrompt": "weisser Doppel-Winkelpfeil nach rechts"
+        },
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           19,
+           0.0,
+           14
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           30,
+           0.0,
+           30
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 2,
+         "BackgroundTransparency": 1,
+         "Image": {
+          "$type": "Content",
+          "asset": "img-btn-next-icon"
+         }
+        },
+        "children": []
+       }
+      ]
+     },
+     {
+      "id": "btn-back",
+      "name": "BtnBack",
+      "className": "Frame",
+      "properties": {
+       "Position": {
+        "$type": "UDim2",
+        "value": [
+         0.0,
+         11,
+         0.0,
+         511
+        ]
+       },
+       "Size": {
+        "$type": "UDim2",
+        "value": [
+         0.0,
+         64,
+         0.0,
+         63
+        ]
+       },
+       "BorderSizePixel": 0,
+       "ZIndex": 9,
+       "BackgroundColor3": {
+        "$type": "Color3",
+        "value": "#040404"
+       },
+       "BackgroundTransparency": 0.05
+      },
+      "children": [
+       {
+        "id": "btn-back-corner",
+        "className": "UICorner",
+        "properties": {
+         "CornerRadius": {
+          "$type": "UDim",
+          "value": [
+           0,
+           27
+          ]
+         }
+        },
+        "name": "Corner"
+       },
+       {
+        "id": "btn-back-icon",
+        "name": "BtnBackIcon",
+        "className": "ImageLabel",
+        "attributes": {
+         "RuiSlot": "icon",
+         "RuiSlotPrompt": "weisser Pfeil nach links"
+        },
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           15,
+           0.0,
+           18
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           34,
+           0.0,
+           26
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 2,
+         "BackgroundTransparency": 1,
+         "Image": {
+          "$type": "Content",
+          "asset": "img-btn-back-icon"
+         }
+        },
+        "children": []
+       }
+      ]
+     },
+     {
+      "id": "audio-row4-options",
+      "name": "AudioRow4Options",
+      "className": "Frame",
+      "properties": {
+       "Position": {
+        "$type": "UDim2",
+        "value": [
+         0.0,
+         1146,
+         0.0,
+         522
+        ]
+       },
+       "Size": {
+        "$type": "UDim2",
+        "value": [
+         0.0,
+         256,
+         0.0,
+         100
+        ]
+       },
+       "BorderSizePixel": 0,
+       "ZIndex": 10,
+       "BackgroundColor3": {
+        "$type": "Color3",
+        "value": "#0B0B0B"
+       },
+       "BackgroundTransparency": 0.1
+      },
+      "children": [
+       {
+        "id": "audio-row4-options-corner",
+        "className": "UICorner",
+        "properties": {
+         "CornerRadius": {
+          "$type": "UDim",
+          "value": [
+           0,
+           14
+          ]
+         }
+        },
+        "name": "Corner"
+       },
+       {
+        "id": "audio-row4-options-o1",
+        "name": "AudioRow4OptionsO1",
+        "className": "TextLabel",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           15,
+           0.0,
+           9
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           57,
+           0.0,
+           15
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 2,
+         "BackgroundTransparency": 1,
+         "Text": "Medium",
+         "FontFace": {
+          "$type": "Font",
+          "family": "rbxasset://fonts/families/Arimo.json",
+          "weight": "Bold"
+         },
+         "TextSize": 13.0,
+         "TextColor3": {
+          "$type": "Color3",
+          "value": "#B6B6B6"
+         },
+         "TextXAlignment": {
+          "$type": "Enum",
+          "enum": "TextXAlignment",
+          "value": "Left"
+         },
+         "TextYAlignment": {
+          "$type": "Enum",
+          "enum": "TextYAlignment",
+          "value": "Center"
+         }
+        },
+        "children": []
+       },
+       {
+        "id": "audio-row4-options-o2",
+        "name": "AudioRow4OptionsO2",
+        "className": "TextLabel",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           15,
+           0.0,
+           39
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           57,
+           0.0,
+           15
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 3,
+         "BackgroundTransparency": 1,
+         "Text": "Medium",
+         "FontFace": {
+          "$type": "Font",
+          "family": "rbxasset://fonts/families/Arimo.json",
+          "weight": "Bold"
+         },
+         "TextSize": 13.0,
+         "TextColor3": {
+          "$type": "Color3",
+          "value": "#BFBFBF"
+         },
+         "TextXAlignment": {
+          "$type": "Enum",
+          "enum": "TextXAlignment",
+          "value": "Left"
+         },
+         "TextYAlignment": {
+          "$type": "Enum",
+          "enum": "TextYAlignment",
+          "value": "Center"
+         }
+        },
+        "children": []
+       },
+       {
+        "id": "audio-row4-options-o3",
+        "name": "AudioRow4OptionsO3",
+        "className": "TextLabel",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           15,
+           0.0,
+           70
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           57,
+           0.0,
+           15
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 4,
+         "BackgroundTransparency": 1,
+         "Text": "Medium",
+         "FontFace": {
+          "$type": "Font",
+          "family": "rbxasset://fonts/families/Arimo.json",
+          "weight": "Bold"
+         },
+         "TextSize": 13.0,
+         "TextColor3": {
+          "$type": "Color3",
+          "value": "#B4B4B4"
+         },
+         "TextXAlignment": {
+          "$type": "Enum",
+          "enum": "TextXAlignment",
+          "value": "Left"
+         },
+         "TextYAlignment": {
+          "$type": "Enum",
+          "enum": "TextYAlignment",
+          "value": "Center"
+         }
+        },
+        "children": []
+       }
+      ]
+     },
+     {
+      "id": "graphics-row4-options",
+      "name": "GraphicsRow4Options",
+      "className": "Frame",
+      "properties": {
+       "Position": {
+        "$type": "UDim2",
+        "value": [
+         0.0,
+         1146,
+         0.0,
+         826
+        ]
+       },
+       "Size": {
+        "$type": "UDim2",
+        "value": [
+         0.0,
+         244,
+         0.0,
+         104
+        ]
+       },
+       "BorderSizePixel": 0,
+       "ZIndex": 11,
+       "BackgroundColor3": {
+        "$type": "Color3",
+        "value": "#0A0A0A"
+       },
+       "BackgroundTransparency": 0.1
+      },
+      "children": [
+       {
+        "id": "graphics-row4-options-corner",
+        "className": "UICorner",
+        "properties": {
+         "CornerRadius": {
+          "$type": "UDim",
+          "value": [
+           0,
+           4
+          ]
+         }
+        },
+        "name": "Corner"
+       },
+       {
+        "id": "graphics-row4-options-o1",
+        "name": "GraphicsRow4OptionsO1",
+        "className": "TextLabel",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           15,
+           0.0,
+           7
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           57,
+           0.0,
+           15
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 2,
+         "BackgroundTransparency": 1,
+         "Text": "Medium",
+         "FontFace": {
+          "$type": "Font",
+          "family": "rbxasset://fonts/families/Arimo.json",
+          "weight": "Bold"
+         },
+         "TextSize": 13.0,
+         "TextColor3": {
+          "$type": "Color3",
+          "value": "#C3C3C3"
+         },
+         "TextXAlignment": {
+          "$type": "Enum",
+          "enum": "TextXAlignment",
+          "value": "Left"
+         },
+         "TextYAlignment": {
+          "$type": "Enum",
+          "enum": "TextYAlignment",
+          "value": "Center"
+         }
+        },
+        "children": []
+       },
+       {
+        "id": "graphics-row4-options-o2",
+        "name": "GraphicsRow4OptionsO2",
+        "className": "TextLabel",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           15,
+           0.0,
+           38
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           57,
+           0.0,
+           15
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 3,
+         "BackgroundTransparency": 1,
+         "Text": "Medium",
+         "FontFace": {
+          "$type": "Font",
+          "family": "rbxasset://fonts/families/Arimo.json",
+          "weight": "Bold"
+         },
+         "TextSize": 13.0,
+         "TextColor3": {
+          "$type": "Color3",
+          "value": "#C0C0C0"
+         },
+         "TextXAlignment": {
+          "$type": "Enum",
+          "enum": "TextXAlignment",
+          "value": "Left"
+         },
+         "TextYAlignment": {
+          "$type": "Enum",
+          "enum": "TextYAlignment",
+          "value": "Center"
+         }
+        },
+        "children": []
+       },
+       {
+        "id": "graphics-row4-options-o3",
+        "name": "GraphicsRow4OptionsO3",
+        "className": "TextLabel",
+        "properties": {
+         "Position": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           15,
+           0.0,
+           68
+          ]
+         },
+         "Size": {
+          "$type": "UDim2",
+          "value": [
+           0.0,
+           57,
+           0.0,
+           15
+          ]
+         },
+         "BorderSizePixel": 0,
+         "ZIndex": 4,
+         "BackgroundTransparency": 1,
+         "Text": "Medium",
+         "FontFace": {
+          "$type": "Font",
+          "family": "rbxasset://fonts/families/Arimo.json",
+          "weight": "Bold"
+         },
+         "TextSize": 13.0,
+         "TextColor3": {
+          "$type": "Color3",
+          "value": "#C1C1C1"
+         },
+         "TextXAlignment": {
+          "$type": "Enum",
+          "enum": "TextXAlignment",
+          "value": "Left"
+         },
+         "TextYAlignment": {
+          "$type": "Enum",
+          "enum": "TextYAlignment",
+          "value": "Center"
+         }
+        },
+        "children": []
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "styleLink": "ref-stage"
+ }
+}
