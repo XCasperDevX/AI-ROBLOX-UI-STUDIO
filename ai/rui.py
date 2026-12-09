@@ -10,7 +10,12 @@ Gleiche Funktionen wie der MCP-Server. Ausgabe als JSON (ausser guide).
   python ai/rui.py patch <dok.json> '<ops-json>'           gezielte Aenderungen (siehe guide)
   python ai/rui.py render <dok.json> [--devices desktop,phone] [--theme theme-light] [--play] [--zones] [--press id]
   python ai/rui.py lookup <Klasse|Enum> [--filter Text]    Roblox API Registry
-  python ai/rui.py export <dok.json> --format react-luau|instances
+  python ai/rui.py export <dok.json> --format react-luau|instances [--out <ordner>]
+  python ai/rui.py export <dok.json> --into <Spielprojekt> [--packages <Luau>] [--asset-map <json>] [--debug-ids]
+  python ai/rui.py project add <Spielprojekt> [--export-dir src/client/UI]   Spielprojekt einmal freigeben (legt rui.project.json an)
+  python ai/rui.py project list | project remove <Spielprojekt>
+  python ai/rui.py watch <Spielprojekt>                    Dokumente aus rui.project.json bei jeder Aenderung pruefen und exportieren
+  python ai/rui.py remove <Name> --into <Spielprojekt>     Export entfernen (erst Dateien, dann leerer Ordner)
   python ai/rui.py live <dok.json> --thread "<KI und Aufgabe>" [--focus id] [--note "..."]
   python ai/rui.py live --thread "<...>" --done
   python ai/rui.py prompt                                  Komplett-Prompt zum Einfuegen in Chat-KIs ohne Dateizugriff
@@ -22,7 +27,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rui_core as core  # noqa: E402
 
-FLAGS = {"play", "zones", "done"}
+FLAGS = {"play", "zones", "done", "debug-ids"}
 
 
 def parse(argv):
@@ -95,7 +100,28 @@ def main(argv):
         elif cmd == "lookup":
             r = core.lookup(pos[0], opt.get("filter"))
         elif cmd == "export":
-            r = core.export(pos[0], opt.get("format", "react-luau"), opt.get("out"))
+            r = core.export(pos[0], opt.get("format", "react-luau"), opt.get("out"), into=opt.get("into"),
+                            packages=opt.get("packages"), asset_map=opt.get("asset-map"),
+                            debug_ids=True if opt.get("debug-ids") else None)
+        elif cmd == "project":
+            sub = pos[0] if pos else "list"
+            if sub == "add":
+                r = core.project_add(pos[1], opt.get("export-dir"))
+            elif sub == "remove":
+                r = core.project_remove(pos[1])
+            elif sub == "list":
+                r = core.project_list()
+            else:
+                print(f"project add|list|remove\n{__doc__}", file=sys.stderr)
+                return 2
+        elif cmd == "watch":
+            core.watch(pos[0], float(opt.get("interval", 1.0)))
+            return 0
+        elif cmd == "remove":
+            if not opt.get("into"):
+                print("--into <Spielprojekt> fehlt", file=sys.stderr)
+                return 2
+            r = core.remove(pos[0], opt["into"])
         elif cmd == "live":
             r = core.live(opt.get("thread"), pos[0] if pos else None, opt.get("focus"), opt.get("note"), opt.get("done", False))
         else:

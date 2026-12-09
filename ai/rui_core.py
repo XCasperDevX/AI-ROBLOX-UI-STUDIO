@@ -3,7 +3,8 @@
 Jede KI, egal welche, arbeitet ueber dieselben Funktionen:
   guide, documents, read, new, write, validate, render, lookup, export, live
 
-Alle Pfade sind relativ zum Repository oder absolut, muessen aber im Repository liegen.
+Alle Pfade sind relativ zum Repository oder absolut, muessen aber im Repository liegen, oder in einem
+Spielprojekt, das die Person einmal freigegeben hat (`rui project add <Pfad>`, Datei rui.project.json).
 Ergebnisse sind JSON-faehige dicts, damit CLI und MCP dieselbe Ausgabe liefern.
 """
 import base64
@@ -80,18 +81,28 @@ def _registry():
     return _cache["r"]
 
 
+def _inside(p, base):
+    try:
+        return os.path.commonpath([p, base]) == base
+    except ValueError:  # anderes Laufwerk unter Windows
+        return False
+
+
 def rel(path):
+    if not _inside(os.path.realpath(path), os.path.realpath(ROOT)):
+        return os.path.realpath(path).replace(os.sep, "/")
     return os.path.relpath(path, ROOT).replace(os.sep, "/")
 
 
 def resolve(path, must_exist=True):
-    """Pfad relativ zum Repo (oder absolut) aufloesen; muss im Repo liegen."""
+    """Pfad relativ zum Repo (oder absolut) aufloesen; muss im Repo oder in einem freigegebenen Spielprojekt liegen."""
     if not path:
         raise RuiError("Pfad fehlt")
     p = path if os.path.isabs(path) else os.path.join(ROOT, path)
     p = os.path.realpath(p)
-    if os.path.commonpath([p, os.path.realpath(ROOT)]) != os.path.realpath(ROOT):
-        raise RuiError(f"Pfad liegt ausserhalb des Repositorys: {path}")
+    if not _inside(p, os.path.realpath(ROOT)) and not any(_inside(p, pr) for pr in approved_projects()):
+        raise RuiError(f"Pfad liegt ausserhalb des Repositorys und ausserhalb freigegebener Spielprojekte: {path}. "
+                       "Ein Spielprojekt gibt die Person einmal frei: python ai/rui.py project add <Pfad>")
     if must_exist and not os.path.exists(p):
         raise RuiError(f"Datei nicht gefunden: {path}")
     return p
@@ -298,28 +309,138 @@ def lookup(name, filter=None):
             "classes": sorted(k for k, v in classes.items() if v.get("creatable"))}
 
 
+# ---------------------------------------------------------------- Spielprojekte (Issue #10)
+
+PROJECT_FILE = "rui.project.json"
+PROJECT_SCHEMA = os.path.join(ROOT, "schema", "rui.project.schema.json")
+PROJECT_DEFAULTS = {"exportDir": "src/client/UI", "documents": []}
+
+
+def projects_store():
+    """Liste freigegebener Spielprojekte, ausserhalb des Repos und pro Benutzer (nicht von einer KI im Repo aenderbar)."""
+    if os.environ.get("SWISSUI_PROJECTS"):
+        return os.environ["SWISSUI_PROJECTS"]
+    base = os.environ.get("APPDATA") or os.path.join(os.path.expanduser("~"), ".config")
+    return os.path.join(base, "swissui-studio", "projects.json")
+
+
+def approved_projects():
+    try:
+        data = _load_json(projects_store())
+    except (FileNotFoundError, json.JSONDecodeError):
+        return []
+    return [os.path.realpath(p) for p in data.get("projects", []) if isinstance(p, str)]
+
+
+def _save_projects(paths):
+    store = projects_store()
+    os.makedirs(os.path.dirname(store), exist_ok=True)
+    _write_atomic(store, json.dumps({"projects": sorted(set(paths))}, indent=2, ensure_ascii=False) + "\n")
+
+
+def project_add(path, export_dir=None):
+    """Spielprojekt freigeben. Legt rui.project.json mit Standardwerten an, falls sie fehlt."""
+    root = os.path.realpath(os.path.expanduser(path))
+    if not os.path.isdir(root):
+        raise RuiError(f"Ordner nicht gefunden: {path}")
+    if _inside(root, os.path.realpath(ROOT)) or _inside(os.path.realpath(ROOT), root):
+        raise RuiError("Das Spielprojekt muss ausserhalb des Tool-Repositorys liegen (und darf es nicht enthalten)")
+    cfg_path = os.path.join(root, PROJECT_FILE)
+    created = False
+    if not os.path.exists(cfg_path):
+        cfg = dict(PROJECT_DEFAULTS)
+        if export_dir:
+            cfg["exportDir"] = export_dir
+        _write_atomic(cfg_path, json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
+        created = True
+    _save_projects(approved_projects() + [root])
+    _, cfg = load_project(root)
+    return {"project": root.replace(os.sep, "/"), "config": cfg, "created": created, "store": projects_store()}
+
+
+def project_remove(path):
+    root = os.path.realpath(os.path.expanduser(path))
+    before = approved_projects()
+    _save_projects([p for p in before if p != root])
+    return {"project": root.replace(os.sep, "/"), "removed": root in before}
+
+
+def project_list():
+    out = []
+    for p in approved_projects():
+        cfg_path = os.path.join(p, PROJECT_FILE)
+        out.append({"project": p.replace(os.sep, "/"), "config": os.path.exists(cfg_path)})
+    return {"projects": out, "store": projects_store()}
+
+
+def load_project(path):
+    """rui.project.json eines freigegebenen Projekts lesen und pruefen. Gibt (wurzel, config) zurueck."""
+    import jsonschema
+    root = os.path.realpath(os.path.expanduser(path))
+    if os.path.basename(root) == PROJECT_FILE:
+        root = os.path.dirname(root)
+    if root not in approved_projects():
+        raise RuiError(f"Spielprojekt {path} ist nicht freigegeben. Einmal freigeben: python ai/rui.py project add {path}")
+    cfg_path = os.path.join(root, PROJECT_FILE)
+    if not os.path.exists(cfg_path):
+        raise RuiError(f"{PROJECT_FILE} fehlt in {path}")
+    cfg = _load_json(cfg_path)
+    errs = [f"{list(e.absolute_path)}: {e.message}" for e in jsonschema.Draft202012Validator(_load_json(PROJECT_SCHEMA)).iter_errors(cfg)]
+    if errs:
+        raise RuiError(f"{PROJECT_FILE} ungueltig:\n  " + "\n  ".join(errs))
+    out = os.path.realpath(os.path.join(root, cfg["exportDir"]))
+    if not _inside(out, root):
+        raise RuiError(f"exportDir {cfg['exportDir']} liegt ausserhalb des Spielprojekts")
+    return root, cfg
+
+
+def _project_doc_paths(root, cfg):
+    out = []
+    for d in cfg.get("documents", []):
+        p = d if os.path.isabs(d) else os.path.join(root, d)
+        out.append(os.path.realpath(p))
+    return out
+
+
 # ---------------------------------------------------------------- Export
 
-def export(path, format="react-luau", out_dir=None):
+def export(path, format="react-luau", out_dir=None, into=None, packages=None, asset_map=None, debug_ids=None):
+    """Export. into=<Spielprojekt> schreibt direkt in dessen exportDir (rui.project.json) und nimmt
+    packages, assetMap und debugIds von dort, ausser sie werden hier angegeben."""
     p = resolve(path)
     doc = _load_json(p)
     name = doc.get("meta", {}).get("name") or os.path.basename(p)[:-5]
-    out = resolve(out_dir, must_exist=False) if out_dir else os.path.join(OUT_DIR, "export", slug(name))
+    cfg = {}
+    if into:
+        if out_dir:
+            raise RuiError("Entweder into (Spielprojekt) oder out_dir angeben, nicht beides")
+        root, cfg = load_project(into)
+        out = os.path.join(root, cfg["exportDir"])
+        if asset_map is None and cfg.get("assetMap"):
+            asset_map = os.path.join(root, cfg["assetMap"])
+    else:
+        out = resolve(out_dir, must_exist=False) if out_dir else os.path.join(OUT_DIR, "export", slug(name))
     if format == "react-luau":
         x = _exporter()
+        opts = {"packages": packages or cfg.get("packages") or x.DEFAULT_PACKAGES,
+                "debug_ids": bool(cfg.get("debugIds")) if debug_ids is None else bool(debug_ids)}
+        if asset_map:
+            if into:
+                amp = os.path.realpath(asset_map if os.path.isabs(asset_map) else os.path.join(root, asset_map))
+                if not os.path.exists(amp):
+                    raise RuiError(f"assetMap nicht gefunden: {asset_map}")
+            else:
+                amp = resolve(asset_map)
+            opts["asset_map"] = _load_json(amp)
         try:
-            module, files, warns = x.export_document(doc, _registry(), _load_json(SCHEMA))
+            module, files, warns = x.export_document(doc, _registry(), _load_json(SCHEMA), **opts)
         except x.ExportError as e:
             raise RuiError(str(e))
         target = os.path.join(out, module)
-        os.makedirs(target, exist_ok=True)
-        for fn in os.listdir(target):
-            if fn.endswith(".luau") and fn not in files:
-                os.remove(os.path.join(target, fn))
-        for fn, text in files.items():
-            _write_atomic(os.path.join(target, fn), text)
-        return {"format": format, "out": rel(target), "files": sorted(files), "warnings": warns,
-                "hint": "Ordner als ModuleScript-Baum nach Roblox bringen (Rojo oder Studio). Braucht jsdotlua/react 17, siehe export/react-luau/README.md."}
+        res = x.write_export(target, files)
+        return {"format": format, "out": rel(target), "files": sorted(files), **res, "warnings": warns,
+                "hint": "Ordner als ModuleScript-Baum nach Roblox bringen (Rojo oder Studio). Braucht jsdotlua/react 17, siehe export/react-luau/README.md."
+                        if not into else "Liegt im Spielprojekt; ein laufendes rojo serve uebernimmt nur die geaenderten Dateien."}
     if format == "instances":
         res = validate(rel(p))
         if not res["ok"]:
@@ -330,6 +451,66 @@ def export(path, format="react-luau", out_dir=None):
         return {"format": format, "out": rel(target), "bytes": len(script.encode()),
                 "hint": "In Roblox Studio einmal ausfuehren (Befehlszeile, Script mit Run, oder per Roblox-Studio-MCP execute_luau). Legt ScreenGuis in StarterGui und StyleSheets in ReplicatedStorage an. Nur in einer Test-Place."}
     raise RuiError("format muss 'react-luau' oder 'instances' sein")
+
+
+def remove(name, into):
+    """Export aus einem Spielprojekt entfernen: erst die Dateien, zuletzt der leere Ordner (vertraegt Rojo)."""
+    if not name or not re.match(r"^[A-Za-z0-9_]+$", name):
+        raise RuiError("Name des Exports (Ordnername, z. B. ShopUI) fehlt oder enthaelt ungueltige Zeichen")
+    root, cfg = load_project(into)
+    target = os.path.join(root, cfg["exportDir"], name)
+    if not os.path.isdir(target):
+        raise RuiError(f"Kein Export {name} in {rel(os.path.join(root, cfg['exportDir']))}")
+    res = _exporter().remove_export(target)
+    return {"out": rel(target), **res}
+
+
+def watch_step(project, state):
+    """Ein Durchlauf des Beobachtungsmodus. state merkt sich mtimes. Gibt Meldungen zurueck.
+    Ein ungueltiges Dokument wird nicht exportiert: der letzte gueltige Export bleibt stehen."""
+    root, cfg = load_project(project)
+    events = []
+    for p in _project_doc_paths(root, cfg):
+        try:
+            m = os.path.getmtime(p)
+        except FileNotFoundError:
+            if state.get(p) != "missing":
+                events.append({"doc": rel(p), "ok": False, "error": "Datei nicht gefunden"})
+            state[p] = "missing"
+            continue
+        if state.get(p) == m:
+            continue
+        state[p] = m
+        try:
+            v = validate(p)
+        except RuiError as e:
+            events.append({"doc": rel(p), "ok": False, "error": str(e)})
+            continue
+        if not v["ok"]:
+            events.append({"doc": rel(p), "ok": False, "errors": v["errors"], "note": "letzter gueltiger Export bleibt stehen"})
+            continue
+        try:
+            r = export(p, "react-luau", into=root)
+        except RuiError as e:
+            events.append({"doc": rel(p), "ok": False, "error": str(e)})
+            continue
+        events.append({"doc": rel(p), "ok": True, "out": r["out"], "written": r["written"], "removed": r["removed"],
+                       "unchanged": len(r["unchanged"])})
+    return events
+
+
+def watch(project, interval=1.0, emit=print):
+    import time
+    state = {}
+    load_project(project)
+    emit(json.dumps({"watching": project, "stop": "Ctrl+C"}, ensure_ascii=False))
+    try:
+        while True:
+            for ev in watch_step(project, state):
+                emit(json.dumps(ev, ensure_ascii=False))
+            time.sleep(interval)
+    except KeyboardInterrupt:
+        return {"stopped": True}
 
 
 def instances_script(doc, name):

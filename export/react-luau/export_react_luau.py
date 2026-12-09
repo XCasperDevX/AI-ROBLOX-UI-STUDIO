@@ -14,6 +14,9 @@ Erzeugt <ordner>/<Name>/ als Rojo-kompatibles ModuleScript mit:
     Mock.luau          Beispieldaten fuer externe State-Variablen
     Localization.luau  LocalizationTable (nur wenn das Dokument LocalizedStrings hat)
     Runtime.luau       kleine Laufzeit-Hilfen (unveraendert kopiert)
+    Manifest.luau      Dokument-Hash, Exporter- und API-Version, Dateiliste (einzige Datei mit dem Hash)
+
+Schreiben: nur Dateien mit geaendertem Inhalt, atomar (erst .tmp, dann umbenennen), siehe write_export().
 
 Grundsaetze:
 - Deterministisch: gleicher Inhalt ergibt byte-gleichen Output (Objekt-Schluessel werden
@@ -30,7 +33,7 @@ import os
 import re
 import sys
 
-EXPORTER_VERSION = "0.1.0"
+EXPORTER_VERSION = "0.2.0"
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 DEFAULT_PACKAGES = 'game:GetService("ReplicatedStorage"):WaitForChild("Packages")'
@@ -406,7 +409,7 @@ class Exporter:
         lines = [
             f"-- {self.module}/{file}: {purpose}",
             f"-- Erzeugt von swissui-studio React-Luau-Export {EXPORTER_VERSION} (jsdotlua/react 17).",
-            f"-- Quelle: Roblox UI Document {lstr(meta['name'])}, sha256 {self.doc_hash[:16]}, Roblox API {meta.get('apiVersion', 'unbekannt')}.",
+            f"-- Quelle: Roblox UI Document {lstr(meta['name'])}, Roblox API {meta.get('apiVersion', 'unbekannt')}. Hash des Dokuments: Manifest.luau.",
             "-- Nicht von Hand aendern: das Dokument bearbeiten und neu exportieren.",
         ]
         return "\n".join(lines) + "\n"
@@ -1218,6 +1221,22 @@ class Exporter:
         c.line(f"return {m}")
         return self.header("init.luau", "Einstieg: mount(), App, Styles.") + "\n" + c.text()
 
+    def gen_manifest(self, names):
+        """Einzige Datei mit dem Hash des Dokuments (Issue #10): aendert sich nur das Dokument, nicht der
+        Inhalt der anderen Dateien, bleiben diese byte-gleich und werden nicht neu geschrieben."""
+        meta = self.doc["meta"]
+        c = Code()
+        c.line("return {")
+        c.indent()
+        c.line(f"document = {lstr(meta['name'])},")
+        c.line(f"documentHash = {lstr(self.doc_hash)},")
+        c.line(f"exporter = {lstr(EXPORTER_VERSION)},")
+        c.line(f"robloxApi = {lstr(str(meta.get('apiVersion', 'unbekannt')))},")
+        c.line("files = { " + ", ".join(lstr(n) for n in names) + " },")
+        c.dedent()
+        c.line("}")
+        return self.header("Manifest.luau", "Herkunft des Exports (Dokument-Hash, Versionen, Dateien).") + "\n" + c.text()
+
     def export(self):
         self.doc_hash = canonical_hash(self.doc)
         files = {}
@@ -1232,10 +1251,68 @@ class Exporter:
         files["init.luau"] = self.gen_init(has_loc)
         with open(os.path.join(HERE, "runtime", "Runtime.luau"), encoding="utf-8") as f:
             files["Runtime.luau"] = f.read().replace("\r\n", "\n")
+        files["Manifest.luau"] = self.gen_manifest(sorted(list(files) + ["Manifest.luau"]))
         for f in self.doc.get("features", []):
             if f["status"] != "release":
                 self.warn(f"Feature {f['id']} ist {f['status']}: im Export enthalten, aber nicht produktionsreif")
         return dict(sorted(files.items()))
+
+
+def write_atomic(path, text):
+    """Erst in eine versteckte Nachbardatei schreiben, dann umbenennen: ein Beobachter wie Rojo sieht nie
+    eine halb geschriebene Datei. Unbekannte Endungen (.tmp) synchronisiert Rojo nicht."""
+    d = os.path.dirname(path)
+    os.makedirs(d, exist_ok=True)
+    tmp = os.path.join(d, "." + os.path.basename(path) + ".tmp")
+    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+    os.replace(tmp, path)
+
+
+def write_export(target, files):
+    """Schreibt einen Export in target (Issue #10). Gemeinsamer Schreibweg fuer CLI, rui und MCP.
+    - nur Dateien mit geaendertem Inhalt werden geschrieben (Rojo sieht nur echte Aenderungen)
+    - .luau-Dateien, die es im neuen Export nicht mehr gibt, werden einzeln entfernt
+    - der Ordner selbst wird nie geloescht
+    Gibt {"written": [...], "unchanged": [...], "removed": [...]} zurueck."""
+    os.makedirs(target, exist_ok=True)
+    out = {"written": [], "unchanged": [], "removed": []}
+    for name in sorted(os.listdir(target)):
+        if name.endswith(".luau") and name not in files:
+            os.remove(os.path.join(target, name))
+            out["removed"].append(name)
+    for name, text in files.items():
+        path = os.path.join(target, name)
+        try:
+            with open(path, encoding="utf-8", newline="") as f:
+                same = f.read() == text
+        except FileNotFoundError:
+            same = False
+        if same:
+            out["unchanged"].append(name)
+        else:
+            write_atomic(path, text)
+            out["written"].append(name)
+    return out
+
+
+def remove_export(target):
+    """Entfernt einen Export so, wie Rojo es vertraegt: erst die Dateien einzeln, zuletzt den leeren Ordner.
+    Fremde Dateien bleiben liegen, dann bleibt auch der Ordner stehen."""
+    out = {"removed": [], "kept": [], "folderRemoved": False}
+    if not os.path.isdir(target):
+        return out
+    for name in sorted(os.listdir(target)):
+        p = os.path.join(target, name)
+        if os.path.isfile(p) and (name.endswith(".luau") or (name.startswith(".") and name.endswith(".tmp"))):
+            os.remove(p)
+            out["removed"].append(name)
+        else:
+            out["kept"].append(name)
+    if not out["kept"]:
+        os.rmdir(target)
+        out["folderRemoved"] = True
+    return out
 
 
 def export_document(doc, registry=None, schema=None, **opts):
@@ -1292,16 +1369,11 @@ def main(argv):
         print("FEHLER", e)
         return 1
     target = os.path.join(args["out"], module)
-    os.makedirs(target, exist_ok=True)
-    for name in os.listdir(target):
-        if name.endswith(".luau") and name not in files:
-            os.remove(os.path.join(target, name))
-    for name, text in files.items():
-        with open(os.path.join(target, name), "w", encoding="utf-8", newline="\n") as f:
-            f.write(text)
+    res = write_export(target, files)
     for w in warnings:
         print("WARNUNG", w)
-    print(f"OK {target} ({len(files)} Dateien, {len(warnings)} Warnungen)")
+    print(f"OK {target} ({len(files)} Dateien: {len(res['written'])} geschrieben, {len(res['unchanged'])} unveraendert, "
+          f"{len(res['removed'])} entfernt; {len(warnings)} Warnungen)")
     return 0
 
 

@@ -69,3 +69,31 @@ python3 -I export/react-luau/studio/make_loader.py out/debug/ShopUI --out out/st
 ```
 
 Dann in Studio (Befehlsleiste oder MCP `execute_luau`, Edit-Modus) der Reihe nach: `install-react-1..11.luau` (einmalig), `load-ShopUI.luau`, `mount-ShopUI.luau`. Das Mount-Skript gibt SelectorErrors und Messzeilen im Format von `e2e/fixtures/<lauf>/measure.txt` zurück, zum Vergleich mit dem nativen Importer. `unmount-ShopUI.luau` räumt auf. Im Spiel React über Wally installieren, nicht über diese Skripte.
+
+## Direkt ins Spielprojekt (Rojo)
+
+Ein Spielprojekt wird einmal freigegeben. Danach schreibt der Export ohne Kopieren von Hand in dessen Zielordner.
+
+```
+python ai/rui.py project add C:/Pfad/MeinSpiel --export-dir src/client/UI   # legt rui.project.json an
+python ai/rui.py export documents/shop.json --into C:/Pfad/MeinSpiel
+python ai/rui.py watch C:/Pfad/MeinSpiel                                     # Dokumente aus rui.project.json bei jeder Aenderung
+python ai/rui.py remove ShopUI --into C:/Pfad/MeinSpiel                      # erst Dateien, dann leerer Ordner
+```
+
+`rui.project.json` (Schema: `schema/rui.project.schema.json`):
+
+| Feld | Bedeutung |
+|---|---|
+| `exportDir` | Zielordner relativ zum Projekt, jede UI bekommt einen Unterordner |
+| `packages` | Luau-Ausdruck fuer den Ordner mit React/ReactRoblox (Standard `ReplicatedStorage.Packages`) |
+| `assetMap` | JSON-Datei Asset-ID -> `rbxassetid://...` |
+| `debugIds` | `rui_id`-Attribute fuer Messungen |
+| `documents` | Dokumente fuer `rui watch` |
+
+Rojo-sicher:
+- Jede Datei wird atomar geschrieben (versteckte `.tmp`-Datei, dann umbenennen). Rojo synchronisiert `.tmp` nicht.
+- Nur Dateien mit geaendertem Inhalt werden geschrieben. Der Dokument-Hash steht nur noch in `Manifest.luau`, deshalb aendert eine Layout-Aenderung nicht alle Dateien. Ein zweiter Export ohne Aenderung fasst keine Datei an.
+- Der Ordner einer UI wird nie als Ganzes geloescht (Rojo 7.7.0 stuerzt ab, wenn ein beobachteter Ordner mit Unterordnern verschwindet). `rui remove` loescht erst die Dateien, dann den leeren Ordner.
+- Ziele ausserhalb des Tool-Repos und ausserhalb freigegebener Projekte lehnt das Tool weiter ab. Die Freigaben liegen pro Benutzer ausserhalb des Repos (`%APPDATA%/swissui-studio/projects.json` bzw. `~/.config/swissui-studio/projects.json`).
+- Im MCP-Tool: `rui_export` mit `into`.

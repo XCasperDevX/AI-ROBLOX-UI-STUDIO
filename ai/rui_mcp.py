@@ -63,8 +63,11 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "description": "z. B. UIListLayout, FillDirection"},
                                                       "filter": {"type": "string", "description": "nur Properties, die das enthalten"}},
                      "required": ["name"]}},
-    {"name": "rui_export", "description": "Export: 'react-luau' (ModuleScripts, jsdotlua/react) oder 'instances' (Luau-Script, das in Studio native Instances anlegt). Nur wenn die Person es will.",
-     "inputSchema": {"type": "object", "properties": {"path": S, "format": {"type": "string", "enum": ["react-luau", "instances"]}},
+    {"name": "rui_export", "description": "Export: 'react-luau' (ModuleScripts, jsdotlua/react) oder 'instances' (Luau-Script, das in Studio native Instances anlegt). Nur wenn die Person es will. "
+                                          "into = Pfad eines freigegebenen Spielprojekts (rui.project.json): schreibt direkt in dessen exportDir, nur geaenderte Dateien.",
+     "inputSchema": {"type": "object", "properties": {"path": S, "format": {"type": "string", "enum": ["react-luau", "instances"]},
+                                                      "into": {"type": "string", "description": "Spielprojekt (von der Person mit 'rui project add' freigegeben)"},
+                                                      "debugIds": {"type": "boolean"}},
                      "required": ["path", "format"]}},
     {"name": "rui_live", "description": "Der Person in der Web-App (127.0.0.1:5173) zeigen, woran du arbeitest. Beim Start, nach jeder Aenderung (spaetestens alle 60 s) und am Ende mit done=true.",
      "inputSchema": {"type": "object", "properties": {
@@ -119,7 +122,8 @@ class Session:
         if name == "rui_lookup":
             return core.lookup(a["name"], a.get("filter")), []
         if name == "rui_export":
-            return core.export(a["path"], a.get("format") or "react-luau"), []
+            return core.export(a["path"], a.get("format") or "react-luau", into=a.get("into"),
+                               debug_ids=a.get("debugIds")), []
         if name == "rui_live":
             return core.live(self.thread(a), a.get("path"), a.get("focus"), a.get("note"), bool(a.get("done"))), []
         raise core.RuiError(f"Unbekanntes Tool {name}")
