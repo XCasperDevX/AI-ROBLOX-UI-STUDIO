@@ -231,3 +231,37 @@ def test_instance_budget():
     assert any(w.startswith("W13 card: 69") for w in inv["warnings"])
     shop = core.validate("schema/examples/shop-ui.json")
     assert shop["instances"]["total"] == 31 and not any(w.startswith("W13") for w in shop["warnings"])
+
+
+def test_nested_components_and_number_color_inputs(tmp_path):
+    """Komponente in einer Komponente, Zahl-Eingabe in UDim2, Farb-Eingabe im Verlauf (Design-Datei, React-Export)."""
+    sys.path.insert(0, os.path.join(ROOT, "schema"))
+    import design as dm
+    sys.path.insert(0, os.path.join(ROOT, "export", "react-luau"))
+    import export_react_luau as rx
+    bar = {"inputs": {"value": {"type": "number", "default": 0.5}},
+           "root": {"id": "root", "className": "Frame", "properties": {"Size": {"$type": "UDim2", "value": [0, 100, 0, 10]}}, "children": [
+               {"id": "fill", "name": "Fill", "className": "Frame", "properties": {"Size": {"$type": "UDim2", "value": [{"$input": "value"}, 0, 1, 0]}}}]}}
+    card = {"inputs": {"barValue": {"type": "number", "default": 0.5}, "glow": {"type": "Color3", "default": {"$type": "Color3", "value": "#FFFFFF"}}},
+            "root": {"id": "root", "className": "Frame", "children": [
+                {"id": "bar", "name": "Bar", "className": "Frame", "component": {"name": "Bar", "props": {"value": {"$input": "barValue"}}},
+                 "properties": {"Position": {"$type": "UDim2", "value": [0, 4, 0, 4]}}},
+                {"id": "title", "name": "Title", "className": "TextLabel", "properties": {"Text": "x"}, "children": [
+                    {"id": "grad", "name": "Gradient", "className": "UIGradient", "properties": {"Color": {"$type": "ColorSequence", "keypoints": [
+                        {"time": 0, "color": {"$input": "glow"}}, {"time": 1, "color": "#000000"}]}}}]}]}}
+    comps = {"Bar": bar, "Card": card}
+    assert dm.definition_errors(comps) == []
+    loop = {"Bar": dict(bar, root=dict(bar["root"], children=[{"id": "c", "className": "Frame", "component": {"name": "Card"}}])), "Card": card}
+    assert any("im Kreis" in e for e in dm.definition_errors(loop))
+    wrong = {"Bar": bar, "Card": dict(card, inputs=dict(card["inputs"], barValue={"type": "string"}))}
+    assert any("erwartet number" in e for e in dm.definition_errors(wrong))
+    node = {"id": "c1", "className": "Frame", "component": {"name": "Card", "props": {"barValue": 0.25, "glow": {"$type": "Color3", "value": "#FF0000"}}}}
+    flat = dm.instantiate(node, card, comps)
+    fill = flat["children"][0]["children"][0]
+    assert fill["id"] == "c1-bar-fill" and fill["properties"]["Size"]["value"][0] == 0.25
+    assert flat["children"][1]["children"][0]["properties"]["Color"]["keypoints"][0]["color"] == "#FF0000"
+    design = {"designVersion": 1, "name": "T", "stylesheets": [], "components": comps}
+    files, _ = rx.export_design(design, json.load(open(os.path.join(ROOT, "api-registry", "ui-registry.json"), encoding="utf-8")))
+    assert "Size = UDim2.new(value, 0, 1, 0)," in files["Bar.luau"]
+    assert "local Comp_Bar = require(script.Parent.Bar)" in files["Card.luau"] and "value = barValue," in files["Card.luau"]
+    assert "ColorSequenceKeypoint.new(0, glow)" in files["Card.luau"]

@@ -50,7 +50,7 @@ def test_build_from_spec_only(tmp_path):
     sp = tmp_path / "spec.json"
     sp.write_text(json.dumps(small_spec()))
     out = tmp_path / "out"
-    res = SB.build(sp, out, name="SmallSpec", render=False, log=lambda *_: None)
+    res = SB.build(sp, out, name="SmallSpec", render=False, log=lambda *_: None, components=False)   # gewöhnliche Knoten, nur der Balken ist Komponente
     doc = json.loads((out / "SmallSpec.rui.json").read_text())
     design = json.loads((out / "design" / "SmallSpec.design.json").read_text())
     assert res["components"] == ["ProgressBar"] and doc["imports"] == ["design/SmallSpec.design.json"]
@@ -119,3 +119,68 @@ def test_text_measure_finds_ink_outline_and_gradient():
     ImageDraw.Draw(img2).text((20, 14), "#tank", font=ImageFont.load_default(size=28), fill=(15, 5, 30, 255))
     r2 = A.text_measure(np.asarray(img2).astype(np.float32), [12, 8, 150, 44])
     assert r2["color"].upper() < "#40" and "outline" not in r2
+
+
+def card_spec():
+    """Zwei gleiche Karten (zwei Varianten) mit Titel, Balken und Bild; der zweiten fehlt der Untertitel."""
+    sp = small_spec()
+    psp = sp["components"]["Panel"]["spec"]
+    sp["components"] = {"Card-a": {"component": "Card", "variant": "a", "size": [220, 160], "spec": psp},
+                        "Card-b": {"component": "Card", "variant": "b", "size": [220, 160], "spec": psp},
+                        "bar-a": sp["components"]["bar-a"]}
+    bw, bh = sp["components"]["bar-a"]["size"]
+    sp["source"] = {"size": [520, 220]}
+    inst, texts, images = [], [], []
+    for k, (cid, x, tex, title, col) in enumerate([("card-one", 20, "Card-a", "ALPHA", "#FFD070"), ("card-two", 270, "Card-b", "BETA", "#70C0FF")]):
+        inst.append({"id": cid, "parent": None, "z": 1, "order": 10 * k, "box": [x, 20, 220, 160], "component": "Card", "variant": tex[-1], "spec": tex})
+        inst.append({"id": cid + "-bar", "parent": cid, "z": 2, "order": 10 * k + 3, "box": [x + 10, 110, bw, bh], "component": "ProgressBar",
+                     "spec": "bar-a", "value": 0.2 + 0.5 * k})
+        texts.append({"id": cid + "-title", "parent": cid, "z": 2, "order": 10 * k + 1, "box": [x + 20, 30, 120, 30], "text": title, "align": "left",
+                      "font": {"family": "Montserrat", "role": "heavy"}, "color": col, "ink_box": [x + 22, 34, 90 + 10 * k, 21]})
+        images.append({"id": cid + "-icon", "parent": cid, "z": 2, "order": 10 * k + 2, "box": [x + 160, 30, 40, 40], "slot": "icon", "description": "Schwert"})
+    texts.append({"id": "card-one-sub", "parent": "card-one", "z": 3, "order": 5, "box": [40, 70, 100, 16], "text": "common", "align": "left",
+                  "font": {"family": "Montserrat", "role": "soft"}, "color": "#909090", "ink_box": [42, 72, 60, 12]})
+    sp.update(instances=inst, texts=texts, images=images)
+    return sp
+
+
+def test_components_from_spec(tmp_path):
+    sp = tmp_path / "spec.json"
+    sp.write_text(json.dumps(card_spec()))
+    out = tmp_path / "out"
+    res = SB.build(sp, out, name="Cards", render=False, log=lambda *_: None)
+    assert res["components"] == ["Card", "ProgressBar"]
+    doc = json.loads((out / "Cards.rui.json").read_text())
+    comp = json.loads((out / "design" / "Cards.design.json").read_text())["components"]["Card"]
+    ins = comp["inputs"]
+    # was sich je Instanz unterscheidet, ist eine Eingabe; der Balken ist eine Komponente in der Komponente
+    assert {"texture", "titleText", "titleColor", "barValue", "barTrack", "barFill", "showSub", "subText", "iconImage"} <= set(ins)
+    assert ins["showSub"] == {"type": "boolean", "default": True, "description": "sub zeigen"} or ins["showSub"]["default"] is True
+    bar = find(comp["root"], "bar")
+    assert bar["component"] == {"name": "ProgressBar", "props": {k: {"$input": "bar" + k.capitalize()} for k in bar["component"]["props"]}}
+    assert find(comp["root"], "title")["properties"]["TextColor3"] == {"$input": "titleColor"}
+    one, two = find(doc["root"], "card-one"), find(doc["root"], "card-two")
+    assert "children" not in one and one["component"]["name"] == "Card"
+    p1, p2 = one["component"]["props"], two["component"]["props"]
+    assert (p1["titleText"], p2["titleText"], p1["barValue"], p2["barValue"]) == ("ALPHA", "BETA", 0.2, 0.7)
+    assert p1["texture"]["asset"] != p2["texture"]["asset"] and p2["showSub"] is False and "showSub" not in p1
+    assert p1["titleColor"] == {"$type": "Color3", "value": "#FFD070"}
+    v = subprocess.run([sys.executable, os.path.join(ROOT, "schema", "validate.py"), str(out / "Cards.rui.json")], capture_output=True, text=True)
+    assert v.returncode == 0, v.stdout[-800:]
+    # eingesetzt: Karte zwei zeigt ihren Text, ihren Wert, und der fehlende Untertitel ist unsichtbar
+    flat = SB.resolved(doc, out / "Cards.rui.json")
+    assert find(flat["root"], "card-two-title")["properties"]["Text"] == "BETA"
+    assert find(flat["root"], "card-two-bar-fill")["properties"]["Size"]["value"][0] == 0.7
+    assert find(flat["root"], "card-two-sub")["properties"]["Visible"] is False
+    e = subprocess.run([sys.executable, os.path.join(ROOT, "export", "react-luau", "export_react_luau.py"), str(out / "Cards.rui.json"),
+                        "--out", str(out / "react")], capture_output=True, text=True)
+    assert e.returncode == 0, e.stdout[-800:]
+    lua = (out / "react" / "_Design" / "Card.luau").read_text()
+    assert "local Comp_ProgressBar = require(script.Parent.ProgressBar)" in lua and "e(Comp_ProgressBar, {" in lua
+    assert "value = barValue," in lua and "track = barTrack," in lua and "Text = titleText," in lua and "Visible = showSub," in lua
+    app = (out / "react" / "Cards" / "App.luau").read_text()
+    assert app.count("e(Design.Components.Card, {") == 2 and 'titleText = "BETA",' in app
+    assert 'texture = Assets["spec-card-b"],' in app                         # Content-Eingaben reisen als URI-Text
+    # ohne Komponenten (--flat) bleiben die Karten gewöhnliche Knoten mit Kindern
+    res2 = SB.build(sp, tmp_path / "flat", name="Cards", render=False, log=lambda *_: None, components=False)
+    assert res2["components"] == ["ProgressBar"]

@@ -50,52 +50,70 @@ def _ink(text):
     return top, deep
 
 
-def text_nodes(t, origin):
-    """TextLabel(s) aus der Spez eines Textes: Grösse aus der Höhe der Tinte, Lage so, dass die Tinte im gemessenen
-    Kasten sitzt; Kontur als UIStroke, Verlauf als UIGradient, Schatten als zweiter TextLabel darunter."""
+def text_style(t):
+    """Satz eines Textes aus seiner Spez: Schriftgrad (em), Grundlinie und Anker im Bild, Schnitt, Farben, Kontur."""
     font = t.get("font") or {}
     role = font.get("role") or "plain"
-    weight = font.get("weight") or ROLE_FACE.get(role, ("Bold", "Normal"))[0]
-    style = font.get("style") or ROLE_FACE.get(role, ("Bold", "Normal"))[1]
     bx, by, bw, bh = t.get("ink_box") or t["box"]
     top, deep = _ink(t.get("text") or "")
     em = max(4.0, bh / (top + deep))
+    align = {"left": "Left", "right": "Right", "center": "Center"}.get(t.get("align") or "left", "Left")
+    return {"em": em, "base": by + top * em, "top": top, "deep": deep, "align": align, "ink_w": bw,
+            "anchor": bx if align == "Left" else bx + bw / 2.0 if align == "Center" else bx + bw,
+            "family": font.get("family") or "Montserrat", "role": role,
+            "weight": font.get("weight") or ROLE_FACE.get(role, ("Bold", "Normal"))[0],
+            "style": font.get("style") or ROLE_FACE.get(role, ("Bold", "Normal"))[1],
+            "color": t.get("color") or "#FFFFFF", "gradient": t.get("gradient"), "outline": t.get("outline"),
+            "shadow": t.get("shadow") if t.get("outline") else None}
+
+
+def text_label(st, nid, name, origin, text, color=None, top=None, bottom=None):
+    """TextLabel(s) aus einem Satz (text_style): Grösse aus dem Schriftgrad, Lage so, dass die Tinte am gemessenen
+    Ort sitzt; Kontur als UIStroke, Verlauf als UIGradient, Schatten als zweiter TextLabel darunter.
+    text, color, top, bottom dürfen Eingaben einer Komponente sein ({"$input": name}); sonst gelten die Werte des Satzes."""
+    em = st["em"]
     size = round(em * (ASC + DESC), 1)
     lh = int(math.ceil(size))
-    y = by - (ASC - top) * em - (lh - size) / 2.0
-    align = {"left": "Left", "right": "Right", "center": "Center"}.get(t.get("align") or "left", "Left")
-    x = bx - (0 if align == "Left" else TEXT_PAD if align == "Center" else 2 * TEXT_PAD)
-    w = bw + 2 * TEXT_PAD
-    ol, gr, sh = t.get("outline"), t.get("gradient"), t.get("shadow")
+    y = st["base"] - ASC * em - (lh - size) / 2.0
+    w = st["ink_w"] + 2 * TEXT_PAD
+    x = st["anchor"] - (0 if st["align"] == "Left" else w / 2.0 if st["align"] == "Center" else w)
+    ol, gr, sh = st.get("outline"), st.get("gradient"), st.get("shadow")
+    solid = color if color is not None else st["color"]
     props = {"Position": B.U2(x - origin[0], y - origin[1]), "Size": B.U2(w, lh), "BackgroundTransparency": 1, "BorderSizePixel": 0,
-             "Text": t.get("text") or "", "FontFace": B.font_value({"family": font.get("family") or "Montserrat", "weight": weight, "style": style}),
-             "TextSize": size, "TextColor3": B.C3("#FFFFFF" if gr else t.get("color") or "#FFFFFF"),
-             "TextXAlignment": B.E("TextXAlignment", align), "TextYAlignment": B.E("TextYAlignment", "Center")}
+             "Text": text, "FontFace": B.font_value({"family": st["family"], "weight": st["weight"], "style": st["style"]}),
+             "TextSize": size, "TextColor3": B.C3("#FFFFFF") if gr else (solid if isinstance(solid, dict) else B.C3(solid)),
+             "TextXAlignment": B.E("TextXAlignment", st["align"]), "TextYAlignment": B.E("TextYAlignment", "Center")}
 
-    def stroke(sid, color):
+    def stroke(sid, col):
         return {"id": sid, "name": "Stroke", "className": "UIStroke", "properties": {
-            "ApplyStrokeMode": B.E("ApplyStrokeMode", "Contextual"), "Color": B.C3(color), "Thickness": ol["thickness"],
+            "ApplyStrokeMode": B.E("ApplyStrokeMode", "Contextual"), "Color": B.C3(col), "Thickness": ol["thickness"],
             "LineJoinMode": B.E("LineJoinMode", "Round")}}
-    node = {"id": t["id"], "name": B._inst_name(t["id"]), "className": "TextLabel", "properties": props,
-            "attributes": {"RuiFontRole": role}, "children": []}
+    node = {"id": nid, "name": name, "className": "TextLabel", "properties": props,
+            "attributes": {"RuiFontRole": st["role"]}, "children": []}
     if ol:
-        node["children"].append(stroke(t["id"] + "-stroke", ol["color"]))
+        node["children"].append(stroke(nid + "-stroke", ol["color"]))
     if gr:
         # gemessen bei etwa 15 % und 85 % der Tintenhöhe; der Verlauf läuft über die ganze Zeile des TextLabels
-        t0 = (by + 0.15 * bh - y) / lh
-        t1 = (by + 0.85 * bh - y) / lh
-        kps = [{"time": 0, "color": gr["top"]}, {"time": round(min(max(t0, 0.01), 0.98), 4), "color": gr["top"]},
-               {"time": round(min(max(t1, t0 + 0.01), 0.99), 4), "color": gr["bottom"]}, {"time": 1, "color": gr["bottom"]}]
-        node["children"].append({"id": t["id"] + "-gradient", "name": "Gradient", "className": "UIGradient", "properties": {
+        ink0, ink_h = st["base"] - st["top"] * em, (st["top"] + st["deep"]) * em
+        t0, t1 = (ink0 + 0.15 * ink_h - y) / lh, (ink0 + 0.85 * ink_h - y) / lh
+        c0, c1 = top if top is not None else gr["top"], bottom if bottom is not None else gr["bottom"]
+        kps = [{"time": 0, "color": c0}, {"time": round(min(max(t0, 0.01), 0.98), 4), "color": c0},
+               {"time": round(min(max(t1, t0 + 0.01), 0.99), 4), "color": c1}, {"time": 1, "color": c1}]
+        node["children"].append({"id": nid + "-gradient", "name": "Gradient", "className": "UIGradient", "properties": {
             "Rotation": 90, "Color": {"$type": "ColorSequence", "keypoints": kps}}})
     if not node["children"]:
         del node["children"]
     out = [node]
     if sh and ol:
         sp = dict(props, TextColor3=B.C3(sh["color"]), Position=B.U2(x - origin[0], y - origin[1] + sh["dy"]))
-        out.insert(0, {"id": t["id"] + "-shadow", "name": B._inst_name(t["id"]) + "Shadow", "className": "TextLabel", "properties": sp,
-                       "attributes": {"RuiShadow": True}, "children": [stroke(t["id"] + "-shadow-stroke", sh["color"])]})
+        out.insert(0, {"id": nid + "-shadow", "name": name + "Shadow", "className": "TextLabel", "properties": sp,
+                       "attributes": {"RuiShadow": True}, "children": [stroke(nid + "-shadow-stroke", sh["color"])]})
     return out
+
+
+def text_nodes(t, origin):
+    """TextLabel(s) eines Textes der Spez (ohne Komponente)."""
+    return text_label(text_style(t), t["id"], B._inst_name(t["id"]), origin, t.get("text") or "")
 
 
 BAR_EXTRA = 64                               # so viel länger wird der Balken gezeichnet, damit das Ende der Füllung frei steht
@@ -200,8 +218,9 @@ def bar_component(group, geom):
             "inputs": inputs, "root": root}
 
 
-def build_doc(spec, out, name="SpecUI"):
-    """UI-Dokument allein aus der Spez. Schreibt die Texturen nach <out>/assets/spec und gibt das Dokument zurück."""
+def build_doc(spec, out, name="SpecUI", components=True, info=None):
+    """UI-Dokument allein aus der Spez. Schreibt die Texturen nach <out>/assets/spec und gibt (Dokument, Design-Datei)
+    zurück. components=False: nur die Balken sind Komponenten, alles andere gewöhnliche Knoten."""
     from .slots import file_url
     out = Path(out)
     adir = out / "assets" / "spec"
@@ -229,9 +248,41 @@ def build_doc(spec, out, name="SpecUI"):
     for kind, it in items:
         kids.setdefault(it.get("parent"), []).append((it.get("z") or 0, it.get("order") or 0, kind, it))
 
+    def bar_use(it):
+        """Balken als Instanz der React-Komponente: (Name, Eingaben, Versatz in y). Legt Definition und Texturen an."""
+        tex, g = it["spec"], bar_of[it["spec"]]
+        sp = comps[tex]["spec"]
+        if tex not in bars:
+            bars[tex] = bar_layers(sp, g)
+        lay = bars[tex]
+        if g["name"] not in design:
+            design[g["name"]] = bar_component(g, lay["geom"])
+        cprops = {"value": round(it["value"] if it.get("value") is not None else bar_value(sp), 4)}
+        for role in ("track", "fill") + (("glint",) if "glint" in lay else ()):
+            cprops[role] = {"$type": "Content", "asset": asset(tex, role, lambda role=role: lay[role])}
+        return g["name"], cprops, int(round(sp["capsule"]["yc"] - g["capsule"]["yc"]))
+
+    plan = None
+    if components:
+        from .spec_components import Planner
+        ordered = {p: [(k, it) for _, _, k, it in sorted(lst, key=lambda q: (q[0], q[1]))] for p, lst in kids.items()}
+        plan = Planner(spec, ordered, bar_use, lambda tex: {"$type": "Content", "asset": asset(tex, "", lambda: S.draw(comps[tex]["spec"]))},
+                       design).plan()
+        if info is not None:
+            info["skipped"] = plan.skipped
+
     def make(kind, it, origin, zi):
         nid = it["id"]
         x, y, w, h = [int(round(v)) for v in it["box"]]
+        if plan and kind == "inst" and nid in plan.member:
+            # Instanz einer Komponente: Aufbau und Kinder stehen in der Design-Datei, hier nur die Eingaben
+            cname = plan.member[nid]
+            at = {"RuiComponent": cname, "RuiSpec": it["spec"]}
+            if it.get("variant"):
+                at["RuiVariant"] = it["variant"]
+            return [{"id": nid, "name": B._inst_name(nid), "className": plan.defs[cname]["root"]["className"],
+                     "component": {"name": cname, "props": plan.props(cname, it)},
+                     "properties": {"Position": B.U2(x - origin[0], y - origin[1]), "ZIndex": zi}, "attributes": at}]
         if kind == "text":
             nodes = text_nodes(it, origin)
             for nd in nodes:
@@ -267,20 +318,11 @@ def build_doc(spec, out, name="SpecUI"):
                     at["RuiVariant"] = it["variant"]
             if sp and sp["kind"] == "bar":
                 # Balken = Instanz der React-Komponente: Wert und Texturen als Eingaben, Aufbau in der Design-Datei
-                tex, g = it["spec"], bar_of[it["spec"]]
-                if tex not in bars:
-                    bars[tex] = bar_layers(sp, g)
-                lay = bars[tex]
-                if g["name"] not in design:
-                    design[g["name"]] = bar_component(g, lay["geom"])
-                cprops = {"value": round(it["value"] if it.get("value") is not None else bar_value(sp), 4)}
-                for role in ("track", "fill") + (("glint",) if "glint" in lay else ()):
-                    cprops[role] = {"$type": "Content", "asset": asset(tex, role, lambda role=role: lay[role])}
-                dy = int(round(sp["capsule"]["yc"] - g["capsule"]["yc"]))
+                cname, cprops, dy = bar_use(it)
                 return [{"id": nid, "name": B._inst_name(nid), "className": "Frame",
-                         "component": {"name": g["name"], "props": cprops},
+                         "component": {"name": cname, "props": cprops},
                          "properties": {"Position": B.U2(x - origin[0], y + dy - origin[1]), "ZIndex": zi},
-                         "attributes": {"RuiComponent": "ProgressBar", "RuiSpec": tex, "RuiValue": cprops["value"]}}]
+                         "attributes": {"RuiComponent": "ProgressBar", "RuiSpec": it["spec"], "RuiValue": cprops["value"]}}]
             elif sp:
                 tex = it["spec"]
                 node["className"] = "ImageLabel"
@@ -312,6 +354,8 @@ def build_doc(spec, out, name="SpecUI"):
                     "generator": f"swissui-studio/ref2ui-{config.VERSION}",
                     "designViewport": {"$type": "Vector2", "value": [W, H]}},
            "stylesheets": sheets, "assets": assets, "root": root}
+    if plan:
+        design.update(plan.defs)
     dfile = None
     if design:
         dfile = {"$schema": "../../schema/rui.design.schema.json", "designVersion": 1, "name": name,
@@ -359,11 +403,12 @@ def measure(render_png, reference, spec, out):
     return res
 
 
-def build(spec_path, out, name="SpecUI", render=True, reference=None, log=print):
+def build(spec_path, out, name="SpecUI", render=True, reference=None, log=print, components=True):
     spec = json.loads(Path(spec_path).read_text())
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
-    doc, design = build_doc(spec, out, name)
+    info = {}
+    doc, design = build_doc(spec, out, name, components, info)
     dp = out / f"{name}.rui.json"
     dp.write_text(json.dumps(doc, ensure_ascii=False, indent=1))
     res = {"doc": str(dp), "assets": len(doc["assets"])}
@@ -372,6 +417,8 @@ def build(spec_path, out, name="SpecUI", render=True, reference=None, log=print)
         (out / "design" / f"{name}.design.json").write_text(json.dumps(design, ensure_ascii=False, indent=1))
         res["design"] = str(out / "design" / f"{name}.design.json")
         res["components"] = sorted(design["components"])
+        if info.get("skipped"):
+            res["not_components"] = info["skipped"]
     log(f"[spec-build] Dokument {dp} ({len(doc['assets'])} Texturen aus der Spez gezeichnet"
         + (f", Komponenten: {', '.join(sorted(design['components']))}" if design else "") + ")")
     if render:

@@ -83,6 +83,7 @@ def main(argv=None):
     sb.add_argument("--name", default="SpecUI")
     sb.add_argument("--reference", default=None, help="Vorlage, nur zum Messen des fertigen Renderings")
     sb.add_argument("--no-render", action="store_true")
+    sb.add_argument("--flat", action="store_true", help="nur die Balken als Komponenten, alles andere gewöhnliche Knoten")
     ct = sub.add_parser("contact", help="Kontaktbögen: alle Zwischenbilder eines Laufs beschriftet")
     ct.add_argument("run")
     ct.add_argument("--out")
@@ -97,7 +98,7 @@ def main(argv=None):
         return 0
     if a.cmd == "spec-build":
         from . import spec_build
-        res = spec_build.build(a.spec, a.out, a.name, render=not a.no_render, reference=a.reference)
+        res = spec_build.build(a.spec, a.out, a.name, render=not a.no_render, reference=a.reference, components=not a.flat)
         print(json.dumps(res, ensure_ascii=False))
         return 0
     if a.cmd == "contact":
