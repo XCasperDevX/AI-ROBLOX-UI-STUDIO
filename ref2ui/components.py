@@ -1101,15 +1101,23 @@ def functional_layers(textures, adir, log=print):
         tex = np.dstack([t["rgb"], t["a"]]).astype(np.float32) * 255.0
         seen = t.get("seen_mask")
         seen = np.ones((h, w), bool) if seen is None or seen.shape != (h, w) else seen.astype(bool)
-        try:
-            model = L.fit(tex, seen)
-            comp = L.composite(model)
-            strict, _ = L.compare(comp, tex, seen)
-            soft, _ = L.compare(comp, tex, seen, soft=1.0)
-        except Exception as e:                                   # nicht jede Form ist ein Viereck: dann bleibt das Bild
-            log(f"[components] Ebenen {t['name']}: nicht messbar ({type(e).__name__})")
-            continue
-        cand.append({"t": t, "model": model, "comp": comp, "strict": strict["fidelity"], "soft": soft["fidelity"]})
+        best = None
+        # Balken zuerst als Kapsel (runde Enden, Glanzpunkt), sonst wie alle anderen als Viereck; das bessere gilt
+        for fitter in ((L.fit_bar, L.fit) if t["kind"] == "bar" else (L.fit,)):
+            try:
+                model = fitter(tex, seen)
+                if model is None:
+                    continue
+                comp = L.composite(model)
+                strict, _ = L.compare(comp, tex, seen)
+                soft, _ = L.compare(comp, tex, seen, soft=1.0)
+            except Exception as e:                               # nicht jede Form passt: dann bleibt das Bild
+                log(f"[components] Ebenen {t['name']}: nicht messbar ({type(e).__name__})")
+                continue
+            if best is None or soft["fidelity"] > best["soft"]:
+                best = {"t": t, "model": model, "comp": comp, "strict": strict["fidelity"], "soft": soft["fidelity"]}
+        if best:
+            cand.append(best)
     groups = {}
     for c in cand:
         groups.setdefault(c["t"]["component"] or c["t"]["name"], []).append(c)

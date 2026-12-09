@@ -127,3 +127,54 @@ def test_contact_sheet(tmp_path):
     p = contact.sheet(ims, tmp_path / "bogen.png", title="Probe")
     with Image.open(p) as im:
         assert im.width > 300 and im.height > 100
+
+
+def synthetic_capsule(w=200, h=26, value=0.6):
+    """Balken mit runden Enden: dunkle Schiene, Füllung mit Verlauf, heller Glanzpunkt am Ende, Hintergrund rundum."""
+    y, x = np.mgrid[0:h, 0:w].astype(np.float32)
+    yc, r, xa, xz = 12.5, 5.0, 8.0, 192.0
+    cx = np.clip(x + 0.5, xa + r, xz - r)
+    d = r - np.hypot(x + 0.5 - cx, y + 0.5 - yc)                 # innen positiv
+    cov = np.clip(d + 0.5, 0, 1)[..., None]
+    img = np.full((h, w, 3), 26.0, np.float32)
+    shade = (1.0 - 0.35 * np.abs(y + 0.5 - yc) / r)[..., None]
+    track = np.array([60.0, 30.0, 90.0]) * shade
+    img = img * (1 - cov) + track * cov
+    xb = xa + value * (xz - xa)
+    t = ((x + 0.5 - xa) / (xb - xa)).clip(0, 1)[..., None]
+    fill = (np.array([120.0, 60.0, 230.0]) * (1 - t) + np.array([240.0, 150.0, 250.0]) * t) * shade
+    fc = cov * np.clip(xb - (x + 0.5) + 0.5, 0, 1)[..., None]
+    img = img * (1 - fc) + fill * fc
+    g = np.exp(-(((x + 0.5 - xb) / 3.0) ** 2 + ((y + 0.5 - yc) / 3.0) ** 2))[..., None]
+    img = img * (1 - g) + 255.0 * g
+    return np.dstack([img, np.full((h, w), 255.0, np.float32)]).astype(np.float32), xb
+
+
+def test_capsule_bar_layers_and_value():
+    tex, xb = synthetic_capsule()
+    m = L.fit_bar(tex)
+    assert m is not None and m["kind"] == "bar"
+    assert abs(m["xb"] - xb) < 2.0
+    assert abs(L.value_of(m) - 0.6) < 0.03
+    strict, _ = L.compare(L.composite(m), tex)
+    assert strict["fidelity"] > 0.97
+    exp = L.export(m)
+    roles = [lay["role"] for lay in exp["layers"]]
+    assert roles[:2] == ["ground", "fill"] and "detail" in roles
+    fill = next(lay for lay in exp["layers"] if lay["role"] == "fill")
+    assert fill["slice"] and fill["color"] and fill["follow"]["span"] > 150
+    # Wert ändern: Füllung und Glanzpunkt wandern, die Schiene bleibt
+    lo, hi = L.composite(m, 0.25), L.composite(m, 0.9)
+    xq = int(8 + 0.25 * 184)
+    assert lo[12, xq + 12, :3].max() < 110 and hi[12, 150, 2] > 200
+    assert hi[12, int(8 + 0.9 * 184), :3].min() > 200            # Glanzpunkt am neuen Ende
+    nodes = L.nodes(exp, "bar", lambda lay: "asset-" + lay["name"])
+    glint = next(n for n in nodes if n["name"] == "GlintClip")["children"][0]
+    assert glint["attributes"]["RuiValueSpan"] > 0.8
+    assert glint["properties"]["Size"]["value"][0] == 0           # feste Grösse, nur die Lage folgt dem Wert
+
+
+def test_capsule_bar_needs_boundary():
+    tex, _ = synthetic_capsule(value=0.6)
+    tex[...] = tex[:, 180:181]                                    # nur noch Hintergrund: kein Balken messbar
+    assert L.fit_bar(tex) is None

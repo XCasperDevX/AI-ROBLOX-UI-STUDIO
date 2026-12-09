@@ -8,6 +8,10 @@ herausgelösten Textur ein Modell mit einzelnen, steuerbaren Ebenen und zeichnet
   Dots     periodisches Muster (Punktraster) als kleine Kachel + UIGradient für Farbe und Deckung
   Frame    Rahmen, Aussenlinie und Schein aus dem Randprofil je Seite (9-Slice)
 
+Fortschrittsbalken mit runden Enden (fit_bar) bekommen stattdessen Track (Schiene, 9-Slice), Fill (Breite = Wert,
+UIGradient), Glint (Glanzpunkt, wandert mit dem Wert), dazu fest Cap (Glanz am linken Ende) und Back (Rest der
+Fläche hinter dem Balken).
+
 Alles wird gemessen, nichts geraten: Kanten als Geraden, Randprofil als Funktion des Abstands zur Kante,
 Flächen als Produkt Spaltenfarbe x Zeilenhelligkeit, Muster über die Autokorrelation des Rests.
 Die neu gezeichnete Fassung wird wie jede andere Textur gegen das Original gemessen.
@@ -342,6 +346,8 @@ def _boundary_at(model, value):
 
 def value_of(model):
     """Füllstand 0..1: Lage der gemessenen Grenze in der Mitte der Höhe zwischen linker und rechter Kante."""
+    if model.get("kind") == "bar":
+        return float((model["xb"] - model["xa"]) / max(model["xz"] - model["xa"], 1e-3))
     if not model.get("boundary"):
         return None
     w, h = model["size"]
@@ -449,6 +455,8 @@ def frame_layer(model):
 
 def composite(model, value=None, pattern=True):
     """Alle Ebenen übereinander, RGBA 0..255 (nicht vormultipliziert)."""
+    if model.get("kind") == "bar":
+        return bar_composite(model, value)
     base, cov = base_composite(model, value)
     if pattern and model.get("pattern"):
         base = apply_pattern(model, base, value)
@@ -828,6 +836,303 @@ def apply_pattern(model, base, value=None):
     return base * (1 - al) + col[None] * al
 
 
+# ---------------------------------------------------------------- Balken mit runden Enden (Kapsel)
+
+BAR_TOL = 21.0                               # mittlere Abweichung (Summe über R, G, B), bis zu der eine Spalte zur Mitte zählt
+BAR_STEP = 40.0                              # Mindest-Farbsprung an der Füllgrenze
+
+
+def _min_alpha(O, U, gain=1.03):
+    """Kleinste Deckung a, mit der eine Ebene F über U (RGB 0..255) genau O ergibt; Rückgabe Farbe F und a."""
+    up = (O - U) / np.maximum(255.0 - U, 1.0)
+    dn = (U - O) / np.maximum(U, 1.0)
+    a = np.clip(np.maximum(up, dn).max(-1) * gain, 0, 1)
+    F = np.clip((O - (1 - a[..., None]) * U) / np.maximum(a[..., None], 0.02), 0, 255)
+    return F, a
+
+
+def _run_end(bad, start, step):
+    """Geht von `start` in Richtung `step`, bis drei Spalten in Folge ruhig sind; Index der ersten davon."""
+    n, i, calm = len(bad), start, 0
+    while 0 <= i < n:
+        calm = 0 if bad[i] else calm + 1
+        if calm == 3:
+            return i - 2 * step
+        i += step
+    return None
+
+
+def fit_bar(tex, seen=None, _xb=None):
+    """Fortschrittsbalken mit runden Enden als Ebenen: Schiene (9-Slice), Füllung (9-Slice, Breite = Wert,
+    Farbe als UIGradient) und Glanzpunkt am Ende der Füllung. Die Mitte von Schiene und Füllung ist ein
+    gemessenes Zeilenprofil, die runden Enden stammen aus der Textur. Rückgabe None, wenn keine Füllgrenze
+    oder zu wenig freie Schiene zu sehen ist."""
+    tex = np.asarray(tex, np.float32)
+    h, w = tex.shape[:2]
+    seen = np.ones((h, w), bool) if seen is None else np.asarray(seen, bool)
+    rgb, al = tex[..., :3], tex[..., 3] / 255.0
+    ok = seen & (al > 0.98)
+    if w < 48 or ok.sum() < 200:
+        return None
+    # fast ganz verdeckte Zeilen (ein Nachbar liegt darüber): dort gilt die herausgelöste Textur als Messung
+    seen0 = seen
+    hid = ok.sum(1) < 0.2 * w
+    ok[hid] = al[hid] > 0.98
+    # Zeilen der Kapsel: dort springt die Farbe an der Füllgrenze
+    sm = cv2.GaussianBlur(rgb, (0, 0), 1.5)
+    step = np.zeros((h, w), np.float32)
+    step[:, 4:-4] = np.sqrt(((sm[:, 8:] - sm[:, :-8]) ** 2).sum(-1))
+    step[:, :12] = 0
+    step[:, -12:] = 0
+    okb = cv2.erode(ok.astype(np.uint8), np.ones((1, 9), np.uint8)) > 0
+    step[~okb] = 0                                               # Sprünge an verdeckten Stellen zählen nicht
+    cs = step.sum(0)
+    xc = int(np.argmax(cv2.GaussianBlur(cs[None], (0, 0), 1.5)[0]))
+    rs = step[:, max(0, xc - 3): xc + 4].max(1)                   # Sprung je Zeile an der gemeinsamen Grenze
+    if rs.max() < BAR_STEP:
+        return None
+    rows = np.where(_main_run(rs, 0.5 * float(rs.max())) > 0)[0]
+    if len(rows) < 4:
+        return None
+    r0, r1 = int(rows[0]), int(rows[-1]) + 1
+    xb = float(np.median(xc - 3 + np.argmax(step[r0:r1, max(0, xc - 3): xc + 4], 1)))
+    if _xb is not None:
+        xb = float(_xb)
+    # Enden der Kapsel: stärkste Kante der mittleren Zeilen ganz links und ganz rechts
+    mid = cv2.GaussianBlur(rgb[r0:r1].sum(-1).mean(0)[None] * al[r0:r1].mean(0)[None], (0, 0), 1.0)[0]
+    gr = np.abs(np.gradient(mid))
+    n_end = int(min(24, w // 5))
+    xa = float(_subpix(gr[:n_end])[0])
+    xz = float(w - n_end + _subpix(gr[w - n_end:])[0])
+    rr = slice(max(0, r0 - 1), min(h, r1 + 1))
+    with np.errstate(all="ignore"):
+        V = np.where(ok[..., None], rgb, np.nan)
+        # ---- Schiene: Zeilenprofil aus den freien Spalten rechts der Grenze
+        c0, c1 = int(xb) + 8, w - 8
+        if c1 - c0 < 6:
+            return None
+        pg = _fill_nan(np.nanmedian(V[:, c0:c1], axis=1))
+        dist = np.nan_to_num(np.nanmean(np.abs(V[rr] - pg[rr, None]).sum(-1), 0), nan=1e6)   # ohne Messung: nicht ruhig
+        # dunkle Schiene auf dunklem Grund: Schwelle am Rauschen der freien Mitte ausrichten
+        tol_g = float(np.clip(3.0 * np.median(dist[c0:c1]), 6.0, BAR_TOL))
+        gl = _run_end(dist > tol_g, int(xb) + 2, 1)
+        g_r = _run_end(dist > tol_g, w - 1, -1)
+        if gl is None or g_r is None or g_r - gl < 5:
+            return None
+        pg = _fill_nan(np.nanmedian(V[:, gl:g_r + 1], axis=1))
+        pa = _fill_nan(np.nanmedian(np.where(seen, al, np.nan)[:, gl:g_r + 1], axis=1)[:, None], 1.0)[:, 0]
+    track = np.concatenate([np.broadcast_to(pg[:, None], (h, w, 3)), np.broadcast_to(pa[:, None, None] * 255.0, (h, w, 1))], -1).copy()
+    track[:, g_r + 1:] = tex[:, g_r + 1:]
+    ncap = w - (g_r + 1)
+    # linkes Ende = rechtes Ende gespiegelt (an den Enden der Kapsel ausgerichtet)
+    src = np.clip(np.round(xa + xz - np.arange(w)).astype(int), 0, w - 1)
+    lcap = int(min(max(0, math.ceil(xa + xz - (g_r + 1))) + 1, w))
+    track[:, :lcap] = track[:, src[:lcap]]
+    T = track[..., :3]
+    # ---- Füllung: Deckung je Zeile aus dem Unterschied zur Schiene, Farbe = g(x) * s(y)
+    f0, f1 = int(xa) + 10, int(xb) - 8
+    if f1 - f0 < 6:
+        return None
+    with np.errstate(all="ignore"):
+        pf = _fill_nan(np.nanmedian(V[:, f0:f1], axis=1))
+    af = np.clip((np.abs(pf - pg).sum(-1) - 6.0) / 18.0, 0, 1)
+    af[r0:r1] = 1.0
+    C = (rgb - (1 - af[:, None, None]) * T) / np.maximum(af[:, None, None], 0.05)
+    m = ok & (af[:, None] > 0.05)
+    m[:, :f0] = False
+    m[:, f1:] = False
+    g, s = _sep_fit(C, m)
+    with np.errstate(all="ignore"):
+        gall = _fill_nan(np.nanmedian(np.where((ok & (af[:, None] >= 0.99))[..., None], C, np.nan) / np.maximum(s[:, None], 1e-3), axis=0))
+        res = np.nan_to_num(np.nanmean(np.where(ok[rr], np.abs(C[rr] - gall[None] * s[rr, None]).sum(-1), np.nan), 0), nan=1e6)
+    fl = _run_end(res > BAR_TOL, 0, 1)
+    fr = _run_end(res > BAR_TOL, int(xb) - 2, -1)
+    if fl is None or fr is None or fr - fl < 5:
+        return None
+    # Das feste linke Ende ist nur die Rundung selbst (sonst könnte die Füllung nicht klein werden); was
+    # zwischen Rundung und ruhiger Mitte liegt, zeichnet das Zeilenprofil mit seiner gemessenen Spaltenfarbe.
+    fl = int(min(fl, math.ceil(xa) + (r1 - r0) // 2 + 4))
+    g = _smooth1(gall, 1.0)
+    g[:fl] = np.median(g[fl:fl + 4], 0)
+    g[fr + 1:] = np.median(g[fr - 3:fr + 1], 0)
+    k = np.maximum(g.max(0) / 255.0, 1.0)
+    g, s = g / k, np.clip(s * k, 0, 1)
+    xe = int(min(w, math.ceil(xb) + 2))
+    # nur was ein UIGradient kann: höchstens 20 Stützpunkte, dazwischen wie in Roblox gemischt
+    kp = keypoints(g[:xe])
+    g[:xe] = _gamma_interp((np.arange(xe) + 0.5) / xe, [k[0] for k in kp], np.array([k[1] for k in kp]))
+    white = np.zeros((h, xe, 4), np.float32)                     # Füll-Textur vor dem Verlauf (0..1)
+    white[..., :3] = s[:, None]
+    white[..., 3] = af[:, None]
+    capF, capA = _min_alpha(rgb[:, :fl], T[:, :fl])
+    # was am Ende heller ist als der Verlauf, kommt unten als feste Ebene "Cap" dazu (der Verlauf streckt sich
+    # mit dem Wert, das Ende selbst darf sich dabei nicht verfärben)
+    white[:, :fl, :3] = np.clip(capF / np.maximum(g[None, :fl], 1.0), 0, 1)
+    white[:, :fl, 3] = capA
+    xx = np.arange(xe) + 0.5
+    white[..., 3] *= np.clip(xb + 0.5 - xx, 0, 1)[None]             # weiche rechte Kante an der Grenze
+    model = {"kind": "bar", "size": [w, h], "xa": xa, "xz": xz, "xb": xb, "rows": [r0, r1], "track": track,
+             "track_slice": [lcap, g_r + 1], "white": white, "g": g[:xe].copy(), "fill_slice": [int(fl), max(int(fl) + 4, xe - 3)], "xe": xe,
+             "ncap": int(ncap)}
+    # ---- Zeilen über und unter dem Balken, die das Zeilenprofil nicht trifft, gehören zum Hintergrund
+    # (Rest der Fläche dahinter): sie bleiben als eigene, feste Ebene "Back" und zählen nicht zum Balken.
+    _, de = compare(bar_composite(model, glint=False), tex, seen, margin=0)
+    cnt = ok.sum(1)
+    drawn = np.zeros(w, bool)                                    # Spalten, die allein das Zeilenprofil zeichnet
+    drawn[fl:fr + 1] = True
+    drawn[gl:g_r + 1] = True
+    okd = ok & drawn[None]
+    cnt = okd.sum(1)
+    good = np.array([cnt[y] >= 0.2 * drawn.sum() and float((de[y][okd[y]] < 8.0).mean()) >= 0.93 for y in range(h)])
+    back = np.zeros(h, bool)
+    core0, core1 = r0 + (r1 - r0) // 3, r1 - (r1 - r0) // 3
+    for y in range(0, core0):
+        if good[y]:
+            break
+        back[y] = True
+    for y in range(h - 1, core1 - 1, -1):
+        if good[y]:
+            break
+        back[y] = True
+    if back.any():
+        bimg = np.zeros((h, w, 4), np.float32)
+        bimg[back] = tex[back]
+        # unter dem Glanzpunkt keine Spuren von ihm im Hintergrund: Spalten dort zwischen den Nachbarn überbrücken
+        b0, b1 = max(1, int(fr) - 1), min(w - 1, int(gl) + 2)
+        t = ((np.arange(b0, b1) - (b0 - 1)) / float(b1 - b0 + 1))[None, :, None]
+        bimg[back, b0:b1] = (bimg[back, b0 - 1][:, None] * (1 - t) + bimg[back, b1][:, None] * t)
+        model["back"] = bimg
+        model["track"][back, :, 3] = 0
+        model["white"][back, :, 3] = 0
+    # ---- linkes Ende: Glanz, den Verlauf mal Textur nicht darstellen kann
+    base = bar_composite(model, glint=False)
+    F, a = _min_alpha(rgb[:, :fl], base[:, :fl, :3], gain=1.0)
+    a = np.where(al[:, :fl] > 0.5, a, 0.0)
+    a[a < 0.04] = 0
+    if fl > 0 and a.max() > 0.08:
+        model["cap"] = np.concatenate([F, a[..., None] * 255.0], -1)
+    # ---- Glanzpunkt: was zwischen ruhiger Füllung und ruhiger Schiene übrig bleibt
+    base = bar_composite(model, glint=False)
+    x0, x1 = max(0, int(fr) - 1), min(w, int(gl) + 2)
+    F, a = _min_alpha(rgb[:, x0:x1], base[:, x0:x1, :3], gain=1.0)
+    a = np.where((al[:, x0:x1] > 0.5) & seen0[:, x0:x1], a, 0.0)   # verdeckte Stellen sind keine Messung
+    a[a < 0.03] = 0
+    far = np.ones(h, bool)
+    far[max(0, r0 - 3): r1 + 3] = False
+    a[far] = np.where(a[far] < 0.15, 0.0, a[far])                # weit weg vom Balken nur deutlicher Glanz
+    edge = np.clip(np.minimum(np.arange(x1 - x0) + 0.5, (x1 - x0) - 0.5 - np.arange(x1 - x0)) / 2.0, 0, 1)
+    a = a * edge[None]
+    # nur was mit dem Balken zusammenhängt, wandert mit (Reste von Nachbarn am Rand der Textur bleiben liegen)
+    nlab, lab = cv2.connectedComponents((a > 0).astype(np.uint8))
+    keep = np.zeros(nlab, bool)
+    keep[np.unique(lab[r0:r1])] = True
+    keep[0] = False
+    rest = np.where(keep[lab], 0.0, a)
+    a = np.where(keep[lab], a, 0.0)
+    if rest.max() > 0.08:
+        st = model.get("cap")
+        full = np.zeros((h, w, 4), np.float32)
+        if st is not None:
+            full[:, :st.shape[1]] = st
+        full[:, x0:x1] = np.concatenate([F, rest[..., None] * 255.0], -1)
+        model["cap"] = full[:, :x1]
+    if a.max() > 0.08:
+        ys, xs = np.where(a > 0)
+        y0, y1, u0, u1 = int(ys.min()), int(ys.max()) + 1, int(xs.min()), int(xs.max()) + 1
+        model["glint"] = {"rect": [x0 + u0, y0, x0 + u1, y1],
+                          "image": np.concatenate([F[y0:y1, u0:u1], a[y0:y1, u0:u1, None] * 255.0], -1)}
+        # Der Glanzpunkt sitzt mitten auf dem Ende der Füllung und zieht den Farbsprung zu sich hin:
+        # die Grenze liegt im Schwerpunkt seines Kerns. Einmal mit dieser Lage neu messen.
+        if _xb is None:
+            aw = a[r0:r1].sum(0)
+            aw = np.where(aw >= 0.5 * aw.max(), aw, 0.0)          # nur der Kern, ohne Schweif in die Füllung
+            cen = x0 + float((aw * (np.arange(x1 - x0) + 0.5)).sum() / max(float(aw.sum()), 1e-6))
+            if 0.75 < abs(cen - xb) <= 8.0:
+                again = fit_bar(tex, seen, _xb=cen)
+                if again is not None:
+                    return again
+    return model
+
+
+def _bar_fill(model, value=None):
+    """Füllung beim Wert `value`: weisse 9-Slice-Textur auf neue Breite gebracht, mal Verlauf. RGBA 0..255, Breite."""
+    w, h = model["size"]
+    white, g, (fl, fr), xe = model["white"], model["g"], model["fill_slice"], model["xe"]
+    v0 = value_of(model)
+    shift = 0.0 if value is None else (value - v0) * (model["xz"] - model["xa"])
+    xe2 = int(round(xe + shift))
+    xe2 = max(xe2, fl + (xe - fr) + 1)
+    nr = xe - fr
+    out = np.zeros((h, xe2, 4), np.float32)
+    out[:, :fl] = white[:, :fl]
+    out[:, fl:xe2 - nr] = white[:, fl:fl + 1]
+    out[:, xe2 - nr:] = white[:, fr:]
+    src = (np.arange(xe2) + 0.5) * (xe / xe2) - 0.5
+    g2 = np.stack([np.interp(src, np.arange(xe), g[:, c]) for c in range(3)], 1)
+    out[..., :3] *= g2[None]
+    out[..., 3] *= 255.0
+    return out, xe2 - xe
+
+
+def _over(top, under):
+    """top über under, beide RGBA 0..255 nicht vormultipliziert."""
+    a = top[..., 3:4] / 255.0
+    ua = under[..., 3:4] / 255.0
+    oa = a + (1 - a) * ua
+    rgb = (top[..., :3] * a + under[..., :3] * ua * (1 - a)) / np.maximum(oa, 1e-4)
+    return np.concatenate([rgb, oa * 255.0], -1)
+
+
+def bar_composite(model, value=None, glint=True):
+    """Schiene + Füllung + Glanzpunkt übereinander, RGBA 0..255 (nicht vormultipliziert)."""
+    w, h = model["size"]
+    out = model["track"].astype(np.float32).copy()
+    if "back" in model:
+        out = _over(out, model["back"])
+    fill, move = _bar_fill(model, value)
+    n = min(w, fill.shape[1])
+    out[:, :n] = _over(fill[:, :n], out[:, :n])
+    if "cap" in model:
+        c = model["cap"]
+        out[:, :c.shape[1]] = _over(c, out[:, :c.shape[1]])
+    gl = model.get("glint")
+    if glint and gl:
+        x0, y0, x1, y1 = gl["rect"]
+        a0, a1 = max(int(model["xa"]), x0 + move), min(w, x1 + move)   # links am Anfang der Schiene abgeschnitten
+        if a1 > a0:
+            out[y0:y1, a0:a1] = _over(gl["image"][:, a0 - x0 - move:a1 - x0 - move], out[y0:y1, a0:a1])
+    return np.clip(out, 0, 255)
+
+
+def bar_export(model, value=None):
+    """Ebenen des Balkens: Track (9-Slice), Fill (9-Slice, folgt dem Wert, UIGradient), Glint (folgt dem Wert)."""
+    w, h = model["size"]
+    v0 = value_of(model)
+    value = v0 if value is None else value
+    span = float(model["xz"] - model["xa"])
+    move = (value - v0) * span
+    u8 = lambda a: np.clip(a, 0, 255).round().astype(np.uint8)
+    out = []
+    if "back" in model:
+        out.append({"name": "Back", "role": "back", "image": u8(model["back"]), "rect": [0, 0, w, h]})
+    cl, cr = model["track_slice"]
+    im, sl = _compact(u8(model["track"]), cl, cr) if cr - cl >= 4 else (u8(model["track"]), None)
+    out.append({"name": "Track", "role": "ground", "image": im, "rect": [0, 0, w, h], "slice": sl})
+    white, g, (fl, fr), xe = model["white"], model["g"], model["fill_slice"], model["xe"]
+    im, sl = _compact(u8(white * 255.0), fl, fr) if fr - fl >= 4 else (u8(white * 255.0), None)
+    col = [{"t": round(t, 4), "c": "#%02X%02X%02X" % tuple(int(round(min(255, max(0, c)))) for c in v)} for t, v in keypoints(g)]
+    out.append({"name": "Fill", "role": "fill", "image": im, "rect": [0, 0, xe + move, h], "slice": sl, "color": col,
+                "follow": {"span": span, "base": xe - v0 * span, "min": (fl + (xe - fr) - (xe - v0 * span)) / span}})
+    if "cap" in model:
+        out.append({"name": "Cap", "role": "detail", "image": u8(model["cap"]), "rect": [0, 0, model["cap"].shape[1], h]})
+    gl = model.get("glint")
+    if gl:
+        x0, y0, x1, y1 = gl["rect"]
+        out.append({"name": "Glint", "role": "detail", "image": u8(gl["image"]), "rect": [x0 + move, y0, x1 + move, y1],
+                    "follow": {"span": span, "base": x0 - v0 * span}, "clip": [int(model["xa"]), w]})
+    return {"size": [w, h], "value": value, "layers": out}
+
+
 # ---------------------------------------------------------------- Messen
 
 def compare(model_rgba, tex, seen=None, de_ok=8.0, soft=0.0, margin=2):
@@ -882,11 +1187,15 @@ def keypoints(vals, tol=1.5, max_n=20, gamma=True):
 
 
 def _compact(img, cl, cr, mid=4):
-    """Mittlere Spalten bis auf `mid` entfernen (9-Slice). Rückgabe Bild und SliceCenter [x0, y0, x1, y1]."""
+    """Mittlere Spalten bis auf `mid` entfernen (9-Slice). Rückgabe Bild und SliceCenter [x0, y0, x1, y1].
+
+    Die gestreckte Mitte liegt eine Spalte innerhalb der gleichförmigen Spalten: beim Strecken wird zwischen
+    Nachbar-Texeln gemischt, und ohne diesen Rand würde die Farbe der Enden weit in die Mitte verlaufen.
+    """
     h = img.shape[0]
     out = np.concatenate([img[:, :cl], img[:, cl:cl + mid], img[:, cr:]], 1)
     cy = h // 2 - 1
-    return out, [int(cl), int(cy), int(cl + mid), int(cy + 2)]
+    return out, [int(cl + 1), int(cy), int(cl + mid - 1), int(cy + 2)]
 
 
 def export(model, value=None):
@@ -895,6 +1204,8 @@ def export(model, value=None):
     Rückgabe: {"size", "value", "layers": [{"name", "role", "image", "rect", "slice"?, "tile"?, "color"?, "transparency"?,
     "follow"?}]}. `follow` beschreibt, wie die Ebene dem Wert folgt (für den Füll-Frame und das Muster).
     """
+    if model.get("kind") == "bar":
+        return bar_export(model, value)
     w, h = model["size"]
     q = model["quad"]
     v0 = value_of(model)
@@ -1013,6 +1324,15 @@ def nodes(exp, nid, asset, z0=1):
             props["Position"] = {"$type": "UDim2", "value": [round((x0 - off) / (c1 - c0), 6), off - c0, 0, 0]}
             props["Size"] = {"$type": "UDim2", "value": [0, int(round(x1 - x0)), 1, 0]}
             props["ZIndex"] = 1
+        elif fo:
+            # hängt an der Füllgrenze (Glanzpunkt): feste Grösse, Lage folgt dem Wert
+            off = int(round(fo["base"]))
+            props["Position"] = {"$type": "UDim2", "value": [round((x0 - off) / W, 6), off, 0, int(y0)]}
+            props["Size"] = {"$type": "UDim2", "value": [0, int(round(x1 - x0)), 0, int(y1 - y0)]}
+        elif lay["role"] == "detail":
+            # fester Glanz an einem Ende: behält seine Grösse, wenn der Baustein breiter wird
+            props["Position"] = {"$type": "UDim2", "value": [0, int(x0), 0, int(y0)]}
+            props["Size"] = {"$type": "UDim2", "value": [0, int(round(x1 - x0)), 0, int(y1 - y0)]}
         else:
             props["Position"] = {"$type": "UDim2", "value": [0, int(x0), 0, int(y0)]}
             props["Size"] = {"$type": "UDim2", "value": [round((x1 - x0) / W, 6), 0, round((y1 - y0) / H, 6), 0]}
@@ -1028,6 +1348,8 @@ def nodes(exp, nid, asset, z0=1):
             ref = (lay["clip"][1] - lay["clip"][0]) if lay.get("clip") else W
             node["attributes"]["RuiValueSpan"] = round(fo["span"] / ref, 6)
             node["attributes"]["RuiValueBase"] = round((fo["base"] - int(round(fo["base"]))) / ref, 6)
+            if fo.get("min") is not None:                         # darunter ist die Füllung schmaler als ihre Enden: ausblenden
+                node["attributes"]["RuiValueMin"] = round(max(0.0, fo["min"]), 4)
         if lay.get("color") or lay.get("transparency"):
             g = {}
             if lay.get("color"):
