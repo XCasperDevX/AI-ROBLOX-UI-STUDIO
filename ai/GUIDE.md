@@ -30,6 +30,23 @@ Du baust **native Roblox-UIs**, keine Webseiten. Du schreibst dafür ein **Roblo
 - Roblox Studio: Instances-Export nur in einer leeren Test-Place ausführen, nie in einem echten Spiel der Person, ausser sie sagt es ausdrücklich.
 - Studio-Plugin (`studio-plugin/`): `rui_studio import` baut das Dokument in Studio auf, Live-Sync hält es danach bei jeder Änderung aktuell. `measure` liefert echte Studio-Werte (AbsolutePosition/Size, TextBounds) je `rui_id`. Hat die Person in Studio etwas verschoben oder umgefärbt, holt `rui_studio push` das als Patch ins Dokument. Import/Entfernen gehen nur in ungespeicherten Places oder in Places, die die Person im Plugin freigegeben hat; meldet das Plugin „nicht freigegeben“, die Person fragen, nicht umgehen.
 
+## Wissen und Referenzen
+
+- **Praxis-Lektionen** (Engine-Fallen, Gestaltung, HUD/Mobile, Texte, Zahlen): `ai/knowledge/roblox-ui-lektionen.md`.
+  Vor grösseren UIs lesen. Die gemessenen Fallen meldet der Validator als W14 und W15.
+- **Farben wählen**: eine Grundfarbe, eine Akzentfarbe nach einer Harmonie (komplementär für die Hauptaktion,
+  analog für ruhige Flächen, triadisch sparsam), Rest neutral; dunkle Flächen in weichem Schwarz (#121212, #191919).
+  Gestaltungs-Tipps prüft der Validator als W16 (verschachtelte Ecken), W17 (Padding), W18 (UIAspectRatioConstraint),
+  W19 (Farbanzahl), W20 (reines Schwarz).
+- **Icons**: zuerst die offenen Sets (Lucide, Bootstrap, Phosphor, Material Symbols, Lizenzen in `CREDITS.md`):
+  `python ai/rui.py icons search <wort>`, dann `icons png <set>/<stil>/<name> --size 256 --color #RRGGBB`.
+  Ein Set pro UI, nicht mischen. Nie Icons aus Flaticon/Freepik oder Community-Packs ins Repo.
+- **Effekte** (Glow, Sonnenstrahlen, Funkeln, Ring, Speedlines, Halbton, Schimmer): eigene Texturen in `assets/fx/`
+  (weiss auf transparent, mit ImageColor3 einfärben). Neue zeichnet `python assets/tools/ui_fx.py`.
+- **Lokale Referenz-Sammlung** der Person (`refs/sammlung/`, nur Referenz): `python ai/rui.py sammlung list
+  [--kategorie effekte] [--tag sunburst]`, Testbilder mit `sammlung testbild <id>`. Nichts daraus in Dokumente,
+  Assets oder Exporte übernehmen (ausser `nutzung: frei`). Anleitung: `docs/referenz-sammlung.md`.
+
 ## Aufbau des Dokuments
 
 ```text

@@ -1260,7 +1260,7 @@ class Exporter:
     def gen_assets(self):
         c = Code()
         c.line("-- Asset-ID -> URI. Ohne URI = noch nicht hochgeladen ('rui assets upload', dann neu exportieren).")
-        c.line("-- Fehlende Bilder zeigen in Studio einen sichtbaren Platzhalter, im Spiel bleiben sie leer (Warnung W14).")
+        c.line("-- Fehlende Bilder zeigen in Studio einen sichtbaren Platzhalter, im Spiel bleiben sie leer (Warnung W21).")
         missing_img = [aid for aid in sorted(self.assets)
                        if not (self.asset_map.get(aid) or self.assets[aid]["source"].get("uri"))
                        and self.assets[aid]["kind"] in ("image", "spritesheet", "animatedImage")]
@@ -1275,7 +1275,7 @@ class Exporter:
             uri = self.asset_map.get(aid) or a["source"].get("uri", "")
             note = a["source"].get("file", "")
             if not uri:
-                self.warn(f"W14 Asset {aid} hat keine URI ({note or 'ohne Datei'}): im Spiel leer, in Studio Platzhalter. "
+                self.warn(f"W21 Asset {aid} hat keine URI ({note or 'ohne Datei'}): im Spiel leer, in Studio Platzhalter. "
                           "Hochladen mit 'rui assets upload'")
             if uri:
                 c.line(f"[{lstr(aid)}] = {lstr(uri)},")

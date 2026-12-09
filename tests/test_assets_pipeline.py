@@ -84,7 +84,7 @@ def test_upload_once_lockfile_and_export(game):
     text = (game / "src" / "client" / "UI" / "AssetTest" / "Assets.luau").read_text(encoding="utf-8")
     assert "rbxassetid://1001" in text and "rbxassetid://1002" in text and "MISSING" not in text
     assert p.read_text(encoding="utf-8") == before
-    assert any(w.startswith("W14") and "noch nicht geprueft" in w for w in ex["warnings"])
+    assert any(w.startswith("W21") and "noch nicht geprueft" in w for w in ex["warnings"])
     # Pruefstatus aktualisieren: abgelehnt landet im Exportbericht
     assets.refresh_moderation(str(game), moderation=lambda aid: "Rejected" if aid == "1001" else "Approved")
     ex = core.export(str(p), into=str(game))
@@ -115,6 +115,6 @@ def test_generate_without_yes_only_plans(game, monkeypatch):
 
 def test_export_without_upload_warns_w14_and_placeholder():
     _, files, warns = core._exporter().export_document(json.load(open(os.path.join(ROOT, "schema", "examples", "shop-ui.json"), encoding="utf-8")))
-    assert any(w.startswith("W14 Asset icon-close") for w in warns)
+    assert any(w.startswith("W21 Asset icon-close") for w in warns)
     assert 'RunService:IsStudio() then "rbxasset://textures/ui/GuiImagePlaceholder.png"' in files["Assets.luau"]
     assert "function ShopUI.preload()" in files["init.luau"] and "PreloadAsync" in files["init.luau"]

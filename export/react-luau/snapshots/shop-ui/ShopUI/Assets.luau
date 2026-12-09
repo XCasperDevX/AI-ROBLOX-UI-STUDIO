@@ -4,7 +4,7 @@
 -- Nicht von Hand aendern: das Dokument bearbeiten und neu exportieren.
 
 -- Asset-ID -> URI. Ohne URI = noch nicht hochgeladen ('rui assets upload', dann neu exportieren).
--- Fehlende Bilder zeigen in Studio einen sichtbaren Platzhalter, im Spiel bleiben sie leer (Warnung W14).
+-- Fehlende Bilder zeigen in Studio einen sichtbaren Platzhalter, im Spiel bleiben sie leer (Warnung W21).
 local RunService = game:GetService("RunService")
 local MISSING = if RunService:IsStudio() then "rbxasset://textures/ui/GuiImagePlaceholder.png" else ""
 

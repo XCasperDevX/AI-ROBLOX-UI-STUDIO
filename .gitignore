@@ -34,3 +34,8 @@ image-server/token.txt
 refs/library/
 refs/scenes/
 refs/bench-out/
+
+# Lokale Referenz-Sammlung (von Hand geladen, nur Referenz, nie einchecken)
+refs/sammlung/
+# Offene Icon-Sets, per assets/tools/open_icons.py fetch neu ladbar
+assets/open-icons/
