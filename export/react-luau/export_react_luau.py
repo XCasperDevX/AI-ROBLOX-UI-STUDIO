@@ -229,6 +229,19 @@ class Exporter:
         self.repeat_ids = set()
         for s in self.screens:
             self._mark_repeats(s, False)
+        # Ausbaustufe 11: hochzaehlende Zahlen ({"$state": "coins", "countUp": 0.6}) -> ein Hook pro Variable und Dauer
+        self.count_up = {}
+        for nid in sorted(self.nodes):
+            for pname, v in sorted((self.nodes[nid].get("properties") or {}).items()):
+                if isinstance(v, dict) and "$state" in v and "countUp" in v:
+                    var = v["$state"]
+                    if var not in self.vars:
+                        raise ExportError(f"{nid}.{pname}: countUp nur auf einer Variable des States, nicht auf {var}")
+                    if self.vars[var].get("type") not in (None, "number"):
+                        raise ExportError(f"{nid}.{pname}: countUp braucht eine Zahl, {var} ist {self.vars[var].get('type')}")
+                    key = (var, float(v["countUp"]))
+                    if key not in self.count_up:
+                        self.count_up[key] = self.alloc(camel(var) + "Shown")
         for nid in sorted(self.ref_nodes):
             if nid in self.repeat_ids:
                 raise ExportError(f"Knoten {nid}: Animationsziele und Ref-Werte innerhalb von repeat werden nicht unterstuetzt")
@@ -437,6 +450,8 @@ class Exporter:
             return expr
         if isinstance(v, dict) and "$state" in v:
             expr = self.state_path(v["$state"], scope, where)
+            if "countUp" in v and (v["$state"], float(v["countUp"])) in getattr(self, "count_up", {}):
+                expr = self.count_up[(v["$state"], float(v["countUp"]))]
             if "map" in v:
                 m = v["map"]
                 parts = []
@@ -834,6 +849,11 @@ class Exporter:
             c.line("-- Externer State (vom Spiel uebergeben, sonst Default)")
             for n in ext:
                 c.line(f"local {self.var_local[n]}: {self.var_type(n)} = if props.{n} ~= nil then props.{n} else {self.var_default(n)}")
+        if self.count_up:
+            c.line()
+            c.line("-- Hochzaehlende Zahlen: laufen vom alten zum neuen Wert (reduzierte Bewegung: sofort)")
+            for (var, dur), name in sorted(self.count_up.items(), key=lambda kv: kv[1]):
+                c.line(f"local {name} = Runtime.useCountUp(React, {self.var_local[var]}, {self.plain(dur)})")
         if self.virtual:
             c.line()
             c.line("-- Virtuelle Listen: nur sichtbare Eintraege (plus Rand) werden gebaut")
@@ -1025,6 +1045,13 @@ class Exporter:
                 c.line(f"props.{cb}({{ {', '.join(items)} }})" if items else f"props.{cb}({{}})")
                 c.dedent()
                 c.line("end")
+            elif k == "playSound":
+                if a["sound"] not in self.assets or self.assets[a["sound"]]["kind"] != "sound":
+                    raise ExportError(f"Action {aid}: playSound braucht ein Asset der Art sound ({a['sound']})")
+                vol = a.get("volume")
+                c.line(f"Runtime.playSound({self.asset_uri(a['sound'])}{'' if vol is None else ', ' + self.plain(vol)})")
+            elif k == "haptic":
+                c.line(f"Runtime.haptic({lstr(a.get('strength', 'light'))}, {self.plain(a.get('duration', 0.08))})")
             elif k == "custom":
                 c.line(f"do -- custom: {aid}")
                 c.indent()
@@ -1147,7 +1174,7 @@ class Exporter:
         text = re.sub(r'"(?:[^"\\]|\\.)*"', '""', "\n".join(body.lines))
         tokens = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text))
         outer = {v[0] for k, v in scope.items() if k != "$suffix" and isinstance(v, tuple)}
-        app_names = set(self.var_local.values()) | set(self.var_setter.values()) | outer | {"playAnimation"}
+        app_names = set(self.var_local.values()) | set(self.var_setter.values()) | outer | {"playAnimation"} | set(self.count_up.values())
         caps = sorted((tokens & app_names) - {item_var, idx_var})
         prop_fields = sorted(set(re.findall(r"\bprops\.([A-Za-z_][A-Za-z0-9_]*)", text)))
         comp = self.alloc("Row" + pascal(node["name"]))
@@ -1938,6 +1965,11 @@ LuauPinfo = {"string": {"type": "string"}, "number": {"type": "float"}, "boolean
 def resolve_design(doc, doc_path=None, expand=True):
     """Bindet imports ein. Gibt (doc, design_oder_None) zurueck; wirft ExportError bei Fehlern."""
     if not doc.get("imports"):
+        if doc.get("effects"):  # Ausbaustufe 11: Effekte zu Animationen
+            merged, errs = load_validator().load_design_module().resolve(doc, doc_path, expand_components=expand)
+            if errs:
+                raise ExportError("Effekte lassen sich nicht aufloesen:\n  " + "\n  ".join(errs))
+            return merged, None
         return doc, None
     dm = load_validator().load_design_module()
     merged, errs = dm.resolve(doc, doc_path, expand_components=expand)
@@ -2081,7 +2113,7 @@ def export_document(doc, registry=None, schema=None, **opts):
         if errs:
             raise ExportError("Dokument ist nicht gueltig:\n  " + "\n  ".join(errs))
     components = {}
-    if doc.get("imports") or '"component"' in json.dumps(doc.get("screens") or doc.get("root")):
+    if doc.get("imports") or doc.get("effects") or '"component"' in json.dumps(doc.get("screens") or doc.get("root")):
         doc, design = resolve_design(doc, doc_path, expand=False)
         design = design or {}
         components = design.get("components", {})

@@ -166,6 +166,13 @@
       "additionalProperties": {
         "$ref": "#/$defs/PropertyMap"
       }
+    },
+    "effects": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/Effect"
+      },
+      "description": "Ausbaustufe 11: Juice-Effekte (press, pop, shake, pulse, slideIn, fadeIn, shine), aufgeloest zu animations."
     }
   },
   "$defs": {
@@ -319,6 +326,12 @@
         "format": {
           "description": "Text-Template, {value} wird ersetzt (z. B. \"{value} Coins\"). Zahlen werden ohne Format mit tostring exportiert.",
           "type": "string"
+        },
+        "countUp": {
+          "description": "Ausbaustufe 11: Zahl laeuft in so vielen Sekunden vom alten zum neuen Wert (nur Variablen des States, nicht Felder von Listeneintraegen). Bei reduzierter Bewegung sofort.",
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 5
         }
       }
     },
@@ -1474,7 +1487,9 @@
             "playAnimation",
             "setTheme",
             "fireSignal",
-            "custom"
+            "custom",
+            "playSound",
+            "haptic"
           ]
         },
         "description": {
@@ -1598,6 +1613,58 @@
             "properties": {
               "luau": {
                 "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "playSound"
+              }
+            }
+          },
+          "then": {
+            "required": [
+              "sound"
+            ],
+            "properties": {
+              "sound": {
+                "description": "id eines Assets (kind sound) oder Name aus dem Ton-Satz der Design-Datei (click, open, close, success, error, purchase)",
+                "type": "string"
+              },
+              "volume": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 10
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "haptic"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "strength": {
+                "enum": [
+                  "light",
+                  "medium",
+                  "heavy"
+                ],
+                "default": "light"
+              },
+              "duration": {
+                "type": "number",
+                "minimum": 0.02,
+                "maximum": 1,
+                "default": 0.08
               }
             }
           }
@@ -1906,6 +1973,101 @@
               "Color3"
             ]
           }
+        }
+      }
+    },
+    "Effect": {
+      "description": "Ausbaustufe 11: benannter Effekt. Wird beim Pruefen und Exportieren in gewoehnliche animations aufgeloest (Hilfsknoten wie UIScale werden bei Bedarf eingefuegt).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "effect",
+        "target"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id",
+          "description": "id der erzeugten Animation (fuer playAnimation). Standard fx-<effect>-<target>"
+        },
+        "effect": {
+          "enum": [
+            "press",
+            "pop",
+            "shake",
+            "pulse",
+            "slideIn",
+            "fadeIn",
+            "shine"
+          ]
+        },
+        "target": {
+          "$ref": "#/$defs/Id"
+        },
+        "trigger": {
+          "description": "wie bei animations; Standard: press auf Druck, pop/slideIn/fadeIn beim Einhaengen, sonst manual",
+          "oneOf": [
+            {
+              "enum": [
+                "mount",
+                "unmount",
+                "manual"
+              ]
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "event"
+              ],
+              "properties": {
+                "event": {
+                  "$ref": "#/$defs/Identifier"
+                },
+                "node": {
+                  "$ref": "#/$defs/Id"
+                }
+              }
+            }
+          ]
+        },
+        "duration": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 3
+        },
+        "scale": {
+          "type": "number",
+          "minimum": 0.3,
+          "maximum": 1.5,
+          "description": "press: gedrueckt (0.94), pop: Start (0.6), pulse: Spitze (1.06)"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10,
+          "description": "pulse: Wiederholungen"
+        },
+        "from": {
+          "enum": [
+            "top",
+            "bottom",
+            "left",
+            "right"
+          ],
+          "description": "slideIn: Richtung"
+        },
+        "distance": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 2000,
+          "description": "slideIn: Pixel"
+        },
+        "reducedMotion": {
+          "enum": [
+            "skip",
+            "instant",
+            "keep"
+          ]
         }
       }
     }

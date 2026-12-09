@@ -443,6 +443,12 @@ def semantic(ctx):
             ctx.err("V6", f"Animation '{a['animation']}' unbekannt")
         if a.get("kind") == "setTheme" and a["theme"] not in (th or {}).get("available", []):
             ctx.err("V6", f"Theme '{a['theme']}' nicht in themes.available")
+        if a.get("kind") == "playSound":
+            asset = next((x for x in doc.get("assets", []) if x["id"] == a["sound"]), None)
+            if asset is None:
+                ctx.err("V6", f"Action {a['id']}: Ton '{a['sound']}' ist kein Asset (oder Ton-Name ohne sounds in der Design-Datei)")
+            elif asset.get("kind") != "sound":
+                ctx.err("V6", f"Action {a['id']}: Asset '{a['sound']}' ist {asset.get('kind')}, nicht sound")
     if th:
         for t in [th["default"], *th["available"]]:
             if ctx.sheets.get(t, {}).get("role") != "theme":
@@ -562,6 +568,7 @@ def semantic(ctx):
     for s in ctx.sheets.values():
         if s.get("rules") and s["id"] not in active and s["id"] not in ctx.imported:
             ctx.warn("W8", f"StyleSheet '{s['id']}' hat Regeln, ist aber nicht verlinkt (styleLink fehlt?): keine Regel wirkt")
+    juice_checks(ctx)
     rule_list = [(s, r, rule_complex.get(r["id"], [])) for s, r, _ in all_rules if s["id"] in active]
     ctx.rule_list, ctx.theme0 = rule_list, themes[0]
     design_checks(ctx, rule_list, themes)
@@ -795,6 +802,35 @@ def _count(ctx, node, entries):
 
 
 VIRTUAL_WINDOW = 30  # W13 zaehlt virtuelle Listen mit hoechstens so vielen gebauten Eintraegen
+
+
+def juice_checks(ctx):
+    """Ausbaustufe 11: countUp nur auf Zahl-Variablen (V16); W23 lange Animation haelt die Eingabe auf."""
+    doc = ctx.doc
+    variables = doc.get("state", {}).get("variables", {})
+    for n in ctx.nodes.values():
+        for prop, v in (n.get("properties") or {}).items():
+            if isinstance(v, dict) and "$state" in v and "countUp" in v:
+                var = v["$state"]
+                if var not in variables:
+                    ctx.err("V16", f"{n['id']}.{prop}: countUp nur auf einer Variable des States, nicht auf {var}")
+                elif variables[var].get("type") not in (None, "number"):
+                    ctx.err("V16", f"{n['id']}.{prop}: countUp braucht eine Zahl, {var} ist {variables[var].get('type')}")
+                elif "map" in v:
+                    ctx.err("V16", f"{n['id']}.{prop}: countUp und map zusammen geht nicht")
+    anims = {a["id"]: a for a in doc.get("animations", [])}
+    actions = {a["id"]: a for a in doc.get("actions", [])}
+    for n in ctx.nodes.values():
+        for ev, lst in (n.get("events") or {}).items():
+            for aid in lst[:-1]:
+                a = actions.get(aid)
+                if not a or a.get("kind") != "playAnimation" or a.get("animation") not in anims:
+                    continue
+                tw = anims[a["animation"]].get("tween", {})
+                ms = round((tw.get("time", 0) + tw.get("delayTime", 0)) * 1000)
+                if ms > 400:
+                    ctx.warn("W23", f"{n['id']}.{ev}: {aid} wartet {ms} ms auf die Animation, erst dann folgen {', '.join(lst[lst.index(aid) + 1:])}. "
+                                    "Die Eingabe wirkt so traege: Animation ans Ende stellen oder kuerzer als 400 ms")
 
 
 def virtual_checks(ctx):

@@ -51,6 +51,13 @@ class LuauExporter(x.Exporter):
             self.var_of[self.var_local[name]] = name
             if name in self.var_setter:
                 self.var_setter[name] = "ctx.set" + _field(name)
+        # Ausbaustufe 11: hochzaehlende Zahlen = abgeleitete Eintraege in S, Mount laesst sie nachlaufen
+        self.count_names = {}
+        for i, (key, _) in enumerate(sorted(self.count_up.items(), key=lambda kv: kv[1])):
+            name = f"{key[0]}__shown{i + 1}"
+            self.count_names[key] = name
+            self.count_up[key] = "S" + _field(name)
+            self.var_of[self.count_up[key]] = name
         if self.virtual:
             self.warn("repeat.virtual: der Luau-Export baut alle Eintraege (virtuelle Listen nur im React-Export)")
             self.virtual = {}
@@ -67,7 +74,21 @@ class LuauExporter(x.Exporter):
 
     # ---------------------------------------------------------- App.luau als Daten
     def deps_of(self, v):
-        return sorted(self.var_of[n] for n in self.state_deps(v, set()))
+        out = {self.var_of[n] for n in self.state_deps(v, set())}
+        self._count_deps(v, out)
+        return sorted(out)
+
+    def _count_deps(self, v, out):
+        if isinstance(v, dict):
+            if "$state" in v and "countUp" in v:
+                key = (v["$state"], float(v["countUp"]))
+                if key in self.count_names:
+                    out.add(self.count_names[key])
+            for x in v.values():
+                self._count_deps(x, out)
+        elif isinstance(v, list):
+            for x in v:
+                self._count_deps(x, out)
 
     def gen_app(self):
         c = Code()
@@ -85,6 +106,13 @@ class LuauExporter(x.Exporter):
         for n in sorted(self.vars):
             ext = self.vars[n].get("source", "local") == "external"
             c.line(f"{{ name = {lstr(n)}, external = {str(ext).lower()}, default = function(): any return {self.var_default(n)} end }},")
+        c.dedent()
+        c.line("}")
+        c.line("-- Hochzaehlende Zahlen: name folgt from in duration Sekunden")
+        c.line("App.countUps = {")
+        c.indent()
+        for (var, dur), name in sorted(self.count_names.items(), key=lambda kv: kv[1]):
+            c.line(f"{{ from = {lstr(var)}, name = {lstr(name)}, duration = {self.plain(dur)} }},")
         c.dedent()
         c.line("}")
         anims = self.doc.get("animations", [])

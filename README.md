@@ -115,9 +115,30 @@ Die `.rbxm` enthält die ScreenGui(s) und den Ordner `<Name>_Styles` (StyleSheet
 | V12 | Design-Datei (`imports`) vorhanden und gültig, keine StyleSheet-id doppelt, `themes` nur an einer Stelle |
 | V13 | Komponenten: bekannt, Variante bekannt, Eingaben bekannt und richtig typisiert, Pflicht-Eingaben vorhanden; Definitionen nur mit deklarierten Eingaben |
 | V14 | `repeat.virtual` nur in einem ScrollingFrame (direkt oder in einem Frame darin) mit UIGridLayout oder vertikalem UIListLayout, auf einer State-Variable, nicht in einer anderen Liste |
+| V16 | Effekte (`effects[]`): Ziel vorhanden und nicht in einer Liste, `press` nur auf Knöpfen, `slideIn` mit fester Position; `countUp` nur auf Zahl-Variablen des States, nicht zusammen mit `map` |
 | W1–W13 | Warnungen: Regel ohne Treffer, StyleQuery-Kopplung, Textkontrast (WCAG), UIScale-Ursprung, Sperrzonen, Overlay-Reihenfolge, SortOrder Name bei wiederholten oder gleichnamigen Geschwistern, StyleSheet nicht verlinkt (W8), gleiche LayoutOrder (W9), deckendes Geschwister mit gleichem ZIndex ohne Layout (W10), Signale ohne `signals`-Deklaration (W11), fester Wert statt vorhandenem Token (W12), Instanz-Budget über 1500 pro UI oder 25 pro Listeneintrag (W13; `validate` und der Exportbericht nennen die Zahlen unter `instances`) |
 
 Wichtigste Designregel: Ein direkt gesetzter Property-Wert gewinnt in Roblox immer gegen StyleRules, Tweens setzen ebenfalls direkt. Themebare und responsive Werte gehören deshalb in Regeln, Animationen laufen über `UIScale` oder `CanvasGroup`.
+
+## Juice: Effekte, Töne, Haptik, Zähler (Ausbaustufe 11)
+
+Gutes Spielgefühl ohne handgeschriebene Animationen:
+
+```json
+"effects": [
+  { "effect": "press", "target": "buy-btn" },
+  { "effect": "pop", "target": "shop-container", "trigger": "mount" },
+  { "effect": "shine", "target": "buy-btn" },
+  { "effect": "shake", "target": "coin-balance", "trigger": "manual", "id": "coins-shake" }
+]
+```
+
+- Effekte: `press` (Knopf gibt beim Drücken nach), `pop` (aus kleiner Grösse federnd), `pulse`, `shake`, `slideIn`, `fadeIn`, `shine` (Glanzstreifen). Sie werden beim Prüfen, in der Vorschau und beim Export zu gewöhnlichen `animations` (mit UIScale bzw. Glanz-Frame als Hilfsknoten); Exporter und Renderer brauchen nichts Neues. `reducedMotion` gilt wie bei Animationen.
+- Zahlen zählen hoch: `"Text": { "$state": "coins", "format": "{value} Coins", "countUp": 0.6 }`. Ganze Zahlen bleiben ganz, bei reduzierter Bewegung sofort.
+- Actions `playSound` (`sound` = Asset der Art `sound` oder Name aus dem Ton-Satz, `volume`) und `haptic` (`strength` light/medium/heavy, `duration`; Gamepad-Vibration, wo unterstützt).
+- Ton-Satz in der Design-Datei: `"sounds": { "click": "rbxassetid://…", "purchase": "rbxassetid://…" }`. Knopf-Komponenten bekommen den Klick-Ton automatisch, `playSound` mit `"sound": "purchase"` wird zum Asset `sound-purchase`.
+- W23: eine Action-Kette wartet länger als 400 ms auf eine Animation, bevor die nächste Action läuft (Eingabe wirkt träge).
+- Runtime 1.2.0: `playSound`, `haptic`, `countUp`, `useCountUp`.
 
 ## Reference-to-UI (`ref2ui/`)
 

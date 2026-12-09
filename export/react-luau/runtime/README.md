@@ -15,7 +15,7 @@ Spielprojekt (`wally.toml`):
 
 ```toml
 [dependencies]
-SwissUIRuntime = "roswiss/swissui-runtime@1.1.0"
+SwissUIRuntime = "roswiss/swissui-runtime@1.2.0"
 ```
 
 Solange das Paket nicht im Wally-Index liegt (Veroeffentlichen entscheidet der Rechteinhaber, siehe
