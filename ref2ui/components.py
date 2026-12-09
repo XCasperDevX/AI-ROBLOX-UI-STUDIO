@@ -1114,8 +1114,11 @@ def functional_layers(textures, adir, log=print):
             except Exception as e:                               # nicht jede Form passt: dann bleibt das Bild
                 log(f"[components] Ebenen {t['name']}: nicht messbar ({type(e).__name__})")
                 continue
-            if best is None or soft["fidelity"] > best["soft"]:
-                best = {"t": t, "model": model, "comp": comp, "strict": strict["fidelity"], "soft": soft["fidelity"]}
+            # weich zählt mindestens so viel wie streng: der Weichzeichner zieht bei kleinen Bausteinen mit viel
+            # verdeckter Fläche (Textloch) deren Reste herein, obwohl jeder sichtbare Pixel stimmt
+            sf = max(soft["fidelity"], strict["fidelity"])
+            if best is None or sf > best["soft"]:
+                best = {"t": t, "model": model, "comp": comp, "strict": strict["fidelity"], "soft": sf}
         if best:
             cand.append(best)
     groups = {}

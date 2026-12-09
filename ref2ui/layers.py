@@ -26,6 +26,7 @@ import numpy as np
 from .imageops import delta_e, srgb_to_lab
 
 D_OUT, D_IN, D_STEP = 10.0, 7.0, 0.25      # Randprofil: Bereich aussen/innen und Raster in px
+ENDS = True                                 # Enden des Rahmens (nie gestreckt) aus der Textur statt aus dem Profil
 CORNER = 8.0                                # Profil nur aus Pixeln, die so weit von den anderen Seiten weg sind
 SIDES = ("top", "bottom", "left", "right")
 
@@ -231,6 +232,8 @@ def fit(tex, seen=None):
             e = ((rgb - F) * (G - F)).sum(-1) / np.maximum(den, 1e-3)
             model["edge"] = np.maximum.accumulate(_profile(db[near], e[near][:, None], -4.0, 4.0)[..., 0].clip(0, 1))
     model["frame"] = _fit_frame(tex, seen, model, d, dmin, side, db)
+    if ENDS:
+        model["ends"] = fit_ends(tex, seen, model)
     return model
 
 
@@ -434,7 +437,17 @@ def _fit_frame(tex, seen, model, d, dmin, side, db):
     return done
 
 
-def frame_layer(model):
+def slice_cols(model):
+    """Spalten des 9-Slice: links davon und rechts davon liegen die festen Enden (schräge Seiten samt Rahmen)."""
+    w, h = model["size"]
+    q = model["quad"]
+    yt, yb = q["top"][0] + q["top"][1] * w / 2, q["bottom"][0] + q["bottom"][1] * w / 2
+    lx = [q["left"][0] + q["left"][1] * yy for yy in (yt - D_OUT, yb + D_OUT)]
+    rx = [q["right"][0] + q["right"][1] * yy for yy in (yt - D_OUT, yb + D_OUT)]
+    return int(math.ceil(max(lx) + D_IN + 1)), int(math.floor(min(rx) - D_IN - 1))
+
+
+def frame_layer(model, ends=True):
     """Rahmen-Ebene als RGBA (nicht vormultipliziert, 0..255)."""
     w, h = model["size"]
     d = side_distances(model["quad"], w, h)
@@ -450,7 +463,43 @@ def frame_layer(model):
         out[m] = v[m]
     out[dmin < -D_OUT, 3] = 0
     out[..., 3] *= 255.0
+    if ends and model.get("ends"):
+        (cl, left), (cr, right) = model["ends"]
+        out[:, :cl] = left
+        out[:, cr:] = right
     return out
+
+
+def fit_ends(tex, seen, model):
+    """Die beiden Enden des Rahmens aus der Textur: sie werden beim 9-Slice nie gestreckt, also darf dort stehen,
+    was die Vorlage zeigt (Lichtkante entlang der Schräge, Glanzpunkt in der Ecke). Gemessen wird, was über
+    Grund, Füllung und Muster liegen muss, damit genau die Textur herauskommt. Die Mitte bleibt das Randprofil."""
+    tex = np.asarray(tex, np.float32)
+    w, h = model["size"]
+    cl, cr = slice_cols(model)
+    if cr - cl < 8:
+        return None
+    base, cov = base_composite(model)
+    if model.get("pattern"):
+        base = apply_pattern(model, base)
+    ta = tex[..., 3] / 255.0
+    O = tex[..., :3] * ta[..., None]                              # vormultipliziert
+    U = base * cov[..., None]
+    up = (O - U) / np.maximum(255.0 - U, 1.0)
+    dn = (U - O) / np.maximum(U, 1.0)
+    a_col = np.clip(np.maximum(up, dn).max(-1) * 1.03, 0, 1)
+    a_alp = np.clip((ta - cov) / np.maximum(1.0 - cov, 1e-3), 0, 1)
+    a = np.where(cov < 0.999, np.maximum(a_col, a_alp), a_col)
+    a = np.where(ta < 0.004, 0.0, a)
+    F = np.clip((O - (1 - a[..., None]) * U) / np.maximum(a[..., None], 0.02), 0, 255)
+    rgba = np.concatenate([F, a[..., None] * 255.0], -1)
+    # zur Mitte hin über 2 Spalten in das Randprofil überblenden (keine Naht)
+    prof = frame_layer(model, ends=False)
+    for k in range(2):
+        t = (k + 1) / 3.0
+        rgba[:, cl - 1 - k] = rgba[:, cl - 1 - k] * t + prof[:, cl - 1 - k] * (1 - t)
+        rgba[:, cr + k] = rgba[:, cr + k] * t + prof[:, cr + k] * (1 - t)
+    return [(cl, rgba[:, :cl].copy()), (cr, rgba[:, cr:].copy())]
 
 
 def composite(model, value=None, pattern=True):
@@ -1213,10 +1262,7 @@ def export(model, value=None):
     d = side_distances(q, w, h)
     dmin, _ = _nearest(d)
     cov = np.clip(dmin + 0.5, 0, 1)
-    yt, yb = q["top"][0] + q["top"][1] * w / 2, q["bottom"][0] + q["bottom"][1] * w / 2
-    lx = [q["left"][0] + q["left"][1] * yy for yy in (yt - D_OUT, yb + D_OUT)]
-    rx = [q["right"][0] + q["right"][1] * yy for yy in (yt - D_OUT, yb + D_OUT)]
-    cl, cr = int(math.ceil(max(lx) + D_IN + 1)), int(math.floor(min(rx) - D_IN - 1))
+    cl, cr = slice_cols(model)
     x0, x1 = value_span(model)
     regs = model["regions"]
     out = []
