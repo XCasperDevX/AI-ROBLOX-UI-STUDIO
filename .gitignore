@@ -32,3 +32,5 @@ image-server/token.txt
 
 # Lokale Referenz-Sammlung (von Hand geladen, nur Referenz, nie einchecken)
 refs/sammlung/
+# Offene Icon-Sets, per assets/tools/open_icons.py fetch neu ladbar
+assets/open-icons/

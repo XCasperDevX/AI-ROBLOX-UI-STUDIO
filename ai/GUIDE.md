@@ -37,6 +37,9 @@ Du baust **native Roblox-UIs**, keine Webseiten. Du schreibst dafür ein **Roblo
   analog für ruhige Flächen, triadisch sparsam), Rest neutral; dunkle Flächen in weichem Schwarz (#121212, #191919).
   Gestaltungs-Tipps prüft der Validator als W16 (verschachtelte Ecken), W17 (Padding), W18 (UIAspectRatioConstraint),
   W19 (Farbanzahl), W20 (reines Schwarz).
+- **Icons**: zuerst die offenen Sets (Lucide, Bootstrap, Phosphor, Material Symbols, Lizenzen in `CREDITS.md`):
+  `python ai/rui.py icons search <wort>`, dann `icons png <set>/<stil>/<name> --size 256 --color #RRGGBB`.
+  Ein Set pro UI, nicht mischen. Nie Icons aus Flaticon/Freepik oder Community-Packs ins Repo.
 - **Lokale Referenz-Sammlung** der Person (`refs/sammlung/`, nur Referenz): `python ai/rui.py sammlung list
   [--kategorie effekte] [--tag sunburst]`, Testbilder mit `sammlung testbild <id>`. Nichts daraus in Dokumente,
   Assets oder Exporte übernehmen (ausser `nutzung: frei`). Anleitung: `docs/referenz-sammlung.md`.

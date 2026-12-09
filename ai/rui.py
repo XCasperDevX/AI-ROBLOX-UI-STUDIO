@@ -37,6 +37,7 @@ Gleiche Funktionen wie der MCP-Server. Ausgabe als JSON (ausser guide).
   python ai/rui.py sammlung credits [--out <pfad.md>]     Urheber-Liste aus dem Manifest
   python ai/rui.py sammlung testbild <id>                 Pfad + ref2ui-Befehl
   python ai/rui.py sammlung pruefen                       nichts aus der Sammlung im Repo/Export?
+  python ai/rui.py icons fetch|list|search <wort>|png <set>/<stil>/<name> [--size 256 --color #FFFFFF]   offene Icon-Sets (ISC/MIT/Apache)
   python ai/rui.py prompt                                  Komplett-Prompt zum Einfuegen in Chat-KIs ohne Dateizugriff
 """
 import json
@@ -219,6 +220,10 @@ def main(argv):
                 print("--into <Spielprojekt> fehlt", file=sys.stderr)
                 return 2
             r = core.remove(pos[0], opt["into"])
+        elif cmd == "icons":
+            sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "tools"))
+            import open_icons
+            return open_icons.main(argv[1:])
         elif cmd == "sammlung":
             r = sammlung_cmd(pos, opt)
         elif cmd == "live":
