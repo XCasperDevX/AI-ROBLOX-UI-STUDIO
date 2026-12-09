@@ -236,6 +236,8 @@ def export_assets(ref_rgb, plate_rgb, scene, meas, params, outdir: Path, own_ass
         elif sk == "figure":
             _figure_placeholder(w, h, pal, p)
             method = "placeholder-figure"
+        elif sk == "decor" and (method := _decor_line(ref_rgb, plate_rgb, (x0, y0, x1, y1), n.get("description", ""), p)):
+            pass
         elif sk == "decor":
             # gemalte Flächen (Reiter, Pinselstriche, Texturen): nur Farbverteilung + eigenes Korn, kein Motiv
             sub = ref_rgb[y0:y1, x0:x1]
@@ -267,6 +269,73 @@ def export_assets(ref_rgb, plate_rgb, scene, meas, params, outdir: Path, own_ass
                      "method": bg_method, "prompt": scene["background"]["description"], "file": "assets/background.png"})
     (outdir / "slots.json").write_text(json.dumps(manifest, indent=1, ensure_ascii=False), encoding="utf8")
     return slots, manifest
+
+
+LINE_WORDS = ("linie", "strich", "line")
+LINE_CTRL = 24  # Stützpunkte des Verlaufs entlang der Linie (glatt, keine Pixel-Kopie)
+
+
+def _decor_line(ref_rgb, plate_rgb, box, description, path):
+    """Geometrische Zierlinie per Code statt Bild-KI (Linien, Striche). Gezeichnet wird eine eigene Linie aus
+    gemessenen Parametern: Querschnitt (Dicke, weicher Rand) als Mittel aller Spalten, Helligkeit und Farbe entlang
+    der Linie aus LINE_CTRL geglätteten Stützpunkten. So bleiben Lage, Dicke und Auslaufen exakt, ohne Ausschnitt."""
+    d = (description or "").lower()
+    if not any(w in d for w in LINE_WORDS) or any(w in d for w in ("textur", "pinsel", "reiter", "rahmen")):
+        return None
+    x0, y0, x1, y1 = box
+    w, h = x1 - x0, y1 - y0
+    vertical = h > w * 2
+    if (w if not vertical else h) < 12:
+        return None
+    sub = ref_rgb[y0:y1, x0:x1].astype(np.float32)
+    bg = plate_rgb[y0:y1, x0:x1].astype(np.float32)
+    if vertical:
+        sub, bg = sub.transpose(1, 0, 2), bg.transpose(1, 0, 2)
+    diff = np.clip((sub - bg).max(axis=2), 0, 1)  # Leuchten über dem Hintergrund
+    if diff.max() < 0.08:
+        return None
+    L = diff.shape[1]
+    # Querschnitt: Mittel über die hellsten Spalten, normiert
+    strong = diff.max(axis=0) >= np.percentile(diff.max(axis=0), 60)
+    cross = diff[:, strong].mean(axis=1)
+    cross = cross / max(cross.max(), 1e-4)
+    # Verlauf entlang: Spaltenmaximum, auf LINE_CTRL Stützpunkte gemittelt und linear interpoliert
+    along = diff.max(axis=0)
+    ctrl_x = (np.arange(LINE_CTRL) + 0.5) * L / LINE_CTRL
+    ctrl = np.array([along[int(i * L / LINE_CTRL):max(int((i + 1) * L / LINE_CTRL), int(i * L / LINE_CTRL) + 1)].mean() for i in range(LINE_CTRL)])
+    amp = np.interp(np.arange(L), ctrl_x, ctrl) / max(ctrl.max(), 1e-4)
+    # Farbe entlang: Median der hellen Pixel je Stützpunkt
+    cols = []
+    for i in range(LINE_CTRL):
+        a0, a1 = int(i * L / LINE_CTRL), max(int((i + 1) * L / LINE_CTRL), int(i * L / LINE_CTRL) + 1)
+        seg, m = sub[:, a0:a1], diff[:, a0:a1] > 0.5 * diff[:, a0:a1].max() if diff[:, a0:a1].max() > 0 else None
+        cols.append(np.median(seg[m], axis=0) if m is not None and m.sum() >= 2 else np.array([1.0, 0.85, 0.5]))
+    cols = np.array(cols)
+    col = np.stack([np.interp(np.arange(L), ctrl_x, cols[:, c]) for c in range(3)], 1)
+    alpha = np.clip(cross[:, None] * amp[None, :], 0, 1)
+    rgba = np.zeros((alpha.shape[0], L, 4), np.float32)
+    rgba[..., :3] = col[None, :, :]
+    rgba[..., 3] = alpha
+    if vertical:
+        rgba = rgba.transpose(1, 0, 2)
+    Image.fromarray((np.clip(rgba, 0, 1) * 255).astype(np.uint8)).save(path)
+    return "code-line"
+
+
+def fit_sprite(src, size, out, pad=0):
+    """Generiertes Sprite freistellen (Alpha-Bounding-Box) und exakt in die Slot-Box einpassen:
+    seitentreu skaliert, zentriert, transparenter Rand. Die Masse kommen so aus der Szene, die Bild-KI
+    liefert nur die Textur."""
+    im = Image.open(src).convert("RGBA")
+    bb = im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox() or (0, 0, im.width, im.height)
+    im = im.crop(bb)
+    W, H = int(size[0]), int(size[1])
+    f = min((W - 2 * pad) / im.width, (H - 2 * pad) / im.height)
+    nw, nh = max(1, round(im.width * f)), max(1, round(im.height * f))
+    canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    canvas.paste(im.resize((nw, nh), Image.LANCZOS), ((W - nw) // 2, (H - nh) // 2))
+    canvas.save(out)
+    return {"crop": list(bb), "scale": round(f, 4), "size": [nw, nh]}
 
 
 def _cutout(u8, box, path):

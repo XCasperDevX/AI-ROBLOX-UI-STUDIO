@@ -142,3 +142,22 @@ def test_bake_text_places_ink_and_picks_font(tmp_path):
     a = np.asarray(im)[..., 3]
     ys, xs = np.where(a > 60)
     assert abs(xs.min() / bt.SUPER - 2) <= 1 and abs(ys.min() / bt.SUPER - 2) <= 1  # Tinte bei (40,20) relativ zu (38,18)
+
+
+def test_decor_line_and_fit_sprite(tmp_path):
+    import numpy as np
+    from ref2ui import slots
+    ref = np.zeros((20, 200, 3), np.float32) + 0.1
+    plate = ref.copy()
+    ref[9:12, 20:180] = [0.9, 0.7, 0.3]
+    m = slots._decor_line(ref, plate, (0, 0, 200, 20), "dünne goldene Linie, waagrecht", tmp_path / "l.png")
+    assert m == "code-line"
+    a = np.asarray(Image.open(tmp_path / "l.png"))[..., 3]
+    assert a[10, 100] > 150 and a[2, 100] < 30
+    assert slots._decor_line(ref, plate, (0, 0, 200, 20), "Steintextur", tmp_path / "x.png") is None
+    sp = Image.new("RGBA", (100, 100)); sp.paste((255, 0, 0, 255), (30, 40, 70, 60))
+    sp.save(tmp_path / "s.png")
+    info = slots.fit_sprite(tmp_path / "s.png", (80, 20), tmp_path / "f.png")
+    f = np.asarray(Image.open(tmp_path / "f.png"))[..., 3]
+    ys, xs = np.where(f > 128)
+    assert info["crop"] == [30, 40, 70, 60] and xs.min() == 20 and xs.max() == 59 and ys.min() == 0 and ys.max() == 19
