@@ -9,6 +9,10 @@
   components <bild> --vision SZENE.json --own-assets [--out DIR]
       Nur die Komponenten-Stufe (schnell): eigene Grafik in wiederverwendbare Komponenten und Texturen zerlegen,
       wieder zusammensetzen und messen. Ergebnis: components.json, components.png, assembled.png.
+  component-sheets <lauf> [--icons]
+      Bildauftrag: Komponenten-Texturen als Referenz-Blätter (1536x1024, Magenta) mit Prompt für eine Bild-KI.
+  component-place <lauf> <bild.png> [--sheet N]
+      Geliefertes Blatt zerschneiden, einpassen, neu zusammensetzen und jede Textur gegen ihr Original messen.
   validate <szene.json>
       Prüft eine Szene gegen das Schema.
 """
@@ -57,14 +61,32 @@ def main(argv=None):
     co.add_argument("--vision", required=True)
     co.add_argument("--out")
     co.add_argument("--own-assets", action="store_true", help="Pflicht: die Grafik gehört der Person")
+    cs = sub.add_parser("component-sheets", help="Bildauftrag aus den Komponenten-Texturen")
+    cs.add_argument("run")
+    cs.add_argument("--out")
+    cs.add_argument("--icons", action="store_true", help="auch Icons auf eigene Blätter")
+    cp = sub.add_parser("component-place", help="Geliefertes Komponenten-Blatt einbauen und messen")
+    cp.add_argument("run")
+    cp.add_argument("sheet_png")
+    cp.add_argument("--sheet", type=int, default=1)
+    cp.add_argument("--layout")
     v = sub.add_parser("validate")
     v.add_argument("scene")
     a = ap.parse_args(argv)
+    if a.cmd == "component-sheets":
+        from . import component_sheets
+        print(json.dumps(component_sheets.sheets(a.run, a.out, ("panels", "icons") if a.icons else ("panels",)), ensure_ascii=False))
+        return 0
+    if a.cmd == "component-place":
+        from . import component_sheets
+        res = component_sheets.place(a.run, a.sheet_png, a.sheet, a.layout)
+        print(json.dumps({k: res[k] for k in ("sheet", "accepted", "before", "after")}, ensure_ascii=False))
+        return 0
     if a.cmd == "components":
         from . import components
         out = a.out or str(Path("ref2ui-out") / Path(a.image).stem)
         res = components.run_file(a.image, a.vision, out, a.own_assets)
-        print(json.dumps({k: res.get(k) for k in ("active", "reason", "total", "exact", "layers", "textures", "shared")}, ensure_ascii=False))
+        print(json.dumps({k: res.get(k) for k in ("active", "reason", "total", "rendered", "exact", "layers", "textures", "shared")}, ensure_ascii=False))
         return 0 if res.get("active") else 2
     if a.cmd == "run":
         from . import pipeline

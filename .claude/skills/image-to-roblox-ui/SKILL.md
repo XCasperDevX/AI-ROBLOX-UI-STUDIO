@@ -100,3 +100,9 @@ Heatmap) → critic (feste Prüfliste) → report + Gate.
   `components.json` (Treue je Komponente): Wird eine Komponente nicht geteilt, stimmt meist eine Box der Szene nicht
   oder es ist wirklich eine andere Variante. Korrigiere dann die Szene, nie die Messwerte.
   Reihenfolge der Person: zuerst muss diese Komponenten-Fassung 100 % erreichen, danach die native Fassung.
+- **Komponenten neu zeichnen lassen (nur eigene Grafik)**: `python -m ref2ui component-sheets <lauf>` legt die
+  herausgerechneten Texturen in fester Lage auf Blätter (1536x1024, Magenta) und schreibt `PROMPT.md`. Die Person
+  lässt die Blätter selbst von einer Bild-KI neu zeichnen (nie eine Webseite fernsteuern). Danach
+  `python -m ref2ui component-place <lauf> <bild.png> --sheet N`: zerschneiden, auf Grösse und Umriss des Originals
+  bringen (die Deckung bleibt die gemessene), neu zusammensetzen und jede Textur einzeln gegen ihr Original messen.
+  Was nicht passt, wird verworfen. Nenne der Person die Werte aus `components-gen-N.json` und zeige `components-gen-N.png`.

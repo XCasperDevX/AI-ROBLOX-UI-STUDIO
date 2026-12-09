@@ -33,9 +33,11 @@ T0, T1 = 1.5, 9.0          # Farbabstand (dE) zum Untergrund: darunter durchsich
 INK_DE = 4.0               # Farbabstand, ab dem ein Pixel in der Textbox als Tinte zählt
 SHAPE_T = 0.45             # Deckung, ab der ein Pixel zur Form des Containers zählt
 ALIGN_MAX = 10             # Suchbereich beim Ausrichten der Instanzen (Pixel)
+SUBPIXEL = False           # Roblox setzt Offsets nur auf ganze Pixel: Instanzen ganzzahlig ausrichten
 ALIGN_CAP = 0.12           # Deckel für Helligkeitsabweichungen beim Ausrichten (anderer Text zählt wenig)
 SIZE_TOL = 4               # bis zu dieser Abweichung gelten Instanzen als gleich gross (Messtoleranz)
-MERGE_MIN = 0.90           # Instanzen teilen eine Textur nur, wenn sie jede so gut wiedergibt
+MERGE_DE = 16.0            # beim Teilen zählt ein Pixel als gleich bis zu diesem dE (dünne Linien, halbe Pixel Versatz)
+MERGE_MIN = 0.92           # Instanzen teilen eine Textur nur, wenn sie jede so gut wiedergibt
 SLICE_C = 6                # Breite des gestreckten Mittelstreifens beim 9-Slice
 OPAQUE_SLOTS = ("figure", "portrait", "background", "decor", "effect")
 
@@ -213,13 +215,13 @@ def component_plate(ref, scene, params):
     return _inpaint(ref, m)
 
 
-def _instance_groups(order):
-    """Instanzen derselben Komponente und Variante, die laut Szene gleich gross sind."""
+def _instance_groups(order, by_variant=True):
+    """Instanzen derselben Komponente (und Variante), die laut Szene gleich gross sind."""
     groups = {}
     for n in order:
         if n["kind"] != "panel" or not n.get("component"):
             continue
-        key = (n["component"], n.get("variant", ""))
+        key = (n["component"], n.get("variant", "") if by_variant else "")
         for g in groups.setdefault(key, []):
             w0, h0 = g[0]["box"][2], g[0]["box"][3]
             if abs(n["box"][2] - w0) <= max(SIZE_TOL, 0.06 * w0) and abs(n["box"][3] - h0) <= max(SIZE_TOL, 0.06 * h0):
@@ -234,7 +236,7 @@ def regroup(ref, order, boxes):
     """Gleiche Komponenten bekommen deckungsgleiche Ausschnitte: Die Boxen werden an einer Instanz ausgerichtet
     (Versatz aus dem Bildvergleich), damit Messfehler einzelner Boxen das Teilen nicht verhindern."""
     H, W = ref.shape[:2]
-    for g in _instance_groups(order):
+    for g in _instance_groups(order, by_variant=False):
         areas = sorted((boxes[n["id"]][2] - boxes[n["id"]][0]) * (boxes[n["id"]][3] - boxes[n["id"]][1]) for n in g)
         med = areas[len(areas) // 2]
         base = min(g, key=lambda n: abs((boxes[n["id"]][2] - boxes[n["id"]][0]) * (boxes[n["id"]][3] - boxes[n["id"]][1]) - med))
@@ -250,8 +252,9 @@ def regroup(ref, order, boxes):
 
 
 def consensus(order, boxes, foot):
-    """Gleiche Komponenten haben dieselbe Form: Mehrheit der Grundflächen (bei zwei Instanzen die Schnittmenge)."""
-    for g in _instance_groups(order):
+    """Gleiche Komponenten haben dieselbe Form, auch über Varianten hinweg (gleiche Form, andere Farbe):
+    Mehrheit der Grundflächen (bei zwei Instanzen die Schnittmenge)."""
+    for g in _instance_groups(order, by_variant=False):
         shapes = [foot[n["id"]] for n in g]
         if len({s.shape for s in shapes}) != 1:
             continue
@@ -334,7 +337,12 @@ def _warp(arr, shape, dx, dy, interp=cv2.INTER_CUBIC, fill=0.0):
 
 
 def _gray(l):
-    return l["obs"] @ np.array([0.299, 0.587, 0.114], np.float32)
+    """Kantenbild des Ausschnitts (farbunabhängig): so lassen sich auch Varianten anderer Farbe ausrichten."""
+    g = l["obs"] @ np.array([0.299, 0.587, 0.114], np.float32)
+    gx = cv2.Sobel(g, cv2.CV_32F, 1, 0, ksize=3)
+    gy = cv2.Sobel(g, cv2.CV_32F, 0, 1, ksize=3)
+    e = np.sqrt(gx * gx + gy * gy)
+    return np.clip(e / max(float(np.percentile(e, 97)), 1e-3), 0, 1) * 0.5
 
 
 def _shift_to(ref_l, l):
@@ -353,6 +361,8 @@ def _shift_to(ref_l, l):
                 best = (e, dx, dy)
     e0, ix, iy = best
     fine = (e0, float(ix), float(iy))
+    if not SUBPIXEL:
+        return fine[1], fine[2], fine[0]
     ones = np.ones(B.shape, np.float32)
     for fy in np.arange(-0.75, 0.76, 0.25):
         for fx in np.arange(-0.75, 0.76, 0.25):
@@ -506,7 +516,7 @@ def _member_fidelity(tex, l, shift):
     if m.sum() < 20:
         return 1.0
     de = delta_e(srgb_to_lab(got), srgb_to_lab(own))
-    return float((de[m] < config.DE_OK).mean())
+    return float((de[m] < MERGE_DE).mean())
 
 
 def _cluster(instances, same_size=False):
@@ -520,7 +530,7 @@ def _cluster(instances, same_size=False):
             ws = [m["a"].shape[1] for m in trial]
             dw, dh = max(ws) - min(ws), max(hs) - min(hs)
             modes = []
-            if not c.get("sliced") and dw <= max(SIZE_TOL, 0.2 * min(ws)) and dh <= max(SIZE_TOL, 0.2 * min(hs)):
+            if not c.get("sliced") and dw <= SIZE_TOL and dh <= SIZE_TOL:
                 modes.append(False)
             if not same_size and max(dw, dh) > 1 and min(ws) >= SLICE_C + 8 and min(hs) >= SLICE_C + 8:
                 modes.append(True)
@@ -611,7 +621,7 @@ def assemble(plate, layers, textures):
     for l in layers:
         t, u = by_id[l["id"]]
         rgb, a = expand(t, u["w"], u["h"])
-        _over(out, rgb, a, u["x"], u["y"])
+        _over(out, rgb, a, int(round(u["x"])), int(round(u["y"])))   # Roblox: Offsets sind ganze Pixel
     return out
 
 
@@ -649,7 +659,7 @@ def _quantize(t):
     return rgb.astype(np.float32), a.astype(np.float32)
 
 
-def run(ref, plate, scene, params, out: Path, own_assets: bool, log=print):
+def run(ref, plate, scene, params, out: Path, own_assets: bool, log=print, render=False, name="RefUI"):
     if not own_assets:
         return {"active": False, "reason": "fremde Grafik: keine Komponenten aus der Vorlage"}
     out = Path(out)
@@ -700,8 +710,25 @@ def run(ref, plate, scene, params, out: Path, own_assets: bool, log=print):
     res["shared"] = {"textures_shared": sum(1 for t in textures if len(t["uses"]) > 1),
                      "instances_shared": sum(len(t["uses"]) for t in textures if len(t["uses"]) > 1),
                      "unique": sum(1 for t in textures if len(t["uses"]) == 1)}
+    res["order"] = [l["id"] for l in layers]
+    res["texture_list"] = [{"name": t["name"], "file": t["file"], "component": t["component"], "variant": t["variant"],
+                            "kind": t["kind"], "slice": t.get("slice"), "size": [int(t["a"].shape[1]), int(t["a"].shape[0])],
+                            "instances": len(t["uses"]), "fidelity": (t.get("fidelity") or {}).get("fidelity")} for t in textures]
     res["placement"] = [{"id": u["id"], "texture": t["name"], "x": u["x"], "y": u["y"],
                          "w": int(u["w"]), "h": int(u["h"])} for t in textures for u in t["uses"]]
+    doc = build_doc(scene, layers, textures, out, name=name)
+    (out / "ui-components.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False), encoding="utf8")
+    if render:
+        # Gegenprobe im echten Renderer: dasselbe Dokument, wie es exportiert wird
+        from .render import Renderer
+        from .imageops import to_float
+        r = Renderer("")
+        try:
+            r.render(out / "ui-components.json", out / "rendered.png", W, H)
+        finally:
+            r.close()
+        with Image.open(out / "rendered.png") as im_:
+            res["rendered"] = fidelity(ref, to_float(im_))
     (out / "components.json").write_text(json.dumps(res, indent=1, ensure_ascii=False), encoding="utf8")
     sheet(textures, out / "components.png")
     log(f"[components] {len(layers)} Ebenen -> {len(textures)} Texturen ({res['shared']['textures_shared']} geteilt für "
@@ -709,7 +736,90 @@ def run(ref, plate, scene, params, out: Path, own_assets: bool, log=print):
     return res
 
 
-def run_file(image, scene_file, out, own_assets, log=print):
+def build_doc(scene, layers, textures, out: Path, name="RefUI"):
+    """UI-Dokument nur aus den Komponenten-Texturen: jeder Baustein ein ImageLabel mit seiner (geteilten) Textur,
+    Kinder darin. Texte sind in dieser Stufe Bild-Stücke; der Wortlaut steht im Attribut RuiText."""
+    from . import build
+    from .slots import file_url
+    W, H = scene["image"]["width"], scene["image"]["height"]
+    by_id = {u["id"]: (t, u) for t in textures for u in t["uses"]}
+    kids = {}
+    for i, n in enumerate(scene["nodes"]):
+        kids.setdefault(n["parent"], []).append((n.get("z", 1), i, n))
+    assets, seen = [], set()
+
+    def asset(t):
+        aid = "cmp-" + t["name"].lower()
+        if aid not in seen:
+            seen.add(aid)
+            a = {"id": aid, "kind": "image", "name": t["name"],
+                 "source": {"file": t["file"], "preview": file_url(out / t["file"]), "generatedBy": "ref2ui/components"}}
+            if t.get("slice"):
+                sl = t["slice"]
+                a["sliceCenter"] = {"$type": "Rect", "value": [sl["left"], sl["top"], sl["right"], sl["bottom"]]}
+            assets.append(a)
+        return aid
+
+    def make(n, origin, zi):
+        nid = n["id"]
+        if nid in by_id:
+            t, u = by_id[nid]
+            x, y, w, h = int(round(u["x"])), int(round(u["y"])), int(u["w"]), int(u["h"])
+            props = {"Image": {"$type": "Content", "asset": asset(t)}}
+            if t.get("slice"):
+                sl = t["slice"]
+                props["ScaleType"] = build.E("ScaleType", "Slice")
+                props["SliceCenter"] = {"$type": "Rect", "value": [sl["left"], sl["top"], sl["right"], sl["bottom"]]}
+            cls = "ImageLabel"
+        else:
+            x, y, w, h = [int(round(v)) for v in n["box"]]
+            props, cls = {}, "Frame"
+        props.update({"Position": build.U2(x - origin[0], y - origin[1]), "Size": build.U2(w, h),
+                      "BackgroundTransparency": 1, "BorderSizePixel": 0, "ZIndex": zi})
+        node = {"id": nid, "name": build._inst_name(nid), "className": cls, "properties": props}
+        at = {}
+        if n.get("component"):
+            at["RuiComponent"] = n["component"]
+            if n.get("variant"):
+                at["RuiVariant"] = n["variant"]
+        if nid in by_id:
+            at["RuiTexture"] = by_id[nid][0]["name"]
+        if n["kind"] == "text":
+            at["RuiText"] = n.get("text", "")
+            if n.get("font_role"):
+                at["RuiFontRole"] = n["font_role"]
+        if n["kind"] == "slot":
+            at["RuiSlot"] = n.get("slot_kind", "")
+        if at:
+            node["attributes"] = at
+        ch = [make(c, (x, y), j + 1) for j, (_, _, c) in enumerate(sorted(kids.get(nid, []), key=lambda t: (t[0], t[1])))]
+        if ch:
+            node["children"] = ch
+        return node
+
+    top = [{"id": "background", "name": "Background", "className": "ImageLabel", "properties": {
+        "Size": {"$type": "UDim2", "value": [1, 0, 1, 0]}, "BackgroundTransparency": 1, "BorderSizePixel": 0,
+        "Image": {"$type": "Content", "asset": "cmp-background"}, "ScaleType": build.E("ScaleType", "Crop")},
+        "attributes": {"RuiSlot": "background"}}]
+    assets.append({"id": "cmp-background", "kind": "image", "name": "Background", "source": {
+        "file": "assets/components/Background.png", "preview": file_url(out / "assets/components/Background.png"),
+        "generatedBy": "ref2ui/components"}})
+    for j, (_, _, n) in enumerate(sorted(kids.get(None, []), key=lambda t: (t[0], t[1]))):
+        top.append(make(n, (0, 0), j + 2))
+    root = {"id": "ref-gui", "className": "ScreenGui", "name": name,
+            "properties": {"ResetOnSpawn": False, "ZIndexBehavior": build.E("ZIndexBehavior", "Sibling"),
+                           "IgnoreGuiInset": True, "ScreenInsets": build.E("ScreenInsets", "None")},
+            "children": top}
+    root, sheets = build._stage(root, W, H)
+    doc = {"$schema": "../roblox-ui-document.schema.json", "schemaVersion": 2, "target": "roblox",
+           "meta": {"name": name, "description": "Aus eigener Grafik in Komponenten zerlegt (ref2ui components).",
+                    "generator": f"swissui-studio/ref2ui-{config.VERSION}",
+                    "designViewport": {"$type": "Vector2", "value": [W, H]}},
+           "stylesheets": sheets, "assets": assets, "root": root}
+    return build._order(doc)
+
+
+def run_file(image, scene_file, out, own_assets, log=print, render=True):
     """Komponenten-Stufe allein: normalisieren, Szene laden, Boxen messen, zerlegen, teilen, messen."""
     from . import build, measure, vision
     from .imageops import background_plate, box_mask, to_float
@@ -725,7 +835,7 @@ def run_file(image, scene_file, out, own_assets, log=print):
     plate = background_plate(ref, ui, box_mask(ref.shape, [i["box"] for i in scene["ignore"]]))
     meas = measure.measure_all(ref, plate, scene)
     params = build.initial_params(scene, meas)
-    return run(ref, plate, scene, params, out, True, log=log)
+    return run(ref, plate, scene, params, out, True, log=log, render=render, name=build._inst_name(Path(image).stem.lower().replace("_", "-")) or "RefUI")
 
 
 # ---------------------------------------------------------------- Bogen
