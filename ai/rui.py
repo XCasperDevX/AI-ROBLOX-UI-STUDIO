@@ -9,6 +9,8 @@ Gleiche Funktionen wie der MCP-Server. Ausgabe als JSON (ausser guide).
   python ai/rui.py validate <dok.json>                     pruefen (Exit-Code 1 bei Fehlern)
   python ai/rui.py patch <dok.json> '<ops-json>'           gezielte Aenderungen (siehe guide)
   python ai/rui.py render <dok.json> [--devices desktop,phone] [--theme theme-light] [--play] [--zones] [--press id]
+  python ai/rui.py matrix <dok.json> [--devices desktop,tablet,phone] [--themes a,b] [--locales normal,pseudo] [--scenarios leer,normal,extrem]
+  python ai/rui.py diff <alt.json> [<neu.json>] [--devices desktop,phone] [--theme id]   ohne <neu>: Vergleich mit Git-Stand HEAD
   python ai/rui.py lookup <Klasse|Enum> [--filter Text]    Roblox API Registry
   python ai/rui.py export <dok.json> --format react-luau|instances [--out <ordner>]
   python ai/rui.py export <dok.json> --into <Spielprojekt> [--packages <Luau>] [--asset-map <json>] [--debug-ids] [--fail-on-contract-change] [--runtime embedded|package]
@@ -99,6 +101,12 @@ def main(argv):
         elif cmd == "render":
             r = core.render(pos[0], opt.get("devices"), opt.get("theme"), opt.get("play", False),
                             opt.get("zones", False), opt.get("press"))
+        elif cmd == "matrix":
+            import rui_visual
+            r = rui_visual.matrix(pos[0], opt.get("devices"), opt.get("themes"), opt.get("locales"), opt.get("scenarios"))
+        elif cmd == "diff":
+            import rui_visual
+            r = rui_visual.diff(pos[0], pos[1] if len(pos) > 1 else None, opt.get("devices"), opt.get("theme"))
         elif cmd == "lookup":
             r = core.lookup(pos[0], opt.get("filter"))
         elif cmd == "export":

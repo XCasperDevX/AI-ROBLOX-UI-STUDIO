@@ -1347,6 +1347,13 @@
               "required": {
                 "type": "boolean",
                 "description": "Nur fuer source external: das Spiel muss den Wert liefern. Im Export ohne '?', mount warnt einmal, wenn er fehlt."
+              },
+              "scenarios": {
+                "description": "Benannte Datenlagen fuer die Vorschau-Matrix (z. B. leer, extrem): Name -> Wert wie mock. Fehlt eine Lage, erzeugt rui matrix sie automatisch.",
+                "type": "object",
+                "propertyNames": {
+                  "pattern": "^[a-z][a-z0-9-]*$"
+                }
               }
             }
           }

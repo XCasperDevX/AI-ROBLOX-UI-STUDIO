@@ -59,6 +59,13 @@ TOOLS = [
          "play": {"type": "boolean"}, "zones": {"type": "boolean"},
          "press": {"type": "string", "description": "ids im Press-Zustand, kommagetrennt"}},
          "required": ["path"]}},
+    {"name": "rui_matrix", "description": "Vorschau-Matrix: Geraete x Themes x Sprachen (normal, pseudo = +40 % Text) x Datenlagen (leer, normal, extrem) auf einer Seite. Zum Pruefen vor dem Fertigmelden.",
+     "inputSchema": {"type": "object", "properties": {"path": S, "devices": {"type": "array", "items": S}, "themes": {"type": "array", "items": S},
+                                                      "locales": {"type": "array", "items": S}, "scenarios": {"type": "array", "items": S}},
+                     "required": ["path"]}},
+    {"name": "rui_diff", "description": "Visueller Diff zweier Fassungen (ohne newPath: gegen den letzten Git-Stand). Bilder mit markierten Unterschieden und Liste geaenderter Knoten/Properties.",
+     "inputSchema": {"type": "object", "properties": {"path": S, "newPath": S, "devices": {"type": "array", "items": S}, "theme": S},
+                     "required": ["path"]}},
     {"name": "rui_lookup", "description": "Roblox-Klasse (alle schreibbaren Properties inkl. geerbter, Typ, Default, Feature-Status) oder Enum nachschlagen.",
      "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "description": "z. B. UIListLayout, FillDirection"},
                                                       "filter": {"type": "string", "description": "nur Properties, die das enthalten"}},
@@ -198,6 +205,14 @@ class Session:
             r = core.render(a["path"], a.get("devices"), a.get("theme"), bool(a.get("play")), bool(a.get("zones")), a.get("press"))
             imgs = [{"type": "image", "data": core.image_b64(i["out"]), "mimeType": "image/png"} for i in r["images"]]
             return r, imgs
+        if name == "rui_matrix":
+            import rui_visual
+            r = rui_visual.matrix(a["path"], a.get("devices"), a.get("themes"), a.get("locales"), a.get("scenarios"))
+            return r, [{"type": "image", "data": core.image_b64(r["sheet"]), "mimeType": "image/png"}]
+        if name == "rui_diff":
+            import rui_visual
+            r = rui_visual.diff(a["path"], a.get("newPath"), a.get("devices"), a.get("theme"))
+            return r, [{"type": "image", "data": core.image_b64(i["image"]), "mimeType": "image/png"} for i in r["images"]]
         if name == "rui_lookup":
             return core.lookup(a["name"], a.get("filter")), []
         if name == "rui_export":
