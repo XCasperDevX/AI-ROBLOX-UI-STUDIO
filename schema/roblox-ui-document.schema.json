@@ -33,6 +33,56 @@
       "minItems": 1,
       "maxItems": 1
     },
+    "brief": {
+      "description": "Kurzbrief vor dem Bauen (Ausbaustufe 13): Zweck, wichtigste Aktion, eingehende Daten, ausgehende Signale, Geraete. Legt den Vertrag fest, bevor das Layout entsteht.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "purpose",
+        "primaryAction",
+        "inputs",
+        "signals",
+        "devices"
+      ],
+      "properties": {
+        "purpose": {
+          "type": "string",
+          "minLength": 3
+        },
+        "primaryAction": {
+          "description": "id des Elements der wichtigsten Aktion",
+          "$ref": "#/$defs/Id"
+        },
+        "inputs": {
+          "description": "Variablen, die das Spiel liefert (source external)",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Identifier"
+          }
+        },
+        "signals": {
+          "description": "Signale an das Spiel",
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Identifier"
+          }
+        },
+        "devices": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "desktop",
+              "laptop",
+              "tablet",
+              "phone",
+              "console",
+              "vr"
+            ]
+          },
+          "minItems": 1
+        }
+      }
+    },
     "features": {
       "description": "Alle verwendeten Beta-/Early-Access-Features. Nicht deklarierte Nutzung ist ein Validierungsfehler (Regel V5).",
       "type": "array",

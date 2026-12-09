@@ -17,6 +17,7 @@ Gleiche Funktionen wie der MCP-Server. Ausgabe als JSON (ausser guide).
   python ai/rui.py design show <dok.json|spiel.design.json>                Tokens, Themes, StyleSheets der Design-Datei
   python ai/rui.py design gallery <dok.json|spiel.design.json>             jede Komponente x Variante x Theme als Bild
   python ai/rui.py design extract <dok.json> [--design <pfad.design.json>] [--into <Spielprojekt>] [--out <neu.json>]
+  python ai/rui.py critique <dok.json>     berechnete Design-Hinweise (Schriftgroessen, Farben, Raster, Kanten, Dichte) + Pruefliste
   python ai/rui.py matrix <dok.json> [--devices desktop,tablet,phone] [--themes a,b] [--locales normal,pseudo] [--scenarios leer,normal,extrem]
   python ai/rui.py diff <alt.json> [<neu.json>] [--devices desktop,phone] [--theme id]   ohne <neu>: Vergleich mit Git-Stand HEAD
   python ai/rui.py lookup <Klasse|Enum> [--filter Text]    Roblox API Registry
@@ -129,6 +130,9 @@ def main(argv):
             else:
                 print(f"assets status|generate|upload|moderation|slice\n{__doc__}", file=sys.stderr)
                 return 2
+        elif cmd == "critique":
+            import rui_critique
+            r = rui_critique.critique(pos[0])
         elif cmd == "resolved":
             # Dokument mit eingebundener Design-Datei und eingesetzten Komponenten (fuer Web-App und Werkzeuge)
             p = os.path.realpath(pos[0])

@@ -468,6 +468,18 @@ def semantic(ctx):
                     ctx.err("V9", f"Sheet '{s['id']}': Token '{t}' nicht aufloesbar" + (f" mit Theme '{theme}'" if theme else ""))
 
     contract_checks(ctx)
+    brief = doc.get("brief")
+    if brief:
+        if brief["primaryAction"] not in ctx.nodes:
+            ctx.err("V6", f"brief.primaryAction '{brief['primaryAction']}' ist kein Element")
+        variables = doc.get("state", {}).get("variables", {})
+        for name in brief["inputs"]:
+            if variables.get(name, {}).get("source") != "external":
+                ctx.err("V11", f"brief.inputs nennt '{name}', aber es gibt keine Variable mit source external")
+        declared = set(doc.get("signals") or {})
+        for sig in brief["signals"]:
+            if sig not in declared:
+                ctx.err("V11", f"brief.signals nennt '{sig}', aber signals deklariert es nicht")
 
     # V4, V8, W1 Regeln
     query_names = {n["name"] for n in ctx.nodes.values() if n["className"] == "StyleQuery"}

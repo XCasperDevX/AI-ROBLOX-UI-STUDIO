@@ -189,3 +189,8 @@ Farben, Schriften, Abstände und Themes eines Spiels stehen in einer Datei `desi
 | P7 | TextBox: Inhalt serverseitig filtern (steht im Vertrag unter `filterText`), ausser `role: privateInput` |
 
 Jeder Fund nennt Regel, Element und Vorschlag. Eine Regel lässt sich pro Spielprojekt mit Begründung abschalten (`rui.project.json` → `policy.disable`); der Bericht zeigt die Abschaltung und wie viele Funde sie verdeckt. Jede Regel nennt Quelle und Datum des letzten Abgleichs (`POLICY_RULES` in `schema/validate.py`). Das sind Hinweise, keine Rechtsprüfung.
+
+## Selbstkritik und Kurzbrief
+
+- `python ai/rui.py critique <dok>` (MCP `rui_critique`) rechnet nach, was sich berechnen lässt: verschiedene Schriftgrössen (mehr als 4) und Farben (mehr als 8), Werte ausserhalb des 4-px-Rasters, Geschwister-Kanten, die um 1 bis 3 px versetzt sind, Dichte pro Gerät und Grösse der wichtigsten Aktion im Verhältnis zu den anderen Knöpfen. Dazu kommt eine feste Prüfliste für das, was nur am Bild zu beurteilen ist.
+- `brief` im Dokument (Zweck, wichtigste Aktion, eingehende Daten, Signale, Geräte) entsteht vor dem Layout. Der Validator prüft, dass die Aktion existiert und Eingaben und Signale im Vertrag stehen.

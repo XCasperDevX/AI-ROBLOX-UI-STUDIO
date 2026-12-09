@@ -73,6 +73,9 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["show", "extract", "gallery"]},
                                                       "path": S, "design": S, "into": S, "out": S},
                      "required": ["action", "path"]}},
+    {"name": "rui_critique", "description": "Selbstkritik nach dem Rendern: berechnet Schriftgroessen, Farben, Abweichungen vom 4-px-Raster, fast buendige Kanten, "
+                                            "Dichte pro Geraet und Groesse der wichtigsten Aktion. Dazu die feste Pruefliste fuer das Bild (jeden Punkt in einem Satz begruenden, hoechstens drei Runden).",
+     "inputSchema": {"type": "object", "properties": {"path": S}, "required": ["path"]}},
     {"name": "rui_matrix", "description": "Vorschau-Matrix: Geraete x Themes x Sprachen (normal, pseudo = +40 % Text) x Datenlagen (leer, normal, extrem) auf einer Seite. Zum Pruefen vor dem Fertigmelden.",
      "inputSchema": {"type": "object", "properties": {"path": S, "devices": {"type": "array", "items": S}, "themes": {"type": "array", "items": S},
                                                       "locales": {"type": "array", "items": S}, "scenarios": {"type": "array", "items": S}},
@@ -241,6 +244,9 @@ class Session:
                 r = rui_design.gallery(a["path"])
                 return r, [{"type": "image", "data": core.image_b64(r["sheet"]), "mimeType": "image/png"}]
             raise core.RuiError("action: show, extract, gallery")
+        if name == "rui_critique":
+            import rui_critique
+            return rui_critique.critique(a["path"]), []
         if name == "rui_matrix":
             import rui_visual
             r = rui_visual.matrix(a["path"], a.get("devices"), a.get("themes"), a.get("locales"), a.get("scenarios"))
