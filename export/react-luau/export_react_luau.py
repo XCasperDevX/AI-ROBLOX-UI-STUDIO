@@ -176,6 +176,9 @@ class Exporter:
                 self.nodes[n["id"]] = n
                 self.parent[n["id"]] = p
         self.sheets = {s["id"]: s for s in doc.get("stylesheets", [])}
+        # Issue #13: aus der Design-Datei importierte StyleSheets baut das gemeinsame Modul _Design
+        self.design = (doc.get("extensions") or {}).get("rui.design")
+        self.imported = set(self.design["sheets"]) if self.design else set()
         self.assets = {a["id"]: a for a in doc.get("assets", [])}
         self.actions = {a["id"]: a for a in doc.get("actions", [])}
         self.animations = {a["id"]: a for a in doc.get("animations", [])}
@@ -434,6 +437,8 @@ class Exporter:
         c = Code()
         c.line("local Runtime = require(script.Parent.Runtime)")
         c.line("local Assets = require(script.Parent.Assets)")
+        if self.design:
+            c.line("local Design = require(script.Parent.Parent._Design)")
         c.line()
         c.line("local Styles = {}")
         c.line()
@@ -449,7 +454,10 @@ class Exporter:
         c.line("}")
         c.line()
         themes = self.doc.get("themes")
-        if themes:
+        if self.design and self.design.get("themes"):
+            c.line("Styles.themes = Design.themes")
+            c.line("Styles.defaultTheme = Design.defaultTheme")
+        elif themes:
             c.line("Styles.themes = { " + ", ".join(lstr(t) for t in themes["available"]) + " }")
             c.line(f"Styles.defaultTheme = {lstr(themes['default'])}")
         else:
@@ -462,8 +470,35 @@ class Exporter:
         c.line(f"folder.Name = {lstr(self.doc['meta']['name'] + '_Styles')}")
         c.line("local sheets: { [string]: StyleSheet } = {}")
         c.line("local activeDerives: { StyleDerive } = {}")
-        c.line("local activeTheme: string? = Styles.defaultTheme")
-        for s in self.doc.get("stylesheets", []):
+        if self.design:
+            c.line("-- Gemeinsame StyleSheets der Design-Datei: einmal gebaut im Modul _Design")
+            c.line("local design = Design.build(parent)")
+            for sid in self.design["sheets"]:
+                c.line(f"sheets[{lstr(sid)}] = design.sheets[{lstr(sid)}]")
+            c.line("local activeTheme: string? = Design.getTheme()")
+        else:
+            c.line("local activeTheme: string? = Styles.defaultTheme")
+        self.gen_sheet_blocks(c, [x for x in self.doc.get("stylesheets", []) if x["id"] not in self.imported])
+        themes = self.doc.get("themes")
+        derive_lines = self.derive_lines([x for x in self.doc.get("stylesheets", []) if x["id"] not in self.imported], themes)
+        if derive_lines:
+            c.line()
+            c.line("-- StyleDerive (Reihenfolge wie im Dokument)")
+            for ln in derive_lines:
+                c.line(ln)
+        c.line()
+        c.line("folder.Parent = parent")
+        self.gen_styles_handle(c)
+        c.line()
+        c.line("return Styles")
+        # Assets nur importieren, wenn benutzt (sonst Lint-Warnung)
+        text = c.text()
+        if "Assets[" not in text.split("\n", 2)[2]:
+            text = text.replace("local Assets = require(script.Parent.Assets)\n", "", 1)
+        return self.header("Styles.luau", "StyleSheets, Tokens und StyleRules als native Instances.") + "\n" + text
+
+    def gen_sheet_blocks(self, c, sheet_list):
+        for s in sheet_list:
             c.line()
             c.line(f"-- {s['name']} ({s['role']})")
             c.line("do")
@@ -478,36 +513,51 @@ class Exporter:
             c.line(f"sheets[{lstr(s['id'])}] = sheet")
             c.dedent()
             c.line("end")
-        derive_lines = []
-        for s in self.doc.get("stylesheets", []):
+    def derive_lines(self, sheet_list, themes):
+        out = []
+        shared_theme = bool(self.design and self.design.get("themes"))
+        for s in sheet_list:
             for i, d in enumerate(s.get("derives", []), 1):
                 prio = lnum(d["priority"]) if "priority" in d else "nil"
                 if d.get("activeTheme"):
                     if not themes:
                         raise ExportError(f"StyleSheet {s['id']}: activeTheme ohne themes")
-                    derive_lines.append(f"table.insert(activeDerives, Runtime.derive(sheets[{lstr(s['id'])}], \"ActiveTheme\", sheets[{lstr(themes['default'])}], {prio}))")
+                    target = "sheets[activeTheme :: string]" if shared_theme else f"sheets[{lstr(themes['default'])}]"
+                    out.append(f"table.insert(activeDerives, Runtime.derive(sheets[{lstr(s['id'])}], \"ActiveTheme\", {target}, {prio}))")
                 else:
-                    derive_lines.append(f"Runtime.derive(sheets[{lstr(s['id'])}], \"Derive{i}\", sheets[{lstr(d['stylesheet'])}], {prio})")
-        if derive_lines:
-            c.line()
-            c.line("-- StyleDerive (Reihenfolge wie im Dokument)")
-            for ln in derive_lines:
-                c.line(ln)
-        c.line()
-        c.line("folder.Parent = parent")
+                    out.append(f"Runtime.derive(sheets[{lstr(s['id'])}], \"Derive{i}\", sheets[{lstr(d['stylesheet'])}], {prio})")
+        return out
+
+    def gen_styles_handle(self, c):
+        shared_theme = bool(self.design and self.design.get("themes"))
+        if shared_theme:
+            c.line("-- Theme gilt fuer alle UIs des Spiels: Design.setTheme schaltet jede eingehaengte UI um")
+            c.line("local disconnect = Design.onTheme(function(themeId: string)")
+            c.indent()
+            c.line("activeTheme = themeId")
+            c.line("for _, derive in activeDerives do")
+            c.indent()
+            c.line("derive.StyleSheet = sheets[themeId]")
+            c.dedent()
+            c.line("end")
+            c.dedent()
+            c.line("end)")
         c.line()
         c.line("local handle = {} :: Handle")
         c.line("handle.folder = folder")
         c.line("handle.sheets = sheets")
         c.line("function handle.setTheme(themeId: string)")
         c.indent()
-        c.line("assert(table.find(Styles.themes, themeId), \"Unbekanntes Theme: \" .. themeId)")
-        c.line("activeTheme = themeId")
-        c.line("for _, derive in activeDerives do")
-        c.indent()
-        c.line("derive.StyleSheet = sheets[themeId]")
-        c.dedent()
-        c.line("end")
+        if shared_theme:
+            c.line("Design.setTheme(themeId)")
+        else:
+            c.line("assert(table.find(Styles.themes, themeId), \"Unbekanntes Theme: \" .. themeId)")
+            c.line("activeTheme = themeId")
+            c.line("for _, derive in activeDerives do")
+            c.indent()
+            c.line("derive.StyleSheet = sheets[themeId]")
+            c.dedent()
+            c.line("end")
         c.dedent()
         c.line("end")
         c.line("function handle.getTheme(): string?")
@@ -522,19 +572,14 @@ class Exporter:
         c.line("end")
         c.line("function handle.destroy()")
         c.indent()
+        if shared_theme:
+            c.line("disconnect()")
         c.line("folder:Destroy()")
         c.dedent()
         c.line("end")
         c.line("return handle")
         c.dedent()
         c.line("end")
-        c.line()
-        c.line("return Styles")
-        # Assets nur importieren, wenn benutzt (sonst Lint-Warnung)
-        text = c.text()
-        if "Assets[" not in text.split("\n", 2)[2]:
-            text = text.replace("local Assets = require(script.Parent.Assets)\n", "", 1)
-        return self.header("Styles.luau", "StyleSheets, Tokens und StyleRules als native Instances.") + "\n" + text
 
     def gen_rule(self, c, r, parent, where):
         has_kids = bool(r.get("rules"))
@@ -1452,6 +1497,151 @@ class Exporter:
         return dict(sorted(files.items()))
 
 
+DESIGN_MODULE = "_Design"
+
+
+def export_design(design, registry=None, packages=DEFAULT_PACKAGES, runtime="embedded"):
+    """Gemeinsames Modul _Design (Issue #13): baut die StyleSheets der Design-Datei genau einmal und
+    schaltet das Theme fuer alle eingehaengten UIs. Gibt {datei: text} zurueck."""
+    pseudo = {"schemaVersion": 2, "target": "roblox", "meta": {"name": design["name"]},
+              "stylesheets": design.get("stylesheets", []), "root": {"id": "design-root", "className": "Folder"}}
+    if design.get("themes"):
+        pseudo["themes"] = design["themes"]
+    ex = Exporter(pseudo, registry, packages=packages, runtime=runtime)
+    ex.module = DESIGN_MODULE
+    ex.doc_hash = canonical_hash({k: v for k, v in design.items() if k != "$schema"})
+    themes = design.get("themes")
+    c = Code()
+    c.line("local Runtime = require(script.Runtime)")
+    c.line()
+    c.line("local Design = {}")
+    c.line(f"Design.name = {lstr(design['name'])}")
+    if themes:
+        c.line("Design.themes = { " + ", ".join(lstr(t) for t in themes["available"]) + " }")
+        c.line(f"Design.defaultTheme = {lstr(themes['default'])} :: string?")
+    else:
+        c.line("Design.themes = {} :: { string }")
+        c.line("Design.defaultTheme = nil :: string?")
+    c.line()
+    c.line("export type Built = {")
+    c.indent()
+    c.line("folder: Folder,")
+    c.line("sheets: { [string]: StyleSheet },")
+    c.dedent()
+    c.line("}")
+    c.line()
+    c.line("local built: Built? = nil")
+    c.line("local activeTheme: string? = Design.defaultTheme")
+    c.line("local activeDerives: { StyleDerive } = {}")
+    c.line("local listeners: { [(string) -> ()]: boolean } = {}")
+    c.line()
+    c.line("-- Baut die gemeinsamen StyleSheets einmal (Ordner <name>_Design in parent, Standard ReplicatedStorage).")
+    c.line("-- Jede UI ruft das beim mount auf; ab dem zweiten Aufruf kommt der vorhandene Ordner zurueck.")
+    c.line("function Design.build(parent: Instance?): Built")
+    c.indent()
+    c.line("if built and built.folder.Parent then")
+    c.indent()
+    c.line("return built")
+    c.dedent()
+    c.line("end")
+    c.line("local folder = Instance.new(\"Folder\")")
+    c.line(f"folder.Name = {lstr(design['name'] + '_Design')}")
+    c.line("local sheets: { [string]: StyleSheet } = {}")
+    c.line("activeDerives = {}")
+    ex.gen_sheet_blocks(c, design.get("stylesheets", []))
+    dl = []
+    for sh in design.get("stylesheets", []):
+        for i, d in enumerate(sh.get("derives", []), 1):
+            prio = lnum(d["priority"]) if "priority" in d else "nil"
+            if d.get("activeTheme"):
+                if not themes:
+                    raise ExportError(f"Design-Datei, StyleSheet {sh['id']}: activeTheme ohne themes")
+                dl.append(f"table.insert(activeDerives, Runtime.derive(sheets[{lstr(sh['id'])}], \"ActiveTheme\", sheets[activeTheme :: string], {prio}))")
+            else:
+                dl.append(f"Runtime.derive(sheets[{lstr(sh['id'])}], \"Derive{i}\", sheets[{lstr(d['stylesheet'])}], {prio})")
+    if dl:
+        c.line()
+        for ln in dl:
+            c.line(ln)
+    c.line("folder.Parent = parent or game:GetService(\"ReplicatedStorage\")")
+    c.line("built = { folder = folder, sheets = sheets }")
+    c.line("return built :: Built")
+    c.dedent()
+    c.line("end")
+    c.line()
+    c.line("-- Schaltet das Theme fuer alle eingehaengten UIs dieses Spiels um.")
+    c.line("function Design.setTheme(themeId: string)")
+    c.indent()
+    c.line("assert(table.find(Design.themes, themeId), \"Unbekanntes Theme: \" .. themeId)")
+    c.line("activeTheme = themeId")
+    c.line("if built then")
+    c.indent()
+    c.line("for _, derive in activeDerives do")
+    c.indent()
+    c.line("derive.StyleSheet = built.sheets[themeId]")
+    c.dedent()
+    c.line("end")
+    c.dedent()
+    c.line("end")
+    c.line("for listener in listeners do")
+    c.indent()
+    c.line("listener(themeId)")
+    c.dedent()
+    c.line("end")
+    c.dedent()
+    c.line("end")
+    c.line()
+    c.line("function Design.getTheme(): string?")
+    c.indent()
+    c.line("return activeTheme")
+    c.dedent()
+    c.line("end")
+    c.line()
+    c.line("-- Meldet jeden Theme-Wechsel; gibt eine Funktion zum Abmelden zurueck (die UIs nutzen das).")
+    c.line("function Design.onTheme(listener: (string) -> ()): () -> ()")
+    c.indent()
+    c.line("listeners[listener] = true")
+    c.line("return function()")
+    c.indent()
+    c.line("listeners[listener] = nil")
+    c.dedent()
+    c.line("end")
+    c.dedent()
+    c.line("end")
+    c.line()
+    c.line("function Design.selectorErrors(): { string }")
+    c.indent()
+    c.line("return if built then Runtime.selectorErrors(built.folder) else {}")
+    c.dedent()
+    c.line("end")
+    c.line()
+    c.line("return Design")
+    text = c.text()
+    if "Assets[" in text:
+        raise ExportError("Design-Datei: Tokens mit Asset-Verweisen werden noch nicht unterstuetzt")
+    head = "\n".join([
+        f"-- {DESIGN_MODULE}/init.luau: gemeinsame Tokens, Themes und Library-StyleSheets aller UIs des Spiels.",
+        f"-- Erzeugt von swissui-studio React-Luau-Export {EXPORTER_VERSION}.",
+        f"-- Quelle: Design-Datei {lstr(design['name'])}. Hash: Manifest.luau.",
+        "-- Nicht von Hand aendern: die Design-Datei bearbeiten und eine UI neu exportieren.",
+    ]) + "\n"
+    files = {"init.luau": head + "\n" + text,
+             "Runtime.luau": ex.gen_runtime()}
+    files["Manifest.luau"] = ex.gen_manifest(sorted(list(files) + ["Manifest.luau"]))
+    return dict(sorted(files.items())), ex.warnings
+
+
+def resolve_design(doc, doc_path=None):
+    """Bindet imports ein. Gibt (doc, design_oder_None) zurueck; wirft ExportError bei Fehlern."""
+    if not doc.get("imports"):
+        return doc, None
+    dm = load_validator().load_design_module()
+    merged, errs = dm.resolve(doc, doc_path)
+    if errs:
+        raise ExportError("Design-Datei laesst sich nicht einbinden:\n  " + "\n  ".join(errs))
+    return merged, dm.load_design(dm.info_of(merged)["path"])
+
+
 def write_atomic(path, text):
     """Erst in eine versteckte Nachbardatei schreiben, dann umbenennen: ein Beobachter wie Rojo sieht nie
     eine halb geschriebene Datei. Unbekannte Endungen (.tmp) synchronisiert Rojo nicht."""
@@ -1566,12 +1756,15 @@ def remove_export(target):
 def export_document(doc, registry=None, schema=None, **opts):
     """Validiert und exportiert. Gibt (dateien, warnungen) zurueck, wirft ExportError bei Fehlern."""
     vwarns = []
+    doc_path = opts.pop("doc_path", None)
     if schema is not None or registry is not None:
         v = load_validator()
         errs = []
         if schema is not None:
             import jsonschema
             errs = [f"SCHEMA {list(e.absolute_path)}: {e.message[:200]}" for e in jsonschema.Draft202012Validator(schema).iter_errors(doc)]
+        if not errs:
+            doc, _ = resolve_design(doc, doc_path)
         if not errs:
             profile_path = v.default_profile()
             profile = json.load(open(profile_path, encoding="utf-8")) if profile_path else None
@@ -1582,6 +1775,8 @@ def export_document(doc, registry=None, schema=None, **opts):
             vwarns = [w for w in ctx.warnings if w.startswith("W7 ")]
         if errs:
             raise ExportError("Dokument ist nicht gueltig:\n  " + "\n  ".join(errs))
+    if doc.get("imports"):
+        doc, _ = resolve_design(doc, doc_path)
     ex = Exporter(doc, registry, **opts)
     files = ex.export()
     return ex.module, files, vwarns + ex.warnings
@@ -1613,7 +1808,13 @@ def main(argv):
     try:
         module, files, warnings = export_document(doc, registry, schema, packages=args["packages"],
                                                   asset_map=asset_map, debug_ids=flags["debug-ids"],
-                                                  runtime=args["runtime"])
+                                                  runtime=args["runtime"], doc_path=pos[0])
+        _, design = resolve_design(doc, pos[0])
+        if design:
+            dfiles, dwarns = export_design(design, registry, packages=args["packages"], runtime=args["runtime"])
+            warnings += dwarns
+            dres = write_export(os.path.join(args["out"], DESIGN_MODULE), dfiles)
+            print(f"OK {os.path.join(args['out'], DESIGN_MODULE)} ({len(dres['written'])} geschrieben)")
     except ExportError as e:
         print("FEHLER", e)
         return 1

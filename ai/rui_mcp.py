@@ -65,6 +65,11 @@ TOOLS = [
                                                       "path": S, "into": S, "yes": {"type": "boolean"},
                                                       "only": {"type": "array", "items": S}},
                      "required": ["action"]}},
+    {"name": "rui_design", "description": "Design-Datei des Spiels (gemeinsame Tokens, Themes, Library-StyleSheets). action show: vor dem Bauen lesen und nur diese Tokens benutzen. "
+                                          "action extract: Tokens/Themes eines Dokuments in eine Design-Datei ziehen und durch imports ersetzen (Datei vorhanden: wird ergaenzt).",
+     "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["show", "extract"]},
+                                                      "path": S, "design": S, "into": S, "out": S},
+                     "required": ["action", "path"]}},
     {"name": "rui_matrix", "description": "Vorschau-Matrix: Geraete x Themes x Sprachen (normal, pseudo = +40 % Text) x Datenlagen (leer, normal, extrem) auf einer Seite. Zum Pruefen vor dem Fertigmelden.",
      "inputSchema": {"type": "object", "properties": {"path": S, "devices": {"type": "array", "items": S}, "themes": {"type": "array", "items": S},
                                                       "locales": {"type": "array", "items": S}, "scenarios": {"type": "array", "items": S}},
@@ -223,6 +228,13 @@ class Session:
             if act == "moderation":
                 return rui_assets.refresh_moderation(a["into"]), []
             raise core.RuiError("action: status, generate, upload, moderation")
+        if name == "rui_design":
+            import rui_design
+            if a["action"] == "show":
+                return rui_design.show(a["path"]), []
+            if a["action"] == "extract":
+                return rui_design.extract(a["path"], a.get("design"), a.get("into"), a.get("out")), []
+            raise core.RuiError("action: show, extract")
         if name == "rui_matrix":
             import rui_visual
             r = rui_visual.matrix(a["path"], a.get("devices"), a.get("themes"), a.get("locales"), a.get("scenarios"))

@@ -30,6 +30,8 @@ Regeln
   W8  StyleSheet mit Regeln ist weder per styleLink noch per Derive erreichbar (Regeln wirken nie)
   W9  Geschwister unter einem Layout (SortOrder LayoutOrder) mit gleicher LayoutOrder: Reihenfolge in Roblox nicht festgelegt
   W11 fireSignal ohne Abschnitt signals: Vertrag zum Spiel ist untypisiert (Uebergangsregel)
+  V12 Import: Design-Datei (imports) fehlt/ungueltig, StyleSheet-id doppelt, themes an zwei Stellen
+  W12 fester Wert (Color3, Font, UDim) statt eines Tokens mit genau diesem Wert
   W10 Geschwister ohne Layout ueberlappen sich mit gleichem ZIndex, eines deckt: Stapelung haengt nur an der Reihenfolge im Baum
 """
 import json
@@ -160,6 +162,8 @@ class Ctx:
                 self.nodes[n["id"]] = n
                 self.parent[n["id"]] = p
         self.sheets = {s["id"]: s for s in doc.get("stylesheets", [])}
+        design = (doc.get("extensions") or {}).get("rui.design") or {}
+        self.imported = set(design.get("sheets", []))
         self.repeat_of = {}  # Name der repeat-Variable -> Liste der Mock-Eintraege
         variables = doc.get("state", {}).get("variables", {})
         for n in self.nodes.values():
@@ -487,7 +491,7 @@ def semantic(ctx):
         if s["id"] not in active or not r.get("properties"):
             continue
         hits = [(n, parts) for n in ctx.nodes.values() for parts in cx if complex_matches(ctx, parts, n)]
-        if not hits:
+        if not hits and s["id"] not in ctx.imported:
             ctx.warn("W1", f"Regel {r['id']} '{r['selector']}' matcht kein Element")
         for n, parts in hits:
             pseudo = parts[-1][1]["pseudo"]
@@ -528,16 +532,66 @@ def semantic(ctx):
             if len(ids) > 1:
                 ctx.warn("W9", f"{n['id']}: {', '.join(ids)} haben dieselbe LayoutOrder {lo}; Reihenfolge in Roblox nicht festgelegt")
     for s in ctx.sheets.values():
-        if s.get("rules") and s["id"] not in active:
+        if s.get("rules") and s["id"] not in active and s["id"] not in ctx.imported:
             ctx.warn("W8", f"StyleSheet '{s['id']}' hat Regeln, ist aber nicht verlinkt (styleLink fehlt?): keine Regel wirkt")
     rule_list = [(s, r, rule_complex.get(r["id"], [])) for s, r, _ in all_rules if s["id"] in active]
     design_checks(ctx, rule_list, themes)
+    token_hints(ctx, themes[0])
     stacking_checks(ctx, rule_list, themes[0])
     if ctx.profile:
         safe_area_checks(ctx, rule_list, themes[0])
     # doppelte Meldungen entfernen, Reihenfolge behalten
     ctx.errors = list(dict.fromkeys(ctx.errors))
     ctx.warnings = list(dict.fromkeys(ctx.warnings))
+
+
+# ---------------------------------------------------------------- W12 fester Wert statt Token
+HINT_TYPES = ("Color3", "Font", "UDim")
+
+
+def _canon(v):
+    return json.dumps(v, sort_keys=True)
+
+
+def token_hints(ctx, theme):
+    """Fester Wert, fuer den es ein Token mit genau diesem Wert gibt: Token vorschlagen (W12)."""
+    by_value = {}
+    for s in ctx.sheets.values():
+        if s.get("role") != "tokens":
+            continue
+        for k, v in s.get("tokens", {}).items():
+            if isinstance(v, dict) and v.get("$type") in HINT_TYPES:
+                by_value.setdefault(_canon(v), []).append(k)
+    if not by_value:
+        return
+    semantic_names = {}
+    if theme and theme in ctx.sheets:
+        scope = token_scope(ctx, theme, theme)
+        for k in ctx.sheets[theme].get("tokens", {}):
+            v = resolve_token(scope, k)
+            if isinstance(v, dict) and v.get("$type") in HINT_TYPES:
+                semantic_names.setdefault(_canon(v), []).append(k)
+
+    def hint(where, v):
+        if not (isinstance(v, dict) and v.get("$type") in HINT_TYPES):
+            return
+        names = by_value.get(_canon(v))
+        if not names:
+            return
+        sem = semantic_names.get(_canon(v))
+        extra = f" (im Theme: {', '.join('$' + n for n in sorted(sem))})" if sem else ""
+        ctx.warn("W12", f"{where}: fester Wert {v.get('value', v.get('family'))}, dafuer gibt es Token "
+                        f"{', '.join('$' + n for n in sorted(names))}{extra}. Besser {{\"$token\": \"{sorted(sem or names)[0]}\"}}")
+
+    for n in ctx.nodes.values():
+        for k, v in n.get("properties", {}).items():
+            hint(f"{n['id']}.{k}", v)
+    for s in ctx.sheets.values():
+        if s["id"] in ctx.imported:
+            continue
+        for r, _ in walk_rules(s.get("rules", [])):
+            for k, v in r.get("properties", {}).items():
+                hint(f"Regel {r['id']}.{k}", v)
 
 
 # ---------------------------------------------------------------- Vertrag UI <-> Spiel (V11, W11)
@@ -1049,6 +1103,18 @@ def stacking_checks(ctx, rule_list, theme):
                                 f"haengt nur an der Reihenfolge im Baum. Eigenen ZIndex per Regel setzen, z. B. ZIndex 0 fuer {a['id']}.")
 
 
+def load_design_module():
+    """schema/design.py laden (auch wenn validate.py per Pfad oder mit python -I laeuft)."""
+    import importlib.util
+    if "rui_design_schema" in sys.modules:
+        return sys.modules["rui_design_schema"]
+    spec = importlib.util.spec_from_file_location("rui_design_schema", os.path.join(HERE, "design.py"))
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["rui_design_schema"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
 def default_profile():
     p = os.path.join(HERE, "safe-areas", "roblox-coregui.json")
     return p if os.path.exists(p) else None
@@ -1073,6 +1139,8 @@ def main(argv):
     registry = json.load(open(args["registry"], encoding="utf-8")) if args["registry"] else None
     errs = [f"SCHEMA {list(e.absolute_path)}: {e.message[:200]}" for e in jsonschema.Draft202012Validator(schema).iter_errors(doc)]
     warns = []
+    if not errs:
+        doc, errs = load_design_module().resolve(doc, pos[0])
     if not errs:
         profile = json.load(open(args["profile"], encoding="utf-8")) if args["profile"] else None
         ctx = Ctx(doc, registry, profile)

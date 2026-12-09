@@ -140,6 +140,24 @@ export function ruiPlugin(): Plugin {
     return null;
   }
 
+  // Design-Datei einbinden (imports, Issue #13): StyleSheets und themes wie im Python-Werkzeug (schema/design.py)
+  function withDesign(file: string, text: string): string {
+    let doc: Record<string, any>;
+    try { doc = JSON.parse(text); } catch { return text; }
+    const imports: unknown = doc.imports;
+    if (!Array.isArray(imports) || imports.length === 0 || typeof imports[0] !== "string") return text;
+    try {
+      const dpath = path.resolve(path.dirname(file), imports[0]);
+      const design = JSON.parse(fs.readFileSync(dpath, "utf8"));
+      doc.stylesheets = [...(design.stylesheets || []), ...(doc.stylesheets || [])];
+      if (design.themes && !doc.themes) doc.themes = design.themes;
+      delete doc.imports;
+      return JSON.stringify(doc);
+    } catch {
+      return text; // Fehler meldet der Validator (V12)
+    }
+  }
+
   function docFromQuery(req: IncomingMessage): string | null {
     const id = query(req).get("id");
     return id && docs.has(id) ? id : null; // nur bekannte Dokumente ausliefern
@@ -279,7 +297,7 @@ export function ruiPlugin(): Plugin {
 
   function instancesScript(file: string): string {
     const importer = fs.readFileSync(path.join(repo, "e2e", "studio", "importer.luau"), "utf8").replace(/^--!strict\s*/, "");
-    const doc = JSON.parse(fs.readFileSync(file, "utf8"));
+    const doc = JSON.parse(withDesign(file, fs.readFileSync(file, "utf8")));
     const json = JSON.stringify(doc);
     let eq = "=";
     while (json.includes("]" + eq + "]")) eq += "=";
@@ -358,7 +376,7 @@ export function ruiPlugin(): Plugin {
           if (url === "/api/doc") {
             const f = docFromQuery(req);
             if (!f) return sendJSON(res, 404, { error: "Dokument unbekannt" });
-            return sendText(res, "application/json", fs.readFileSync(f, "utf8"));
+            return sendText(res, "application/json", withDesign(f, fs.readFileSync(f, "utf8")));
           }
           if (url === "/api/export/react-luau") {
             const f = docFromQuery(req);

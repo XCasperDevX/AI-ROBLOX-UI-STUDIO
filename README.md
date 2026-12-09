@@ -100,7 +100,8 @@ python3 -m pytest
 | V8 | Kein Konflikt zwischen direkt gesetzten Werten oder Tweens und StyleRules |
 | V9 | Tokens in jedem Theme auflösbar, alle Themes mit gleichem Token-Satz |
 | V11 | Vertrag: `fireSignal` nennt ein in `signals` deklariertes Signal, Nutzdaten passen zu den Feldern; `required` nur an externen Variablen |
-| W1–W11 | Warnungen: Regel ohne Treffer, StyleQuery-Kopplung, Textkontrast (WCAG), UIScale-Ursprung, Sperrzonen, Overlay-Reihenfolge, SortOrder Name bei wiederholten oder gleichnamigen Geschwistern, StyleSheet nicht verlinkt (W8), gleiche LayoutOrder (W9), deckendes Geschwister mit gleichem ZIndex ohne Layout (W10), Signale ohne `signals`-Deklaration (W11) |
+| V12 | Design-Datei (`imports`) vorhanden und gültig, keine StyleSheet-id doppelt, `themes` nur an einer Stelle |
+| W1–W12 | Warnungen: Regel ohne Treffer, StyleQuery-Kopplung, Textkontrast (WCAG), UIScale-Ursprung, Sperrzonen, Overlay-Reihenfolge, SortOrder Name bei wiederholten oder gleichnamigen Geschwistern, StyleSheet nicht verlinkt (W8), gleiche LayoutOrder (W9), deckendes Geschwister mit gleichem ZIndex ohne Layout (W10), Signale ohne `signals`-Deklaration (W11), fester Wert statt vorhandenem Token (W12) |
 
 Wichtigste Designregel: Ein direkt gesetzter Property-Wert gewinnt in Roblox immer gegen StyleRules, Tweens setzen ebenfalls direkt. Themebare und responsive Werte gehören deshalb in Regeln, Animationen laufen über `UIScale` oder `CanvasGroup`.
 
@@ -160,3 +161,12 @@ Proprietär, alle Rechte vorbehalten (siehe [`LICENSE`](LICENSE)). SwissUI-Studi
 - `python ai/rui.py assets upload <dok> --into <projekt>`: lädt über die Open Cloud Assets API hoch (Open-Cloud-Schlüssel `ROBLOX_API_KEY` mit asset:read/asset:write und `ROBLOX_CREATOR_USER_ID` oder `ROBLOX_CREATOR_GROUP_ID` in `.env.local`, die Person trägt sie selbst ein). Jede Datei nur einmal (sha256), die IDs stehen in `rui.assets.lock.json` im Projekt, das Dokument bleibt unverändert.
 - `python ai/rui.py assets moderation --into <projekt>`: Moderationsstand nachfragen. Abgelehnte oder noch nicht freigegebene Bilder ergeben beim Export die Warnung W14.
 - Beim Export ohne URI: im Spiel leer, in Studio ein Platzhalterbild. `Ui.preload()` lädt alle Bilder vorab.
+
+## Design-Datei eines Spiels (gemeinsame Tokens und Themes)
+
+Farben, Schriften, Abstände und Themes eines Spiels stehen in einer Datei `design/<spiel>.design.json` (Schema `schema/rui.design.schema.json`, im Spielprojekt unter `design` in `rui.project.json` eingetragen). Ein UI-Dokument bindet sie mit `"imports": ["../design/<spiel>.design.json"]` ein; deren StyleSheets und `themes` sind dann wie eigene nutzbar. Dokumente ohne `imports` funktionieren unverändert.
+
+- `python ai/rui.py design extract <dok> --into <projekt>` (oder `--design <pfad>`): zieht Token-, Theme- und Library-StyleSheets, `themes` und `meta.imageStyle` in die Design-Datei und ersetzt sie im Dokument durch `imports`. Gibt es die Datei schon, wird sie ergänzt; widersprüchliche Werte werden gemeldet, nicht überschrieben.
+- `python ai/rui.py design show <dok|design>`: welche Tokens und Themes es gibt.
+- Export: daneben entsteht das Modul `_Design`, das die gemeinsamen StyleSheets genau einmal baut. `Design.setTheme(id)` (oder `handle.setTheme` jeder UI) schaltet alle eingehängten UIs um.
+- W12 schlägt ein Token vor, wenn ein fester Wert (Farbe, Schrift, UDim) genau einem Token entspricht.

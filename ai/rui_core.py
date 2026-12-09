@@ -70,6 +70,16 @@ def _validator():
     return _cache["v"]
 
 
+def _design():
+    return _validator().load_design_module()
+
+
+def load_resolved(path):
+    """Dokument mit eingebundener Design-Datei (imports). (dok, fehler)."""
+    p = resolve(path)
+    return _design().resolve(_load_json(p), p)
+
+
 def _exporter():
     if "x" not in _cache:
         _cache["x"] = _module("rui_export_react_luau", os.path.join(ROOT, "export", "react-luau", "export_react_luau.py"))
@@ -218,6 +228,8 @@ def validate(path):
             for e in jsonschema.Draft202012Validator(schema).iter_errors(doc)]
     warns = []
     if not errs:
+        doc, errs = _design().resolve(doc, p)
+    if not errs:
         prof = v.default_profile()
         ctx = v.Ctx(doc, _registry(), _load_json(prof) if prof else None)
         v.semantic(ctx)
@@ -239,6 +251,20 @@ def render(path, devices=None, theme=None, play=False, zones=False, press=None, 
     """PNG pro Geraet. devices: Namen aus DEVICES oder 'WxH' (Zusatz '-touch' fuer Touch)."""
     p = resolve(path)
     doc = _load_json(p)
+    if doc.get("imports"):
+        doc, errs = _design().resolve(doc, p)
+        if errs:
+            raise RuiError("Design-Datei laesst sich nicht einbinden:\n  " + "\n  ".join(errs))
+        os.makedirs(os.path.join(OUT_DIR, "tmp"), exist_ok=True)
+        fd, merged_path = tempfile.mkstemp(prefix="resolved-", suffix=".json", dir=os.path.join(OUT_DIR, "tmp"))
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(doc, f, ensure_ascii=False)
+        try:
+            res = render(merged_path, devices, theme, play, zones, press,
+                         out_dir or os.path.join(OUT_DIR, "render", slug(doc.get("meta", {}).get("name") or os.path.basename(p)[:-5])))
+        finally:
+            os.unlink(merged_path)
+        return res
     devices = devices or ["desktop", "phone"]
     if isinstance(devices, str):
         devices = [d.strip() for d in devices.split(",") if d.strip()]
@@ -441,7 +467,12 @@ def export(path, format="react-luau", out_dir=None, into=None, packages=None, as
             lock_map, lock_warns = rui_assets.asset_map(doc, root)
             opts["asset_map"] = {**lock_map, **opts.get("asset_map", {})}
         try:
-            module, files, warns = x.export_document(doc, _registry(), _load_json(SCHEMA), **opts)
+            module, files, warns = x.export_document(doc, _registry(), _load_json(SCHEMA), doc_path=p, **opts)
+            _, design = x.resolve_design(doc, p)
+            design_files = None
+            if design:
+                design_files, dwarns = x.export_design(design, _registry(), packages=opts["packages"], runtime=opts["runtime"])
+                warns = warns + dwarns
         except x.ExportError as e:
             raise RuiError(str(e))
         target = os.path.join(out, module)
@@ -452,6 +483,9 @@ def export(path, format="react-luau", out_dir=None, into=None, packages=None, as
             if fail_on_contract_change:
                 raise RuiError("Vertrag geaendert, nichts geschrieben:\n  " + "\n  ".join(contract["changes"]))
         res = x.write_export(target, files)
+        if design_files:
+            dres = x.write_export(os.path.join(out, x.DESIGN_MODULE), design_files)
+            res["design"] = {"out": rel(os.path.join(out, x.DESIGN_MODULE)), **dres}
         return {"format": format, "out": rel(target), "files": sorted(files), **res, "contract": contract, "warnings": warns + lock_warns,
                 "hint": "Ordner als ModuleScript-Baum nach Roblox bringen (Rojo oder Studio). Braucht jsdotlua/react 17, siehe export/react-luau/README.md."
                         if not into else "Liegt im Spielprojekt; ein laufendes rojo serve uebernimmt nur die geaenderten Dateien."}
@@ -459,6 +493,7 @@ def export(path, format="react-luau", out_dir=None, into=None, packages=None, as
         res = validate(rel(p))
         if not res["ok"]:
             raise RuiError("Dokument ist nicht gueltig:\n  " + "\n  ".join(res["errors"]))
+        doc, _ = load_resolved(p)
         script = instances_script(doc, name)
         target = os.path.join(out, f"{slug(name)}-instances.luau")
         _write_atomic(target, script)

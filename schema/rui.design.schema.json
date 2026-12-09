@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/roswiss/SwissUI-Studio/schema/rui.design.schema.json",
+  "title": "SwissUI-Studio Design-Datei (<spiel>.design.json)",
+  "description": "Gemeinsame Tokens, Themes und Library-StyleSheets eines Spiels. UI-Dokumente binden sie mit imports ein; der Export baut sie einmal im Modul _Design.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "designVersion",
+    "name",
+    "stylesheets"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "designVersion": {
+      "const": 1
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Name des Spiels bzw. Design-Systems (Ordnername in ReplicatedStorage: <name>_Design)."
+    },
+    "description": {
+      "type": "string"
+    },
+    "stylesheets": {
+      "type": "array",
+      "items": {
+        "allOf": [
+          {
+            "$ref": "roblox-ui-document.schema.json#/$defs/StyleSheet"
+          },
+          {
+            "properties": {
+              "role": {
+                "enum": [
+                  "tokens",
+                  "theme",
+                  "library"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "themes": {
+      "$ref": "roblox-ui-document.schema.json#/$defs/ThemeSet"
+    },
+    "imageStyle": {
+      "type": "string",
+      "description": "Stil-Vorsatz fuer Bild-Prompts aller UIs des Spiels (rui assets generate)."
+    }
+  }
+}

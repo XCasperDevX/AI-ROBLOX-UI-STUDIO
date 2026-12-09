@@ -23,6 +23,16 @@
     "meta": {
       "$ref": "#/$defs/Meta"
     },
+    "imports": {
+      "description": "Design-Datei des Spiels (Pfad relativ zum Dokument, z. B. ../design/meinspiel.design.json). Ihre StyleSheets und themes sind dann wie eigene nutzbar; der Export holt sie aus dem gemeinsamen Modul _Design.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\.design\\.json$"
+      },
+      "minItems": 1,
+      "maxItems": 1
+    },
     "features": {
       "description": "Alle verwendeten Beta-/Early-Access-Features. Nicht deklarierte Nutzung ist ein Validierungsfehler (Regel V5).",
       "type": "array",

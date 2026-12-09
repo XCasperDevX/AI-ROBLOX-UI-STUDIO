@@ -51,6 +51,11 @@
     "bindingTemplate": {
       "type": "string",
       "description": "Eigene Vorlage fuer rui binding (relativ zum Projekt). Platzhalter: {{Module}}, {{RequirePath}}, {{Props}}, {{Signals}}."
+    },
+    "design": {
+      "type": "string",
+      "pattern": "\\.design\\.json$",
+      "description": "Design-Datei des Spiels (relativ zum Projekt, z. B. design/meinspiel.design.json): Ziel von rui design extract --into. Der Export legt daneben das Modul _Design an."
     }
   }
 }

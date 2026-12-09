@@ -8,6 +8,7 @@ Du baust **native Roblox-UIs**, keine Webseiten. Du schreibst dafür ein **Roblo
 |---|---|---|
 | 1. Diese Anleitung lesen | `rui_guide` | `python ai/rui.py guide` |
 | 2. Vorhandenes ansehen | `rui_documents`, `rui_read` | `python ai/rui.py docs` |
+| 2b. Hat das Spiel eine Design-Datei (`design/*.design.json`, `imports` in anderen Dokumenten)? Dann zuerst lesen und **nur deren Tokens und Themes** benutzen; neues Dokument mit `"imports": [...]` anlegen. Neue Tokens nur als eigener, benannter Schritt in der Design-Datei | `rui_design` `show` | `python ai/rui.py design show <dok\|design>` |
 | 3. Anlegen (oder bestehendes Dokument nehmen) | `rui_new` (Vorlage `blank` oder Pfad eines Beispiels) | `python ai/rui.py new <Name>` |
 | 4. Live melden, damit die Person zusieht | `rui_live` (macht `rui_new/write/patch` automatisch) | `python ai/rui.py live <dok> --thread "<deine KI>: <Aufgabe>" --note "..."` |
 | 5. Bauen: kleine Änderungen per id, grosse als ganzes Dokument | `rui_patch` / `rui_write` | `python ai/rui.py patch <dok> '<ops>'` oder Datei direkt bearbeiten |

@@ -14,6 +14,8 @@ Gleiche Funktionen wie der MCP-Server. Ausgabe als JSON (ausser guide).
   python ai/rui.py assets upload <dok.json> --into <Spielprojekt>         Open Cloud, Sperrdatei rui.assets.lock.json
   python ai/rui.py assets moderation --into <Spielprojekt>                Pruefstatus bei Roblox aktualisieren
   python ai/rui.py assets slice <bild.png>                                9-Slice-Vorschlag (sliceCenter)
+  python ai/rui.py design show <dok.json|spiel.design.json>                Tokens, Themes, StyleSheets der Design-Datei
+  python ai/rui.py design extract <dok.json> [--design <pfad.design.json>] [--into <Spielprojekt>] [--out <neu.json>]
   python ai/rui.py matrix <dok.json> [--devices desktop,tablet,phone] [--themes a,b] [--locales normal,pseudo] [--scenarios leer,normal,extrem]
   python ai/rui.py diff <alt.json> [<neu.json>] [--devices desktop,phone] [--theme id]   ohne <neu>: Vergleich mit Git-Stand HEAD
   python ai/rui.py lookup <Klasse|Enum> [--filter Text]    Roblox API Registry
@@ -125,6 +127,16 @@ def main(argv):
                 r = {"sliceCenter": rui_assets.suggest_slice(core.resolve(pos[1]))}
             else:
                 print(f"assets status|generate|upload|moderation|slice\n{__doc__}", file=sys.stderr)
+                return 2
+        elif cmd == "design":
+            import rui_design
+            sub = pos[0] if pos else ""
+            if sub == "show" and len(pos) > 1:
+                r = rui_design.show(pos[1])
+            elif sub == "extract" and len(pos) > 1:
+                r = rui_design.extract(pos[1], opt.get("design"), opt.get("into"), opt.get("out"), opt.get("name"))
+            else:
+                print(f"design show|extract <dok.json>\n{__doc__}", file=sys.stderr)
                 return 2
         elif cmd == "matrix":
             import rui_visual
