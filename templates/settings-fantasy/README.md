@@ -28,14 +28,18 @@ Für ein eigenes Spiel den ganzen Ordner kopieren (das Dokument verweist relativ
 
 | Bereich | gleiche Pixel (dE < 8) |
 |---|---|
-| UI gewertet (Export, gebackene Titel) | 91.2 % |
+| UI gewertet (Export, gebackene Titel) | 93.3 % |
 | davon Texte | 66.4 % |
-| davon Flächen ohne Text | 94.8 % |
-| Inhaltspanel | 91.7 % |
-| Fusszeile | 90.2 % |
+| davon Flächen ohne Text | 97.3 % |
+| Inhaltspanel | 94.1 % |
+| Fusszeile | 90.4 % |
 | Reiter (Texte und Ränder, Texturen sind Bild-Slots) | 83.1 % |
 | Bild-Slots mit Ersatzbildern | 72.2 % |
-| Gesamtbild (Export) | 94.2 % |
+| Gesamtbild (Export) | 95.2 % |
+
+Was das Auge sieht (ref2ui 0.4, je Element-Art, Wert 1 = gleich): Trennlinien 0.89, Regler 0.91, Flächen 0.83,
+Texte 0.67, Bild-Slots 0.61. Trennlinien und Regler sind als gemessener Querschnitt aus 1-px-Streifen gebaut,
+Flächen mit fehlender Maserung bekommen eine kachelbare Korn-Textur (`assets/grain.png`).
 
 Geometrie: Median 1.0 px. Titel und Abschnitts-Überschriften sind als Bild gebacken (`assets/text-*.png`, EB Garamond 700/800
 und Cinzel 800 für die Initiale, SIL OFL, mit gemessenem senkrechtem Farbverlauf). Schriften der übrigen Texte: Zeilen Merriweather Bold,
