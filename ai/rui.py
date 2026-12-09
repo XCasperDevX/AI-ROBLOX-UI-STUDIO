@@ -11,10 +11,11 @@ Gleiche Funktionen wie der MCP-Server. Ausgabe als JSON (ausser guide).
   python ai/rui.py render <dok.json> [--devices desktop,phone] [--theme theme-light] [--play] [--zones] [--press id]
   python ai/rui.py lookup <Klasse|Enum> [--filter Text]    Roblox API Registry
   python ai/rui.py export <dok.json> --format react-luau|instances [--out <ordner>]
-  python ai/rui.py export <dok.json> --into <Spielprojekt> [--packages <Luau>] [--asset-map <json>] [--debug-ids]
+  python ai/rui.py export <dok.json> --into <Spielprojekt> [--packages <Luau>] [--asset-map <json>] [--debug-ids] [--fail-on-contract-change]
   python ai/rui.py project add <Spielprojekt> [--export-dir src/client/UI]   Spielprojekt einmal freigeben (legt rui.project.json an)
   python ai/rui.py project list | project remove <Spielprojekt>
   python ai/rui.py watch <Spielprojekt>                    Dokumente aus rui.project.json bei jeder Aenderung pruefen und exportieren
+  python ai/rui.py binding <dok.json> --into <Spielprojekt>  Geruest fuer die Anbindung (Variablen, Signale), einmalig
   python ai/rui.py remove <Name> --into <Spielprojekt>     Export entfernen (erst Dateien, dann leerer Ordner)
   python ai/rui.py live <dok.json> --thread "<KI und Aufgabe>" [--focus id] [--note "..."]
   python ai/rui.py live --thread "<...>" --done
@@ -27,7 +28,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rui_core as core  # noqa: E402
 
-FLAGS = {"play", "zones", "done", "debug-ids"}
+FLAGS = {"play", "zones", "done", "debug-ids", "fail-on-contract-change"}
 
 
 def parse(argv):
@@ -102,7 +103,8 @@ def main(argv):
         elif cmd == "export":
             r = core.export(pos[0], opt.get("format", "react-luau"), opt.get("out"), into=opt.get("into"),
                             packages=opt.get("packages"), asset_map=opt.get("asset-map"),
-                            debug_ids=True if opt.get("debug-ids") else None)
+                            debug_ids=True if opt.get("debug-ids") else None,
+                            fail_on_contract_change=bool(opt.get("fail-on-contract-change")))
         elif cmd == "project":
             sub = pos[0] if pos else "list"
             if sub == "add":
@@ -117,6 +119,11 @@ def main(argv):
         elif cmd == "watch":
             core.watch(pos[0], float(opt.get("interval", 1.0)))
             return 0
+        elif cmd == "binding":
+            if not opt.get("into"):
+                print("--into <Spielprojekt> fehlt", file=sys.stderr)
+                return 2
+            r = core.binding(pos[0], opt["into"])
         elif cmd == "remove":
             if not opt.get("into"):
                 print("--into <Spielprojekt> fehlt", file=sys.stderr)

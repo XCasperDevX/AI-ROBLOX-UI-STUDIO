@@ -97,3 +97,12 @@ Rojo-sicher:
 - Der Ordner einer UI wird nie als Ganzes geloescht (Rojo 7.7.0 stuerzt ab, wenn ein beobachteter Ordner mit Unterordnern verschwindet). `rui remove` loescht erst die Dateien, dann den leeren Ordner.
 - Ziele ausserhalb des Tool-Repos und ausserhalb freigegebener Projekte lehnt das Tool weiter ab. Die Freigaben liegen pro Benutzer ausserhalb des Repos (`%APPDATA%/swissui-studio/projects.json` bzw. `~/.config/swissui-studio/projects.json`).
 - Im MCP-Tool: `rui_export` mit `into`.
+
+## Vertrag mit dem Spiel (Contract.luau)
+
+- `signals` im Dokument deklariert jedes Signal mit seinen Feldern. Daraus entstehen `export type <Signal>Payload` und `on<Signal>: ((payload: <Signal>Payload) -> ())?`. Ohne `signals` bleiben die Nutzdaten `{ [string]: any }` (Warnung W11).
+- `required: true` an einer externen Variable: im Typ ohne `?`, und `mount`/`update` warnen einmal, wenn der Wert fehlt.
+- `init.luau` exportiert `ExternalProps` (Variablen und Signale, ohne `styles`/`localization`) und `ExternalPatch` (alles optional). `mount(target, props: ExternalProps)`, `handle.update(props)` ersetzt alle Werte, `handle.patch(changes)` nur die genannten.
+- `Contract.luau` enthaelt Variablen, Signale, Beta-Features und einen Hash, der sich nur aendert, wenn sich der Vertrag aendert (nicht bei Layout).
+- Vor dem Schreiben vergleicht der Export den Vertrag mit dem vorhandenen im Zielordner und meldet neue, entfernte, geaenderte und vermutlich umbenannte Variablen und Signale (`contract` in der Antwort, `VERTRAG ...` auf der Befehlszeile). Mit `--fail-on-contract-change` bricht er dann ab, ohne etwas zu schreiben (fuer die CI).
+- `python ai/rui.py binding <dok.json> --into <Spielprojekt>` legt einmalig `<Name>Binding.luau` an: alle Variablen und Signale als ausfuellbare Stellen. Eigene Vorlage per `bindingTemplate` in `rui.project.json` (Platzhalter `{{Module}}`, `{{RequirePath}}`, `{{Props}}`, `{{Signals}}`). Eine vorhandene Datei wird nie ueberschrieben.

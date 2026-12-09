@@ -45,6 +45,8 @@ Regeln: `{ "id", "selector", "properties", "rules": [verschachtelt], "priority" 
 
 **State und Aktionen:** Variablen mit `type`, `default`, `source` (`local`/`external`, externe mit `mock`). Auf Knoten `{"$state":"coins","format":"{value} Coins"}` oder mit `map`. Actions: `setState`, `toggleState`, `playAnimation`, `setTheme`, `fireSignal` (für Spiel-Code, z. B. `PurchaseRequested`).
 
+**Vertrag mit dem Spiel:** Jedes Signal im Abschnitt `signals` deklarieren, mit den Feldern seiner Nutzdaten: `"signals": {"PurchaseRequested": {"fields": {"itemId": "string"}}}` (Typen wie bei `itemShape`). Die `payload` jeder `fireSignal`-Aktion muss genau diese Felder haben (V11). Externe Variablen, ohne die die UI keinen Sinn ergibt, bekommen `"required": true`. Fehlt `signals`, warnt der Validator (W11).
+
 ## Regeln, die der Validator erzwingt (sonst Fehler)
 
 1. **Direkter Wert schlägt Regel.** Ein Property, das direkt auf dem Knoten steht (oder von einem Tween gesetzt wird), schaltet jede StyleRule für dieses Property ab. Themebare und responsive Werte (Farben, Schriften, Grössen, die sich je nach Gerät ändern) gehören **nur in Regeln** (V8).

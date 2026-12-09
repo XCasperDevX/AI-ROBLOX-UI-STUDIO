@@ -15,12 +15,25 @@ local e = React.createElement
 
 export type Item = { icon: string, id: string, name: string, price: number }
 
-export type Props = {
-	styles: Styles.Handle,
-	localization: LocalizationTable?,
+export type PurchaseRequestedPayload = { [string]: any }
+
+-- Vertrag nach aussen: was das Spiel uebergibt (Variablen) und was die UI meldet (on<Signal>).
+export type ExternalProps = {
 	coins: number?,
 	items: { Item }?,
-	onPurchaseRequested: ((payload: { [string]: any }) -> ())?,
+	onPurchaseRequested: ((payload: PurchaseRequestedPayload) -> ())?,
+}
+
+-- Fuer handle.patch: nur die genannten Werte aendern sich.
+export type ExternalPatch = {
+	coins: number?,
+	items: { Item }?,
+	onPurchaseRequested: ((payload: PurchaseRequestedPayload) -> ())?,
+}
+
+export type Props = ExternalProps & {
+	styles: Styles.Handle,
+	localization: LocalizationTable?,
 }
 
 -- Animationen: Tweens setzen Properties direkt, deshalb nur auf Properties ohne StyleRule (Regel V8).

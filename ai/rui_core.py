@@ -404,7 +404,8 @@ def _project_doc_paths(root, cfg):
 
 # ---------------------------------------------------------------- Export
 
-def export(path, format="react-luau", out_dir=None, into=None, packages=None, asset_map=None, debug_ids=None):
+def export(path, format="react-luau", out_dir=None, into=None, packages=None, asset_map=None, debug_ids=None,
+           fail_on_contract_change=False):
     """Export. into=<Spielprojekt> schreibt direkt in dessen exportDir (rui.project.json) und nimmt
     packages, assetMap und debugIds von dort, ausser sie werden hier angegeben."""
     p = resolve(path)
@@ -437,8 +438,14 @@ def export(path, format="react-luau", out_dir=None, into=None, packages=None, as
         except x.ExportError as e:
             raise RuiError(str(e))
         target = os.path.join(out, module)
+        diff = x.contract_changes(target, files)
+        contract = None
+        if diff and diff["changed"]:
+            contract = {"changed": True, "changes": x.format_contract_changes(diff), "diff": diff}
+            if fail_on_contract_change:
+                raise RuiError("Vertrag geaendert, nichts geschrieben:\n  " + "\n  ".join(contract["changes"]))
         res = x.write_export(target, files)
-        return {"format": format, "out": rel(target), "files": sorted(files), **res, "warnings": warns,
+        return {"format": format, "out": rel(target), "files": sorted(files), **res, "contract": contract, "warnings": warns,
                 "hint": "Ordner als ModuleScript-Baum nach Roblox bringen (Rojo oder Studio). Braucht jsdotlua/react 17, siehe export/react-luau/README.md."
                         if not into else "Liegt im Spielprojekt; ein laufendes rojo serve uebernimmt nur die geaenderten Dateien."}
     if format == "instances":
@@ -463,6 +470,78 @@ def remove(name, into):
         raise RuiError(f"Kein Export {name} in {rel(os.path.join(root, cfg['exportDir']))}")
     res = _exporter().remove_export(target)
     return {"out": rel(target), **res}
+
+
+DEFAULT_BINDING = """-- Anbindung von {{Module}} an das Spiel. Einmal erzeugt von SwissUI-Studio (rui binding),
+-- danach gehoert die Datei dem Spiel und wird nie ueberschrieben.
+local Players = game:GetService("Players")
+
+local UI = require({{RequirePath}})
+
+local Binding = {}
+
+function Binding.start(): UI.Handle
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local handle = UI.mount(playerGui, {
+{{Props}}
+{{Signals}}
+	})
+	return handle
+end
+
+return Binding
+"""
+
+LUAU_DEFAULTS = {"number": "0", "string": '""', "boolean": "false", "list": "{}", "record": "{}"}
+
+
+def binding(path, into):
+    """Geruest fuer die Anbindung einer UI an das Spiel (Issue #11, Schritt 8). Legt die Datei einmalig an."""
+    root, cfg = load_project(into)
+    p = resolve(path)
+    doc = _load_json(p)
+    x = _exporter()
+    try:
+        module, files, _ = x.export_document(doc, _registry(), _load_json(SCHEMA))
+    except x.ExportError as e:
+        raise RuiError(str(e))
+    con = x.parse_contract(files["Contract.luau"])
+    bdir = os.path.realpath(os.path.join(root, cfg.get("bindingDir") or cfg["exportDir"]))
+    if not _inside(bdir, root):
+        raise RuiError("bindingDir liegt ausserhalb des Spielprojekts")
+    target = os.path.join(bdir, f"{module}Binding.luau")
+    if os.path.exists(target):
+        return {"out": rel(target), "created": False, "note": "Datei gibt es schon, sie wird nie ueberschrieben"}
+    export_dir = os.path.realpath(os.path.join(root, cfg["exportDir"]))
+    if bdir == export_dir:
+        require_path = f"script.Parent.{module}"
+    else:
+        require_path = f"--[[ Pfad zu {module} anpassen ]] script.Parent.{module}"
+    props = []
+    for name, v in con["variables"].items():
+        note = v["type"] + (" (Pflicht)" if v["required"] else "")
+        if v.get("itemShape"):
+            note += " mit " + ", ".join(f"{k}: {t}" for k, t in v["itemShape"].items())
+        props.append(f"\t\t{name} = {LUAU_DEFAULTS[v['type']]}, -- TODO {note}")
+    signals = []
+    for sig, fields in con["signals"].items():
+        ptype = f"UI.{x.pascal(sig)}Payload"
+        signals.append(f"\t\ton{sig} = function(payload: {ptype})")
+        detail = ", ".join(f"{k}: {t}" for k, t in fields.items()) if fields else "untypisiert"
+        signals.append(f"\t\t\t-- TODO {sig} ({detail}), z. B. an ein RemoteEvent weitergeben")
+        signals.append("\t\tend,")
+    tpl = DEFAULT_BINDING
+    if cfg.get("bindingTemplate"):
+        tp = os.path.realpath(os.path.join(root, cfg["bindingTemplate"]))
+        if not _inside(tp, root) or not os.path.exists(tp):
+            raise RuiError(f"bindingTemplate nicht gefunden: {cfg['bindingTemplate']}")
+        with open(tp, encoding="utf-8") as f:
+            tpl = f.read()
+    text = (tpl.replace("{{Module}}", module).replace("{{RequirePath}}", require_path)
+            .replace("{{Props}}", "\n".join(props)).replace("{{Signals}}", "\n".join(signals)))
+    text = re.sub(r"\n{3,}", "\n\n", text).replace("{\n\n", "{\n")
+    _write_atomic(target, text)
+    return {"out": rel(target), "created": True, "variables": list(con["variables"]), "signals": list(con["signals"])}
 
 
 def watch_step(project, state):
