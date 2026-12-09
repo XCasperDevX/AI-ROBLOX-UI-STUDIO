@@ -19,11 +19,17 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from .slots import file_url
 
 FONT_DIR = Path(__file__).resolve().parent / "fonts"
 WEIGHTS = (400, 500, 600, 700, 800)
 SUPER = 2  # Bild in doppelter Auflösung (schärfer im Spiel)
+
+
+def file_url(p: Path) -> str:
+    """Wie slots.file_url (ohne OpenCV-Abhängigkeit): file://-URL mit Inhalts-Hash gegen den Browser-Cache."""
+    import hashlib
+    p = Path(p).resolve()
+    return p.as_uri() + "?v=" + (hashlib.sha1(p.read_bytes()).hexdigest()[:10] if p.exists() else "0")
 
 
 def families() -> dict[str, Path]:

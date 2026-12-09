@@ -146,6 +146,8 @@ def test_bake_text_places_ink_and_picks_font(tmp_path):
 
 def test_decor_line_and_fit_sprite(tmp_path):
     import numpy as np
+    import pytest
+    pytest.importorskip("cv2")  # slots.py braucht OpenCV (wie test_ref2ui_units)
     from ref2ui import slots
     ref = np.zeros((20, 200, 3), np.float32) + 0.1
     plate = ref.copy()
