@@ -1,0 +1,107 @@
+{
+ "sheet": "sheet-kopf-reiter",
+ "size": [
+  1536,
+  1024
+ ],
+ "items": [
+  {
+   "id": "header-band",
+   "rect": [
+    60,
+    40,
+    1416,
+    150
+   ],
+   "slice": null,
+   "desc": "Dunkler Pinselstrich hinter dem Titel, links dicht, rechts ausfransend"
+  },
+  {
+   "id": "gold-line-long",
+   "rect": [
+    60,
+    250,
+    1416,
+    28
+   ],
+   "slice": null,
+   "desc": "Lange goldene Zierlinie oben (Kopfbereich), Enden laufen weich aus"
+  },
+  {
+   "id": "gold-line-short",
+   "rect": [
+    60,
+    330,
+    700,
+    24
+   ],
+   "slice": null,
+   "desc": "Kurze goldene Linie unter 'Main Menu'"
+  },
+  {
+   "id": "tab-inactive",
+   "rect": [
+    60,
+    420,
+    500,
+    182
+   ],
+   "slice": [
+    40,
+    40,
+    40,
+    40
+   ],
+   "desc": "Inaktiver Reiter, dunkler Stein, abgeschrägte Ecken, Rautenemblem rechts"
+  },
+  {
+   "id": "tab-active",
+   "rect": [
+    640,
+    410,
+    500,
+    192
+   ],
+   "slice": [
+    40,
+    40,
+    40,
+    40
+   ],
+   "desc": "Aktiver Reiter, heller Marmor, Kerbe oben und unten"
+  },
+  {
+   "id": "button-round",
+   "rect": [
+    1236,
+    412,
+    200,
+    200
+   ],
+   "slice": null,
+   "desc": "Runde dunkle Knopfplatte (hinter X, » und ←)"
+  },
+  {
+   "id": "ring-ornament",
+   "rect": [
+    60,
+    690,
+    300,
+    300
+   ],
+   "slice": null,
+   "desc": "Dünner, halb verblasster Zierring (oben links hinter dem X)"
+  },
+  {
+   "id": "title-glow",
+   "rect": [
+    440,
+    740,
+    996,
+    200
+   ],
+   "slice": null,
+   "desc": "Weicher warmer Lichtschein hinter dem Titel, sehr dezent"
+  }
+ ]
+}
