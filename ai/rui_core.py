@@ -455,7 +455,7 @@ def _project_doc_paths(root, cfg):
 
 # ---------------------------------------------------------------- Export
 
-def export(path, format="react-luau", out_dir=None, into=None, packages=None, asset_map=None, debug_ids=None,
+def export(path, format=None, out_dir=None, into=None, packages=None, asset_map=None, debug_ids=None,
            fail_on_contract_change=False, runtime=None):
     """Export. into=<Spielprojekt> schreibt direkt in dessen exportDir (rui.project.json) und nimmt
     packages, assetMap und debugIds von dort, ausser sie werden hier angegeben."""
@@ -472,6 +472,7 @@ def export(path, format="react-luau", out_dir=None, into=None, packages=None, as
             asset_map = os.path.join(root, cfg["assetMap"])
     else:
         out = resolve(out_dir, must_exist=False) if out_dir else os.path.join(OUT_DIR, "export", slug(name))
+    format = format or cfg.get("format") or "react-luau"
     if format in ("react-luau", "luau"):
         x = _exporter()
         target_mod = _luau_exporter() if format == "luau" else x
@@ -513,6 +514,12 @@ def export(path, format="react-luau", out_dir=None, into=None, packages=None, as
         if design_files:
             dres = x.write_export(os.path.join(out, x.DESIGN_MODULE), design_files)
             res["design"] = {"out": rel(os.path.join(out, x.DESIGN_MODULE)), **dres}
+        if into and cfg.get("flow"):
+            import rui_flow  # Ausbaustufe 10: Navigator neben den UIs aktuell halten
+            try:
+                res["navigator"] = rui_flow.export(into)
+            except RuiError as e:
+                warns = warns + [f"Navigator nicht geschrieben: {e}"]
         return {"format": format, "out": rel(target), "files": sorted(files), **res, "contract": contract, "warnings": warns + lock_warns,
                 "hint": ("Ordner als ModuleScript-Baum nach Roblox bringen (Rojo oder Studio). Braucht jsdotlua/react 17, siehe export/react-luau/README.md."
                          if format == "react-luau" else
@@ -699,7 +706,7 @@ def watch_step(project, state):
             events.append({"doc": rel(p), "ok": False, "errors": v["errors"], "note": "letzter gueltiger Export bleibt stehen"})
             continue
         try:
-            r = export(p, "react-luau", into=root)
+            r = export(p, None, into=root)
         except RuiError as e:
             events.append({"doc": rel(p), "ok": False, "error": str(e)})
             continue

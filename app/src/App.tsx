@@ -4,6 +4,7 @@ import { Preview } from "./components/Preview";
 import { TreePanel } from "./components/TreePanel";
 import { PropertiesPanel } from "./components/PropertiesPanel";
 import { ExportDialog } from "./components/ExportDialog";
+import { FlowDialog } from "./components/FlowDialog";
 import { DEVICES, agoLabel, countNodes, isActive, timeLabel, type DocEntry, type LiveEntry, type RenderResult, type RuiDoc } from "./lib/rui";
 
 const START_DOCS = ["shop-ui.json", "inventory-ui.json"];
@@ -29,6 +30,7 @@ export default function App() {
   const [hovered, setHovered] = useState<string | null>(null);
   const [result, setResult] = useState<RenderResult | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
+  const [flowOpen, setFlowOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>(() => [
     sys(
       "Willkommen! Hier entsteht deine Roblox-UI. Die Vorschau in der Mitte zeichnet das Dokument so, wie Roblox es zeichnen würde. " +
@@ -193,6 +195,7 @@ export default function App() {
         </label>
         <div className="spacer" />
         <span className="meta">{doc ? `${countNodes(doc)} Knoten` : ""}</span>
+        <button onClick={() => setFlowOpen(true)} title="Wie die UIs des Spiels zusammenhängen (ui.flow.json)">Fluss</button>
         <button className="primary" disabled={!docId} onClick={() => setExportOpen(true)}>Export</button>
       </header>
 
@@ -249,6 +252,7 @@ export default function App() {
         </aside>
       </main>
 
+      {flowOpen && <FlowDialog onOpenDoc={(id) => setDocId(id)} onClose={() => setFlowOpen(false)} />}
       {exportOpen && docId && <ExportDialog docId={docId} docName={doc?.meta?.name ?? current?.name ?? "UI"} onClose={() => setExportOpen(false)} />}
     </div>
   );

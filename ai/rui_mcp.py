@@ -68,6 +68,10 @@ TOOLS = [
                                                       "path": S, "into": S, "yes": {"type": "boolean"},
                                                       "only": {"type": "array", "items": S}},
                      "required": ["action"]}},
+    {"name": "rui_flow", "description": "Bildschirm-Fluss eines Spielprojekts (ui.flow.json, in rui.project.json unter flow): welche UIs es gibt (hud, page, modal, toast) und welches Signal welche UI oeffnet. "
+                                        "action check: Pruefung ueber alle Dateien (V15/W22). action export: Modul _Navigator schreiben (open, close, back, replace, toast). action map: Knoten und Pfeile.",
+     "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["check", "export", "map"]}, "project": S},
+                     "required": ["action", "project"]}},
     {"name": "rui_design", "description": "Design-Datei des Spiels (gemeinsame Tokens, Themes, Library-StyleSheets). action show: vor dem Bauen lesen und nur diese Tokens benutzen. "
                                           "action gallery: jede Komponente in jeder Variante und jedem Theme als Bild. action extract: Tokens/Themes eines Dokuments in eine Design-Datei ziehen und durch imports ersetzen (Datei vorhanden: wird ergaenzt).",
      "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["show", "extract", "gallery"]},
@@ -245,6 +249,10 @@ class Session:
             if act == "moderation":
                 return rui_assets.refresh_moderation(a["into"]), []
             raise core.RuiError("action: status, generate, upload, moderation")
+        if name == "rui_flow":
+            import rui_flow
+            fn = {"check": rui_flow.check, "export": rui_flow.export, "map": rui_flow.flow_map}[a["action"]]
+            return fn(a["project"]), []
         if name == "rui_design":
             import rui_design
             if a["action"] == "show":
@@ -269,7 +277,7 @@ class Session:
         if name == "rui_lookup":
             return core.lookup(a["name"], a.get("filter")), []
         if name == "rui_export":
-            return core.export(a["path"], a.get("format") or "react-luau", into=a.get("into"),
+            return core.export(a["path"], a.get("format"), into=a.get("into"),
                                debug_ids=a.get("debugIds"), runtime=a.get("runtime")), []
         if name == "rui_studio":
             r = core.studio(a["action"], a.get("path"), a.get("target"))

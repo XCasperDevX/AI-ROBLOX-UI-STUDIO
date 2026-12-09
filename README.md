@@ -169,6 +169,32 @@ Damit der Workflow Pull Requests öffnen darf, muss unter *Settings → Actions 
 - Verhaltenstest ohne Studio: `lune run tests/luau/luau_export.spec.luau <export-ordner>` (Shop: Aufbau, patch, Listen-Abgleich, Klicks, Signal, unmount). In Studio gelten dieselben Skripte wie für den React-Weg (`e2e/studio/behavior-react.luau`, `perf-react.luau`, `measure-doc.luau`).
 - Modelldatei für UIs ohne Verhalten: `--format rbxmx` (siehe oben, braucht Lune).
 
+## Bildschirm-Fluss, Navigator und Toasts (Ausbaustufe 10)
+
+Eine Fluss-Datei pro Spiel (`ui.flow.json`, in `rui.project.json` unter `flow`, Schema `schema/rui.flow.schema.json`) nennt jede UI mit ihrer Art und die Übergänge:
+
+```json
+{
+  "uis": {
+    "HUD": { "document": "ui/hud.json", "kind": "hud" },
+    "ShopUI": { "document": "ui/shop.json", "kind": "page" },
+    "ConfirmDialog": { "document": "ui/confirm.json", "kind": "modal" }
+  },
+  "transitions": [
+    { "from": "HUD", "signal": "OpenShop", "open": "ShopUI" },
+    { "from": "ShopUI", "signal": "PurchaseRequested", "open": "ConfirmDialog" },
+    { "from": "ConfirmDialog", "signal": "Cancel", "close": true }
+  ],
+  "toasts": { "max": 3, "duration": 3 }
+}
+```
+
+- `python ai/rui.py flow check <projekt>`: V15 (Dokument fehlt, Name passt nicht, unbekannte UI oder unbekanntes Signal), W22 (UI von nirgends erreichbar).
+- `python ai/rui.py flow export <projekt>` (und jeder `export --into`) schreibt `<exportDir>/_Navigator`: `Navigator.start(player.PlayerGui, { ShopUI = { coins = 10 } })`, dann `open`, `close`, `back`, `replace`, `toast(text, "success")`. UIs werden erst beim ersten Öffnen eingehängt. `DisplayOrder` vergibt der Navigator je Art; unter einem Modal sperrt eine unsichtbare Fläche die Klicks. Zurück (Gamepad B, Escape, Backspace) schliesst die oberste UI und ist nur gebunden, solange etwas offen ist. Toasts: Warteschlange, höchstens `max` sichtbar, Arten info/success/error.
+- Web-App: Knopf „Fluss“ zeigt die Karte (UIs als Knoten, Signale als Pfeile) und lässt den Weg durchklicken; die Vorschau zeigt jeweils die oberste UI.
+- Tests ohne Studio: `lune run tests/luau/navigator.spec.luau` (HUD → Shop → Dialog → zurück, Sperre, fünf Toasts).
+- `rui.project.json` kann mit `"format": "luau"` das Exportziel für `--into` und `watch` festlegen.
+
 ## Status
 
 Stand Dezember 2026, Roblox 0.749.0.7491426. Schema v2 ist in Studio gegen die native Darstellung getestet (StyleQuery, GuiState, Theme-Wechsel). Der React-Luau-Export nutzt jsdotlua/react 17.

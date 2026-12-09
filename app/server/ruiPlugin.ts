@@ -107,6 +107,37 @@ export function ruiPlugin(): Plugin {
     }
   }
 
+  // Ausbaustufe 10: Fluss-Dateien (*.flow.json) fuer die Fluss-Karte
+  function findFlows(dir: string, out: string[], depth = 0) {
+    if (depth > 8) return;
+    let entries: fs.Dirent[];
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const e of entries) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) { if (!IGNORE_DIRS.has(e.name) && !e.name.startsWith(".")) findFlows(p, out, depth + 1); }
+      else if (e.isFile() && e.name.endsWith(".flow.json")) out.push(p);
+    }
+  }
+  function flowList() {
+    const files: string[] = [];
+    for (const r of watchRoots) findFlows(r, files);
+    return files.map((file) => {
+      let j: { uis?: Record<string, { document: string; kind: string; entry?: boolean }>; transitions?: Record<string, unknown>[] } = {};
+      try { j = JSON.parse(fs.readFileSync(file, "utf8")); } catch { return { file, label: path.basename(file), error: "Fluss-Datei ist kein gueltiges JSON", uis: [], transitions: [] }; }
+      const uis = Object.entries(j.uis ?? {}).map(([name, u]) => {
+        const doc = path.resolve(path.dirname(file), u.document);
+        if (fs.existsSync(doc)) consider(doc, rootOf(doc));
+        return { name, kind: u.kind, entry: !!u.entry, docId: docs.has(doc) ? doc : null };
+      });
+      const transitions = (j.transitions ?? []).map((t) => ({
+        from: String(t.from), signal: String(t.signal),
+        action: t.open ? "open" : t.replace ? "replace" : t.close ? "close" : "back",
+        to: (t.open ?? t.replace ?? null) as string | null,
+      }));
+      return { file, label: path.relative(rootOf(file), file).split(path.sep).join("/") || path.basename(file), uis, transitions };
+    });
+  }
+
   const ignored = (rel: string) => rel.split(/[\\/]/).some((seg) => IGNORE_DIRS.has(seg) || (seg.startsWith(".") && seg.length > 1));
 
   function sendJSON(res: ServerResponse, code: number, body: unknown) {
@@ -372,6 +403,7 @@ export function ruiPlugin(): Plugin {
             return res.end(fs.readFileSync(f));
           }
           if (url === "/api/docs") return sendJSON(res, 200, [...docs.values()].sort((a, b) => Number(b.own) - Number(a.own) || a.root.localeCompare(b.root) || a.label.localeCompare(b.label)));
+          if (url === "/api/flows") return sendJSON(res, 200, flowList());
           if (url === "/api/live") return sendJSON(res, 200, [...live.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)));
           if (url === "/api/doc") {
             const f = docFromQuery(req);

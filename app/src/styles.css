@@ -162,3 +162,24 @@ h4 { margin: 14px 0 6px; font-size: 11px; text-transform: uppercase; letter-spac
 @keyframes pingred { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.8); } 100% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); } }
 .ai-idle { display: inline-flex; align-items: center; gap: 6px; color: var(--dim); white-space: nowrap; }
 .ai-idle i { width: 8px; height: 8px; border-radius: 50%; background: #4b5563; }
+
+/* Ausbaustufe 10: Fluss-Karte */
+.flow-panel { position: fixed; left: 16px; right: 16px; bottom: 16px; max-height: 46vh; z-index: 40; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 40px #0008; overflow: auto; }
+.flow-inner header { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); }
+.flow-inner header h2 { font-size: 15px; margin: 0; flex: 1; }
+.flow-inner > p { padding: 0 14px; }
+.flow-map { display: block; margin: 8px 14px; color: var(--muted, #9aa3b5); }
+.flow-col { fill: var(--muted, #9aa3b5); font-size: 12px; font-weight: 600; }
+.flow-node rect { fill: #252a36; stroke: #3b4254; stroke-width: 1.5; }
+.flow-node text { fill: #e7eaf2; font-size: 13px; pointer-events: none; }
+.flow-node { cursor: pointer; }
+.flow-node.hud rect { stroke: #4f8cff; }
+.flow-node.modal rect { stroke: #d39b2c; }
+.flow-node.toast rect { stroke: #3fb27f; }
+.flow-node.active rect { fill: #31405f; stroke-width: 2.5; }
+.flow-node.missing rect { stroke-dasharray: 4 3; opacity: 0.6; }
+.flow-edge path { stroke: currentColor; stroke-width: 1.5; }
+.flow-edge-label { fill: currentColor; font-size: 11px; }
+.flow-play { padding: 0 14px 14px; }
+.flow-play h3 { font-size: 13px; margin: 6px 0; }
+.flow-actions { display: flex; flex-wrap: wrap; gap: 8px; }

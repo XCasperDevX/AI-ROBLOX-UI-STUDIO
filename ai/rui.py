@@ -16,6 +16,7 @@ Gleiche Funktionen wie der MCP-Server. Ausgabe als JSON (ausser guide).
   python ai/rui.py assets slice <bild.png>                                9-Slice-Vorschlag (sliceCenter)
   python ai/rui.py design show <dok.json|spiel.design.json>                Tokens, Themes, StyleSheets der Design-Datei
   python ai/rui.py design gallery <dok.json|spiel.design.json>             jede Komponente x Variante x Theme als Bild
+  python ai/rui.py flow check|export|map <Spielprojekt>                     Bildschirm-Fluss (ui.flow.json), Navigator erzeugen
   python ai/rui.py design extract <dok.json> [--design <pfad.design.json>] [--into <Spielprojekt>] [--out <neu.json>]
   python ai/rui.py critique <dok.json>     berechnete Design-Hinweise (Schriftgroessen, Farben, Raster, Kanten, Dichte) + Pruefliste
   python ai/rui.py matrix <dok.json> [--devices desktop,tablet,phone] [--themes a,b] [--locales normal,pseudo] [--scenarios leer,normal,extrem]
@@ -188,6 +189,14 @@ def main(argv):
             else:
                 print(f"design show|gallery|extract <dok.json>\n{__doc__}", file=sys.stderr)
                 return 2
+        elif cmd == "flow":
+            import rui_flow
+            sub = pos[0] if pos else ""
+            if sub in ("check", "export", "map") and len(pos) > 1:
+                r = {"check": rui_flow.check, "export": rui_flow.export, "map": rui_flow.flow_map}[sub](pos[1])
+            else:
+                print(f"flow check|export|map <Spielprojekt>\n{__doc__}", file=sys.stderr)
+                return 2
         elif cmd == "matrix":
             import rui_visual
             r = rui_visual.matrix(pos[0], opt.get("devices"), opt.get("themes"), opt.get("locales"), opt.get("scenarios"))
@@ -197,7 +206,7 @@ def main(argv):
         elif cmd == "lookup":
             r = core.lookup(pos[0], opt.get("filter"))
         elif cmd == "export":
-            r = core.export(pos[0], opt.get("format", "react-luau"), opt.get("out"), into=opt.get("into"),
+            r = core.export(pos[0], opt.get("format"), opt.get("out"), into=opt.get("into"),
                             packages=opt.get("packages"), asset_map=opt.get("asset-map"),
                             debug_ids=True if opt.get("debug-ids") else None,
                             fail_on_contract_change=bool(opt.get("fail-on-contract-change")),
