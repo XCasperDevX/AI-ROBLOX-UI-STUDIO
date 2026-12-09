@@ -516,7 +516,54 @@ def export(path, format="react-luau", out_dir=None, into=None, packages=None, as
         _write_atomic(target, script)
         return {"format": format, "out": rel(target), "bytes": len(script.encode()),
                 "hint": "In Roblox Studio einmal ausfuehren (Befehlszeile, Script mit Run, oder per Roblox-Studio-MCP execute_luau). Legt ScreenGuis in StarterGui und StyleSheets in ReplicatedStorage an. Nur in einer Test-Place."}
-    raise RuiError("format muss 'react-luau' oder 'instances' sein")
+    if format in ("rbxm", "rbxmx"):
+        res = validate(rel(p))
+        if not res["ok"]:
+            raise RuiError("Dokument ist nicht gueltig:\n  " + "\n  ".join(res["errors"]))
+        doc, _ = load_resolved(p)
+        target = os.path.join(out, f"{slug(name)}.{format}")
+        built = build_model(doc, target)
+        return {"format": format, "out": rel(target), "bytes": os.path.getsize(target), "instances": built.get("instances"),
+                "warnings": built.get("log", []),
+                "hint": "Modelldatei: in Roblox Studio per Rechtsklick > Insert from File einfuegen oder mit Rojo einbinden. "
+                        "Enthaelt die ScreenGui(s) und den Ordner <Name>_Styles; den Ordner nach ReplicatedStorage legen."}
+    raise RuiError("format muss 'react-luau', 'instances', 'rbxm' oder 'rbxmx' sein")
+
+
+def lune_path():
+    """Pfad zu Lune (github.com/lune-org/lune), sonst None. Reihenfolge: $LUNE, PATH, ~/.cargo/bin, ~/.rokit/bin."""
+    import shutil
+    cand = [os.environ.get("LUNE"), shutil.which("lune")]
+    home = os.path.expanduser("~")
+    cand += [os.path.join(home, ".cargo", "bin", "lune"), os.path.join(home, ".rokit", "bin", "lune")]
+    for c in cand:
+        for x in ([c, c + ".exe"] if c else []):
+            if os.path.isfile(x) and os.access(x, os.X_OK):
+                return x
+    return None
+
+
+def build_model(doc, target):
+    """Aufgeloestes Dokument -> .rbxm/.rbxmx ueber Lune (tools/lune/build_rbxm.luau)."""
+    import subprocess
+    import tempfile
+    lune = lune_path()
+    if not lune:
+        raise RuiError("Lune fehlt (gebraucht fuer .rbxm). Installieren: `rokit add lune-org/lune` oder "
+                       "`cargo install lune --locked`, siehe https://lune-org.github.io/docs")
+    os.makedirs(os.path.dirname(target), exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False)
+        tmp = f.name
+    try:
+        r = subprocess.run([lune, "run", os.path.join("tools", "lune", "build_rbxm.luau"), tmp, os.path.abspath(target)],
+                           cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=120)
+    finally:
+        os.unlink(tmp)
+    if r.returncode != 0:
+        raise RuiError("Lune-Build fehlgeschlagen:\n" + (r.stderr or r.stdout).strip()[-2000:])
+    last = [l for l in r.stdout.splitlines() if l.strip().startswith("{")]
+    return json.loads(last[-1]) if last else {}
 
 
 def remove(name, into):

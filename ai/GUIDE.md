@@ -115,7 +115,7 @@ Warnungen (W1–W10) auch beheben: Regel ohne Treffer, Textkontrast unter WCAG p
 
 ## Was du der Person am Ende sagst
 
-Kurz: was gebaut wurde, Pfad des Dokuments, ob es 0 Fehler hat, welche Beta-Features drin sind, und wie sie es nach Roblox bringt (`rui_export` → `instances` für Studio, `react-luau` für Code).
+Kurz: was gebaut wurde, Pfad des Dokuments, ob es 0 Fehler hat, welche Beta-Features drin sind, und wie sie es nach Roblox bringt (`rui_export` → `instances` für Studio, `rbxm` als Modelldatei (braucht Lune), `react-luau` für Code).
 
 ## Komponenten aus der Design-Datei
 
