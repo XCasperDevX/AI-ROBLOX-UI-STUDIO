@@ -89,6 +89,8 @@ function fileUrl(p) { return url.pathToFileURL(p).href; }
       if (s.play) q.set("play", "1");
       if (s.zones) q.set("zones", "1");
       if (s.press) q.set("press", s.press);
+      // Bilder mit relativem Pfad (source.file) liegen neben dem Dokument
+      q.set("assets", fileUrl(path.dirname(path.resolve(docPath))) + "/");
       if (s.pseudo) q.set("pseudo", "1");
       if (s.textScale) q.set("textScale", String(s.textScale));
       if (s.vision) q.set("vision", s.vision);

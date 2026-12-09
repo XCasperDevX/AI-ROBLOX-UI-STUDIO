@@ -4,6 +4,8 @@
       Der ganze feste Ablauf. Exit-Code 0 = Gate bestanden, 2 = Gate nicht bestanden.
   prompt <bild>
       Gibt die drei Vision-Prompts samt Schema aus (für Claude-Instanzen ohne API-Zugang).
+  lines <bild> [--out DIR]
+      Linien-Analyse vor dem Schreiben der Szene: Raster-Overlays (overview.png, Kacheln) und lines.json.
   validate <szene.json>
       Prüft eine Szene gegen das Schema.
 """
@@ -26,6 +28,27 @@ def main(argv=None):
     r.add_argument("--thread", help="Name für den Live-Heartbeat der Web-App (Standard: RUI_THREAD bzw. Bildname)")
     p = sub.add_parser("prompt")
     p.add_argument("image")
+    li = sub.add_parser("lines")
+    li.add_argument("image")
+    li.add_argument("--out")
+    rf = sub.add_parser("refine", help="Mehrrunden-Korrektur der Szene auf einem fertigen Lauf")
+    rf.add_argument("image")
+    rf.add_argument("out")
+    rf.add_argument("--rounds", type=int, default=3)
+    rf.add_argument("--prompt", action="store_true", help="nur den Auftrag der nächsten Runde ausgeben (ohne API)")
+    ins = sub.add_parser("inspect", help="Visueller Mess-Test für Elemente eines fertigen Laufs")
+    ins.add_argument("run")
+    ins.add_argument("--node", action="append", default=[])
+    ins.add_argument("--box", action="append", default=[], help="x,y,w,h in Pixeln des normalisierten Bildes")
+    ins.add_argument("--out")
+    pr_ = sub.add_parser("prompts", help="Spritesheet-Referenz und Prompt aus den Messprofilen")
+    pr_.add_argument("run")
+    pr_.add_argument("--out")
+    pr_.add_argument("--only", help="Komma-Liste von Slot-ids")
+    pl = sub.add_parser("place", help="Geliefertes Spritesheet zerschneiden und exakt in die Slots einpassen")
+    pl.add_argument("run")
+    pl.add_argument("sheet")
+    pl.add_argument("--layout")
     v = sub.add_parser("validate")
     v.add_argument("scene")
     a = ap.parse_args(argv)
@@ -42,6 +65,39 @@ def main(argv=None):
         w, h = im.size
         W = config.TARGET_WIDTH
         print(vision.prompt_bundle(W, int(round(h * W / w))))
+        return 0
+    if a.cmd == "lines":
+        from PIL import Image
+        from . import pipeline, lines
+        from .imageops import to_float
+        out = Path(a.out or str(Path("ref2ui-out") / Path(a.image).stem / "lines"))
+        out.mkdir(parents=True, exist_ok=True)
+        im, _ = pipeline.normalize(Path(a.image), out)
+        found, data = lines.analyze(to_float(im), out)
+        print(json.dumps({"out": str(out.resolve()), "overview": "overview.png", "tiles": [t["file"] for t in data["tiles"]],
+                          "dark": sum(l["kind"] == "dark" for l in found), "light": sum(l["kind"] == "light" for l in found)},
+                         ensure_ascii=False))
+        return 0
+    if a.cmd == "refine":
+        from . import refine
+        if a.prompt:
+            text, imgs = refine.round_prompt(Path(a.out), 1)
+            print("Bilder: " + ", ".join(str(p) for p in imgs) + "\n\n" + text)
+            return 0
+        res = refine.refine(a.image, a.out, a.rounds)
+        print(json.dumps(res, ensure_ascii=False))
+        return 0
+    if a.cmd == "inspect":
+        from . import inspect as insp
+        print(insp.render(a.run, a.node, [b.split(",") for b in a.box], a.out))
+        return 0
+    if a.cmd == "prompts":
+        from . import prompts
+        print(json.dumps(prompts.write(a.run, a.out, a.only.split(",") if a.only else None), ensure_ascii=False))
+        return 0
+    if a.cmd == "place":
+        from . import prompts
+        print(json.dumps({"placed": prompts.place(a.run, a.sheet, a.layout)}, ensure_ascii=False))
         return 0
     if a.cmd == "validate":
         from . import vision

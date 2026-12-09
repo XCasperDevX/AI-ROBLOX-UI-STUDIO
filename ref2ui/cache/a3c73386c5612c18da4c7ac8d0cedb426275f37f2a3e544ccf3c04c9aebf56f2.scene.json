@@ -1,0 +1,1672 @@
+{
+ "version": 1,
+ "image": {
+  "width": 1920,
+  "height": 1086
+ },
+ "font_family": "Merriweather",
+ "font_hints": {
+  "display": [
+   "Merriweather",
+   "LibreBaskerville",
+   "Lora",
+   "PTSerif",
+   "PlayfairDisplay",
+   "Guru"
+  ],
+  "label": "Merriweather",
+  "tab": "RobotoCondensed",
+  "small": "Arimo"
+ },
+ "ignore": [],
+ "background": {
+  "description": "dunkle, kohlschwarze Stein-/Kreidetextur mit Kratzern und unscharfem Rauch, Mitte etwas heller, Ränder dunkler",
+  "protected": false
+ },
+ "nodes": [
+  {
+   "id": "btn-close",
+   "kind": "panel",
+   "box": [
+    10,
+    0,
+    66,
+    58
+   ],
+   "parent": null,
+   "z": 5,
+   "description": "schwarzer runder Knopf, oben angeschnitten"
+  },
+  {
+   "id": "btn-close-icon",
+   "kind": "slot",
+   "box": [
+    29,
+    13,
+    26,
+    26
+   ],
+   "parent": "btn-close",
+   "z": 6,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "weisses X, dünne Striche"
+  },
+  {
+   "id": "btn-next",
+   "kind": "panel",
+   "box": [
+    1833,
+    0,
+    66,
+    60
+   ],
+   "parent": null,
+   "z": 5,
+   "description": "schwarzer runder Knopf, oben angeschnitten"
+  },
+  {
+   "id": "btn-next-icon",
+   "kind": "slot",
+   "box": [
+    1852,
+    12,
+    30,
+    30
+   ],
+   "parent": "btn-next",
+   "z": 6,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "weisser Doppel-Winkelpfeil nach rechts"
+  },
+  {
+   "id": "btn-back",
+   "kind": "panel",
+   "box": [
+    10,
+    508,
+    66,
+    66
+   ],
+   "parent": null,
+   "z": 5,
+   "description": "schwarzer runder Knopf"
+  },
+  {
+   "id": "btn-back-icon",
+   "kind": "slot",
+   "box": [
+    26,
+    529,
+    34,
+    26
+   ],
+   "parent": "btn-back",
+   "z": 6,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "weisser Pfeil nach links"
+  },
+  {
+   "id": "header",
+   "kind": "group",
+   "box": [
+    0,
+    40,
+    1117,
+    101
+   ],
+   "parent": null,
+   "z": 1,
+   "layout": "free"
+  },
+  {
+   "id": "header-band",
+   "kind": "slot",
+   "box": [
+    282,
+    68,
+    564,
+    58
+   ],
+   "parent": "header",
+   "z": 1,
+   "slot_kind": "decor",
+   "protected": false,
+   "description": "dunkler, fast schwarzer weicher Pinselstrich, waagrecht, links gerade, nach rechts weich ausfransend"
+  },
+  {
+   "id": "header-line-top",
+   "kind": "slot",
+   "box": [
+    0,
+    41,
+    564,
+    8
+   ],
+   "parent": "header",
+   "z": 2,
+   "slot_kind": "decor",
+   "protected": false,
+   "description": "dünne goldene Zierlinie, waagrecht, links kräftig, rechts auslaufend"
+  },
+  {
+   "id": "header-line-low",
+   "kind": "slot",
+   "box": [
+    211,
+    127,
+    347,
+    8
+   ],
+   "parent": "header",
+   "z": 2,
+   "slot_kind": "decor",
+   "protected": false,
+   "description": "dünne goldene Linie, waagrecht, an beiden Enden auslaufend"
+  },
+  {
+   "id": "header-line-right",
+   "kind": "slot",
+   "box": [
+    835,
+    105,
+    282,
+    8
+   ],
+   "parent": "header",
+   "z": 2,
+   "slot_kind": "decor",
+   "protected": false,
+   "description": "dünne goldene Linie, waagrecht, nach links spitz auslaufend"
+  },
+  {
+   "id": "title-initial",
+   "kind": "text",
+   "box": [
+    75,
+    57,
+    33,
+    56
+   ],
+   "parent": "header",
+   "z": 3,
+   "text": "S",
+   "align": "left",
+   "font_role": "display",
+   "bake_font": "auto"
+  },
+  {
+   "id": "title",
+   "kind": "text",
+   "box": [
+    108,
+    75,
+    174,
+    38
+   ],
+   "parent": "header",
+   "z": 3,
+   "text": "ETTINGS",
+   "align": "left",
+   "font_role": "display",
+   "bake_font": "auto"
+  },
+  {
+   "id": "subtitle",
+   "kind": "text",
+   "box": [
+    75,
+    114,
+    89,
+    15
+   ],
+   "parent": "header",
+   "z": 3,
+   "text": "MAIN MENU",
+   "align": "left",
+   "font_role": "display",
+   "bake_font": "auto"
+  },
+  {
+   "id": "tabs",
+   "kind": "group",
+   "box": [
+    438,
+    166,
+    1052,
+    96
+   ],
+   "parent": null,
+   "z": 1,
+   "layout": "list-horizontal"
+  },
+  {
+   "id": "tab1",
+   "kind": "slot",
+   "box": [
+    438,
+    169,
+    252,
+    91
+   ],
+   "parent": "tabs",
+   "z": 1,
+   "slot_kind": "decor",
+   "protected": false,
+   "description": "inaktiver Reiter: dunkle, halbtransparente, fast schwarze Fläche mit feiner Maserung, gerade Kanten ohne Rahmen, kleine V-Kerbe oben und unten in der Mitte, sehr schwache grosse Rauten-Umrisslinie, am rechten Rand angeschnitten"
+  },
+  {
+   "id": "tab1-label",
+   "kind": "text",
+   "box": [
+    485,
+    201,
+    157,
+    30
+   ],
+   "parent": "tabs",
+   "z": 3,
+   "text": "Current Mission",
+   "align": "center",
+   "font_role": "tab"
+  },
+  {
+   "id": "tab2",
+   "kind": "slot",
+   "box": [
+    696,
+    169,
+    252,
+    91
+   ],
+   "parent": "tabs",
+   "z": 1,
+   "slot_kind": "decor",
+   "protected": false,
+   "description": "inaktiver Reiter: dunkle, halbtransparente, fast schwarze Fläche mit feiner Maserung, gerade Kanten ohne Rahmen, kleine V-Kerbe oben und unten in der Mitte, sehr schwache grosse Rauten-Umrisslinie, am rechten Rand angeschnitten"
+  },
+  {
+   "id": "tab2-label",
+   "kind": "text",
+   "box": [
+    739,
+    201,
+    157,
+    30
+   ],
+   "parent": "tabs",
+   "z": 3,
+   "text": "Current Mission",
+   "align": "center",
+   "font_role": "tab"
+  },
+  {
+   "id": "tab3",
+   "kind": "slot",
+   "box": [
+    971,
+    166,
+    249,
+    96
+   ],
+   "parent": "tabs",
+   "z": 2,
+   "slot_kind": "decor",
+   "protected": false,
+   "description": "aktiver Reiter: helle weiss-graue Rauch-/Wolkentextur, gerade Kanten ohne Rahmen, kleine V-Kerbe oben rechts der Mitte und unten in der Mitte"
+  },
+  {
+   "id": "tab3-label",
+   "kind": "text",
+   "box": [
+    1013,
+    201,
+    157,
+    30
+   ],
+   "parent": "tabs",
+   "z": 3,
+   "text": "Current Mission",
+   "align": "center",
+   "font_role": "tab"
+  },
+  {
+   "id": "tab4",
+   "kind": "slot",
+   "box": [
+    1243,
+    169,
+    247,
+    91
+   ],
+   "parent": "tabs",
+   "z": 1,
+   "slot_kind": "decor",
+   "protected": false,
+   "description": "inaktiver Reiter: dunkle, halbtransparente, fast schwarze Fläche mit feiner Maserung, gerade Kanten ohne Rahmen, kleine V-Kerbe oben und unten in der Mitte, sehr schwache grosse Rauten-Umrisslinie, am rechten Rand angeschnitten"
+  },
+  {
+   "id": "tab4-label",
+   "kind": "text",
+   "box": [
+    1286,
+    201,
+    157,
+    30
+   ],
+   "parent": "tabs",
+   "z": 3,
+   "text": "Current Mission",
+   "align": "center",
+   "font_role": "tab"
+  },
+  {
+   "id": "content",
+   "kind": "panel",
+   "box": [
+    438,
+    260,
+    1052,
+    679
+   ],
+   "parent": null,
+   "z": 1,
+   "description": "dunkles, fast schwarzes Inhaltspanel, leicht durchscheinend"
+  },
+  {
+   "id": "audio-icon",
+   "kind": "slot",
+   "box": [
+    476,
+    291,
+    30,
+    22
+   ],
+   "parent": "content",
+   "z": 2,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "goldener Lautsprecher mit Schallwellen"
+  },
+  {
+   "id": "audio-title",
+   "kind": "text",
+   "box": [
+    510,
+    284,
+    184,
+    31
+   ],
+   "parent": "content",
+   "z": 2,
+   "text": "Audio Volumes",
+   "align": "left",
+   "font_role": "display",
+   "bake_font": "auto"
+  },
+  {
+   "id": "audio-line",
+   "kind": "divider",
+   "box": [
+    476,
+    318,
+    956,
+    2
+   ],
+   "parent": "content",
+   "z": 2
+  },
+  {
+   "id": "audio-row1",
+   "kind": "panel",
+   "box": [
+    477,
+    328,
+    952,
+    44
+   ],
+   "parent": "content",
+   "z": 2,
+   "description": "dunkle Zeile, kaum heller als das Panel"
+  },
+  {
+   "id": "audio-row1-line",
+   "kind": "divider",
+   "box": [
+    477,
+    370,
+    952,
+    3
+   ],
+   "parent": "content",
+   "z": 3
+  },
+  {
+   "id": "audio-row1-label",
+   "kind": "text",
+   "box": [
+    510,
+    337,
+    134,
+    27
+   ],
+   "parent": "audio-row1",
+   "z": 3,
+   "text": "Speaker Volume",
+   "align": "left",
+   "font_role": "label"
+  },
+  {
+   "id": "audio-row1-prev",
+   "kind": "slot",
+   "box": [
+    941,
+    338,
+    16,
+    22
+   ],
+   "parent": "audio-row1",
+   "z": 3,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "schmaler heller Winkelpfeil nach links, cremeweiss"
+  },
+  {
+   "id": "audio-row1-value",
+   "kind": "text",
+   "box": [
+    1083,
+    336,
+    189,
+    28
+   ],
+   "parent": "audio-row1",
+   "z": 3,
+   "text": "Macbook Pro Speakers",
+   "align": "center",
+   "font_role": "tab"
+  },
+  {
+   "id": "audio-row1-next",
+   "kind": "slot",
+   "box": [
+    1366,
+    338,
+    16,
+    22
+   ],
+   "parent": "audio-row1",
+   "z": 3,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
+  },
+  {
+   "id": "audio-row2",
+   "kind": "panel",
+   "box": [
+    477,
+    379,
+    952,
+    44
+   ],
+   "parent": "content",
+   "z": 2,
+   "description": "Zeile mit goldenem Rahmen (hervorgehoben)"
+  },
+  {
+   "id": "audio-row2-line",
+   "kind": "divider",
+   "box": [
+    477,
+    422,
+    952,
+    3
+   ],
+   "parent": "content",
+   "z": 3
+  },
+  {
+   "id": "audio-row2-label",
+   "kind": "text",
+   "box": [
+    510,
+    388,
+    134,
+    27
+   ],
+   "parent": "audio-row2",
+   "z": 3,
+   "text": "Speaker Volume",
+   "align": "left",
+   "font_role": "label"
+  },
+  {
+   "id": "audio-row2-prev",
+   "kind": "slot",
+   "box": [
+    979,
+    390,
+    16,
+    22
+   ],
+   "parent": "audio-row2",
+   "z": 3,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "schmaler heller Winkelpfeil nach links, cremeweiss"
+  },
+  {
+   "id": "audio-row2-value",
+   "kind": "text",
+   "box": [
+    1009,
+    388,
+    35,
+    26
+   ],
+   "parent": "audio-row2",
+   "z": 3,
+   "text": "100",
+   "align": "center",
+   "font_role": "label"
+  },
+  {
+   "id": "audio-row2-bar",
+   "kind": "bar",
+   "box": [
+    1065,
+    397,
+    180,
+    7
+   ],
+   "parent": "audio-row2",
+   "z": 4,
+   "description": "dunkle Spur, goldene Füllung bis etwa 63 %"
+  },
+  {
+   "id": "audio-row2-next",
+   "kind": "slot",
+   "box": [
+    1272,
+    390,
+    16,
+    22
+   ],
+   "parent": "audio-row2",
+   "z": 3,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
+  },
+  {
+   "id": "audio-row3",
+   "kind": "panel",
+   "box": [
+    477,
+    433,
+    952,
+    44
+   ],
+   "parent": "content",
+   "z": 2,
+   "description": "dunkle Zeile, kaum heller als das Panel"
+  },
+  {
+   "id": "audio-row3-line",
+   "kind": "divider",
+   "box": [
+    477,
+    475,
+    952,
+    3
+   ],
+   "parent": "content",
+   "z": 3
+  },
+  {
+   "id": "audio-row3-label",
+   "kind": "text",
+   "box": [
+    510,
+    442,
+    134,
+    27
+   ],
+   "parent": "audio-row3",
+   "z": 3,
+   "text": "Speaker Volume",
+   "align": "left",
+   "font_role": "label"
+  },
+  {
+   "id": "audio-row3-prev",
+   "kind": "slot",
+   "box": [
+    979,
+    444,
+    16,
+    22
+   ],
+   "parent": "audio-row3",
+   "z": 3,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "schmaler heller Winkelpfeil nach links, cremeweiss"
+  },
+  {
+   "id": "audio-row3-value",
+   "kind": "text",
+   "box": [
+    1009,
+    442,
+    35,
+    26
+   ],
+   "parent": "audio-row3",
+   "z": 3,
+   "text": "100",
+   "align": "center",
+   "font_role": "label"
+  },
+  {
+   "id": "audio-row3-bar",
+   "kind": "bar",
+   "box": [
+    1065,
+    451,
+    180,
+    7
+   ],
+   "parent": "audio-row3",
+   "z": 4,
+   "description": "dunkle Spur, goldene Füllung bis etwa 63 %"
+  },
+  {
+   "id": "audio-row3-next",
+   "kind": "slot",
+   "box": [
+    1272,
+    444,
+    16,
+    22
+   ],
+   "parent": "audio-row3",
+   "z": 3,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
+  },
+  {
+   "id": "audio-row4",
+   "kind": "panel",
+   "box": [
+    477,
+    485,
+    952,
+    44
+   ],
+   "parent": "content",
+   "z": 2,
+   "description": "dunkle Zeile, kaum heller als das Panel"
+  },
+  {
+   "id": "audio-row4-line",
+   "kind": "divider",
+   "box": [
+    477,
+    527,
+    952,
+    3
+   ],
+   "parent": "content",
+   "z": 3
+  },
+  {
+   "id": "audio-row4-label",
+   "kind": "text",
+   "box": [
+    510,
+    494,
+    134,
+    27
+   ],
+   "parent": "audio-row4",
+   "z": 3,
+   "text": "Speaker Volume",
+   "align": "left",
+   "font_role": "label"
+  },
+  {
+   "id": "audio-row4-value",
+   "kind": "text",
+   "box": [
+    1101,
+    494,
+    34,
+    26
+   ],
+   "parent": "audio-row4",
+   "z": 3,
+   "text": "100",
+   "align": "right",
+   "font_role": "label"
+  },
+  {
+   "id": "audio-row4-dropdown",
+   "kind": "panel",
+   "box": [
+    1147,
+    496,
+    231,
+    24
+   ],
+   "parent": "audio-row4",
+   "z": 4,
+   "description": "schwarzes Auswahlfeld"
+  },
+  {
+   "id": "audio-row4-dropdown-text",
+   "kind": "text",
+   "box": [
+    1160,
+    500,
+    50,
+    17
+   ],
+   "parent": "audio-row4-dropdown",
+   "z": 5,
+   "text": "Medium",
+   "align": "left",
+   "font_role": "small"
+  },
+  {
+   "id": "audio-row4-dropdown-arrow",
+   "kind": "slot",
+   "box": [
+    1348,
+    501,
+    16,
+    14
+   ],
+   "parent": "audio-row4-dropdown",
+   "z": 5,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "weisses gefülltes Dreieck nach unten"
+  },
+  {
+   "id": "audio-row4-options",
+   "kind": "panel",
+   "box": [
+    1147,
+    523,
+    231,
+    93
+   ],
+   "parent": null,
+   "z": 20,
+   "description": "aufgeklappte Liste, schwarz, leicht durchscheinend"
+  },
+  {
+   "id": "audio-row4-options-o1",
+   "kind": "text",
+   "box": [
+    1160,
+    530,
+    50,
+    17
+   ],
+   "parent": "audio-row4-options",
+   "z": 21,
+   "text": "Medium",
+   "align": "left",
+   "font_role": "small"
+  },
+  {
+   "id": "audio-row4-options-o2",
+   "kind": "text",
+   "box": [
+    1160,
+    561,
+    50,
+    17
+   ],
+   "parent": "audio-row4-options",
+   "z": 21,
+   "text": "Medium",
+   "align": "left",
+   "font_role": "small"
+  },
+  {
+   "id": "audio-row4-options-o3",
+   "kind": "text",
+   "box": [
+    1160,
+    591,
+    50,
+    17
+   ],
+   "parent": "audio-row4-options",
+   "z": 21,
+   "text": "Medium",
+   "align": "left",
+   "font_role": "small"
+  },
+  {
+   "id": "audio-row5",
+   "kind": "panel",
+   "box": [
+    477,
+    536,
+    952,
+    44
+   ],
+   "parent": "content",
+   "z": 2,
+   "description": "dunkle Zeile, kaum heller als das Panel"
+  },
+  {
+   "id": "audio-row5-line",
+   "kind": "divider",
+   "box": [
+    477,
+    579,
+    952,
+    3
+   ],
+   "parent": "content",
+   "z": 3
+  },
+  {
+   "id": "audio-row5-label",
+   "kind": "text",
+   "box": [
+    510,
+    545,
+    134,
+    27
+   ],
+   "parent": "audio-row5",
+   "z": 3,
+   "text": "Speaker Volume",
+   "align": "left",
+   "font_role": "label"
+  },
+  {
+   "id": "audio-row5-prev",
+   "kind": "slot",
+   "box": [
+    979,
+    547,
+    16,
+    22
+   ],
+   "parent": "audio-row5",
+   "z": 3,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "schmaler heller Winkelpfeil nach links, cremeweiss"
+  },
+  {
+   "id": "audio-row5-value",
+   "kind": "text",
+   "box": [
+    1009,
+    545,
+    35,
+    26
+   ],
+   "parent": "audio-row5",
+   "z": 3,
+   "text": "100",
+   "align": "center",
+   "font_role": "label"
+  },
+  {
+   "id": "audio-row5-switch",
+   "kind": "panel",
+   "box": [
+    1060,
+    548,
+    70,
+    21
+   ],
+   "parent": "audio-row5",
+   "z": 3,
+   "description": "kleiner dunkelgrauer Schalter"
+  },
+  {
+   "id": "audio-row5-switch-knob",
+   "kind": "panel",
+   "box": [
+    1067,
+    551,
+    15,
+    14
+   ],
+   "parent": "audio-row5-switch",
+   "z": 4,
+   "description": "heller grauer Knopf"
+  },
+  {
+   "id": "graphics-icon",
+   "kind": "slot",
+   "box": [
+    476,
+    594,
+    30,
+    22
+   ],
+   "parent": "content",
+   "z": 2,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "goldener Monitor mit Smartphone davor"
+  },
+  {
+   "id": "graphics-title",
+   "kind": "text",
+   "box": [
+    510,
+    587,
+    109,
+    31
+   ],
+   "parent": "content",
+   "z": 2,
+   "text": "Graphics",
+   "align": "left",
+   "font_role": "display",
+   "bake_font": "auto"
+  },
+  {
+   "id": "graphics-line",
+   "kind": "divider",
+   "box": [
+    476,
+    621,
+    956,
+    2
+   ],
+   "parent": "content",
+   "z": 2
+  },
+  {
+   "id": "graphics-row1",
+   "kind": "panel",
+   "box": [
+    477,
+    631,
+    952,
+    44
+   ],
+   "parent": "content",
+   "z": 2,
+   "description": "dunkle Zeile, kaum heller als das Panel"
+  },
+  {
+   "id": "graphics-row1-line",
+   "kind": "divider",
+   "box": [
+    477,
+    673,
+    952,
+    3
+   ],
+   "parent": "content",
+   "z": 3
+  },
+  {
+   "id": "graphics-row1-label",
+   "kind": "text",
+   "box": [
+    510,
+    640,
+    134,
+    27
+   ],
+   "parent": "graphics-row1",
+   "z": 3,
+   "text": "Speaker Volume",
+   "align": "left",
+   "font_role": "label"
+  },
+  {
+   "id": "graphics-row1-prev",
+   "kind": "slot",
+   "box": [
+    941,
+    641,
+    16,
+    22
+   ],
+   "parent": "graphics-row1",
+   "z": 3,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "schmaler heller Winkelpfeil nach links, cremeweiss"
+  },
+  {
+   "id": "graphics-row1-value",
+   "kind": "text",
+   "box": [
+    1083,
+    639,
+    189,
+    28
+   ],
+   "parent": "graphics-row1",
+   "z": 3,
+   "text": "Macbook Pro Speakers",
+   "align": "center",
+   "font_role": "tab"
+  },
+  {
+   "id": "graphics-row1-next",
+   "kind": "slot",
+   "box": [
+    1366,
+    641,
+    16,
+    22
+   ],
+   "parent": "graphics-row1",
+   "z": 3,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
+  },
+  {
+   "id": "graphics-row2",
+   "kind": "panel",
+   "box": [
+    477,
+    682,
+    952,
+    44
+   ],
+   "parent": "content",
+   "z": 2,
+   "description": "Zeile mit goldenem Rahmen (hervorgehoben)"
+  },
+  {
+   "id": "graphics-row2-line",
+   "kind": "divider",
+   "box": [
+    477,
+    725,
+    952,
+    3
+   ],
+   "parent": "content",
+   "z": 3
+  },
+  {
+   "id": "graphics-row2-label",
+   "kind": "text",
+   "box": [
+    510,
+    691,
+    134,
+    27
+   ],
+   "parent": "graphics-row2",
+   "z": 3,
+   "text": "Speaker Volume",
+   "align": "left",
+   "font_role": "label"
+  },
+  {
+   "id": "graphics-row2-prev",
+   "kind": "slot",
+   "box": [
+    979,
+    693,
+    16,
+    22
+   ],
+   "parent": "graphics-row2",
+   "z": 3,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "schmaler heller Winkelpfeil nach links, cremeweiss"
+  },
+  {
+   "id": "graphics-row2-value",
+   "kind": "text",
+   "box": [
+    1009,
+    691,
+    35,
+    26
+   ],
+   "parent": "graphics-row2",
+   "z": 3,
+   "text": "100",
+   "align": "center",
+   "font_role": "label"
+  },
+  {
+   "id": "graphics-row2-bar",
+   "kind": "bar",
+   "box": [
+    1065,
+    700,
+    180,
+    7
+   ],
+   "parent": "graphics-row2",
+   "z": 4,
+   "description": "dunkle Spur, goldene Füllung bis etwa 63 %"
+  },
+  {
+   "id": "graphics-row2-next",
+   "kind": "slot",
+   "box": [
+    1272,
+    693,
+    16,
+    22
+   ],
+   "parent": "graphics-row2",
+   "z": 3,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
+  },
+  {
+   "id": "graphics-row3",
+   "kind": "panel",
+   "box": [
+    477,
+    736,
+    952,
+    44
+   ],
+   "parent": "content",
+   "z": 2,
+   "description": "dunkle Zeile, kaum heller als das Panel"
+  },
+  {
+   "id": "graphics-row3-line",
+   "kind": "divider",
+   "box": [
+    477,
+    778,
+    952,
+    3
+   ],
+   "parent": "content",
+   "z": 3
+  },
+  {
+   "id": "graphics-row3-label",
+   "kind": "text",
+   "box": [
+    510,
+    745,
+    134,
+    27
+   ],
+   "parent": "graphics-row3",
+   "z": 3,
+   "text": "Speaker Volume",
+   "align": "left",
+   "font_role": "label"
+  },
+  {
+   "id": "graphics-row3-prev",
+   "kind": "slot",
+   "box": [
+    979,
+    747,
+    16,
+    22
+   ],
+   "parent": "graphics-row3",
+   "z": 3,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "schmaler heller Winkelpfeil nach links, cremeweiss"
+  },
+  {
+   "id": "graphics-row3-value",
+   "kind": "text",
+   "box": [
+    1009,
+    745,
+    35,
+    26
+   ],
+   "parent": "graphics-row3",
+   "z": 3,
+   "text": "100",
+   "align": "center",
+   "font_role": "label"
+  },
+  {
+   "id": "graphics-row3-bar",
+   "kind": "bar",
+   "box": [
+    1065,
+    754,
+    180,
+    7
+   ],
+   "parent": "graphics-row3",
+   "z": 4,
+   "description": "dunkle Spur, goldene Füllung bis etwa 63 %"
+  },
+  {
+   "id": "graphics-row3-next",
+   "kind": "slot",
+   "box": [
+    1272,
+    747,
+    16,
+    22
+   ],
+   "parent": "graphics-row3",
+   "z": 3,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
+  },
+  {
+   "id": "graphics-row4",
+   "kind": "panel",
+   "box": [
+    477,
+    788,
+    952,
+    44
+   ],
+   "parent": "content",
+   "z": 2,
+   "description": "dunkle Zeile, kaum heller als das Panel"
+  },
+  {
+   "id": "graphics-row4-line",
+   "kind": "divider",
+   "box": [
+    477,
+    830,
+    952,
+    3
+   ],
+   "parent": "content",
+   "z": 3
+  },
+  {
+   "id": "graphics-row4-label",
+   "kind": "text",
+   "box": [
+    510,
+    797,
+    134,
+    27
+   ],
+   "parent": "graphics-row4",
+   "z": 3,
+   "text": "Speaker Volume",
+   "align": "left",
+   "font_role": "label"
+  },
+  {
+   "id": "graphics-row4-value",
+   "kind": "text",
+   "box": [
+    1101,
+    797,
+    34,
+    26
+   ],
+   "parent": "graphics-row4",
+   "z": 3,
+   "text": "100",
+   "align": "right",
+   "font_role": "label"
+  },
+  {
+   "id": "graphics-row4-dropdown",
+   "kind": "panel",
+   "box": [
+    1147,
+    799,
+    231,
+    24
+   ],
+   "parent": "graphics-row4",
+   "z": 4,
+   "description": "schwarzes Auswahlfeld"
+  },
+  {
+   "id": "graphics-row4-dropdown-text",
+   "kind": "text",
+   "box": [
+    1160,
+    803,
+    50,
+    17
+   ],
+   "parent": "graphics-row4-dropdown",
+   "z": 5,
+   "text": "Medium",
+   "align": "left",
+   "font_role": "small"
+  },
+  {
+   "id": "graphics-row4-dropdown-arrow",
+   "kind": "slot",
+   "box": [
+    1348,
+    804,
+    16,
+    14
+   ],
+   "parent": "graphics-row4-dropdown",
+   "z": 5,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "weisses gefülltes Dreieck nach unten"
+  },
+  {
+   "id": "graphics-row4-options",
+   "kind": "panel",
+   "box": [
+    1147,
+    826,
+    231,
+    93
+   ],
+   "parent": null,
+   "z": 20,
+   "description": "aufgeklappte Liste, schwarz, leicht durchscheinend"
+  },
+  {
+   "id": "graphics-row4-options-o1",
+   "kind": "text",
+   "box": [
+    1160,
+    833,
+    50,
+    17
+   ],
+   "parent": "graphics-row4-options",
+   "z": 21,
+   "text": "Medium",
+   "align": "left",
+   "font_role": "small"
+  },
+  {
+   "id": "graphics-row4-options-o2",
+   "kind": "text",
+   "box": [
+    1160,
+    863,
+    50,
+    17
+   ],
+   "parent": "graphics-row4-options",
+   "z": 21,
+   "text": "Medium",
+   "align": "left",
+   "font_role": "small"
+  },
+  {
+   "id": "graphics-row4-options-o3",
+   "kind": "text",
+   "box": [
+    1160,
+    894,
+    50,
+    17
+   ],
+   "parent": "graphics-row4-options",
+   "z": 21,
+   "text": "Medium",
+   "align": "left",
+   "font_role": "small"
+  },
+  {
+   "id": "graphics-row5",
+   "kind": "panel",
+   "box": [
+    477,
+    839,
+    952,
+    44
+   ],
+   "parent": "content",
+   "z": 2,
+   "description": "dunkle Zeile, kaum heller als das Panel"
+  },
+  {
+   "id": "graphics-row5-line",
+   "kind": "divider",
+   "box": [
+    477,
+    882,
+    952,
+    3
+   ],
+   "parent": "content",
+   "z": 3
+  },
+  {
+   "id": "graphics-row5-label",
+   "kind": "text",
+   "box": [
+    510,
+    848,
+    134,
+    27
+   ],
+   "parent": "graphics-row5",
+   "z": 3,
+   "text": "Speaker Volume",
+   "align": "left",
+   "font_role": "label"
+  },
+  {
+   "id": "graphics-row5-prev",
+   "kind": "slot",
+   "box": [
+    979,
+    850,
+    16,
+    22
+   ],
+   "parent": "graphics-row5",
+   "z": 3,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "schmaler heller Winkelpfeil nach links, cremeweiss"
+  },
+  {
+   "id": "graphics-row5-value",
+   "kind": "text",
+   "box": [
+    1009,
+    848,
+    35,
+    26
+   ],
+   "parent": "graphics-row5",
+   "z": 3,
+   "text": "100",
+   "align": "center",
+   "font_role": "label"
+  },
+  {
+   "id": "graphics-row5-switch",
+   "kind": "panel",
+   "box": [
+    1060,
+    851,
+    70,
+    21
+   ],
+   "parent": "graphics-row5",
+   "z": 3,
+   "description": "kleiner dunkelgrauer Schalter"
+  },
+  {
+   "id": "graphics-row5-switch-knob",
+   "kind": "panel",
+   "box": [
+    1107,
+    854,
+    15,
+    14
+   ],
+   "parent": "graphics-row5-switch",
+   "z": 4,
+   "description": "heller grauer Knopf"
+  },
+  {
+   "id": "scroll-track",
+   "kind": "divider",
+   "box": [
+    1458,
+    347,
+    4,
+    352
+   ],
+   "parent": "content",
+   "z": 2
+  },
+  {
+   "id": "scroll-up",
+   "kind": "slot",
+   "box": [
+    1452,
+    330,
+    16,
+    20
+   ],
+   "parent": "content",
+   "z": 3,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "kleiner grauer Rautenpfeil nach oben"
+  },
+  {
+   "id": "scroll-down",
+   "kind": "slot",
+   "box": [
+    1452,
+    696,
+    16,
+    20
+   ],
+   "parent": "content",
+   "z": 3,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "kleiner grauer Rautenpfeil nach unten"
+  },
+  {
+   "id": "footer",
+   "kind": "group",
+   "box": [
+    0,
+    1006,
+    624,
+    79
+   ],
+   "parent": null,
+   "z": 1,
+   "layout": "list-horizontal"
+  },
+  {
+   "id": "footer-line",
+   "kind": "divider",
+   "box": [
+    0,
+    1009,
+    624,
+    3
+   ],
+   "parent": "footer",
+   "z": 2
+  },
+  {
+   "id": "footer-band",
+   "kind": "panel",
+   "box": [
+    0,
+    1014,
+    473,
+    71
+   ],
+   "parent": "footer",
+   "z": 1,
+   "fade": "right",
+   "description": "dunkles Band, nach rechts auslaufend"
+  },
+  {
+   "id": "footer-back-icon",
+   "kind": "slot",
+   "box": [
+    45,
+    1037,
+    20,
+    18
+   ],
+   "parent": "footer",
+   "z": 3,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "heller Rückkehr-Pfeil, Haken nach links"
+  },
+  {
+   "id": "footer-back",
+   "kind": "text",
+   "box": [
+    76,
+    1037,
+    72,
+    20
+   ],
+   "parent": "footer",
+   "z": 3,
+   "text": "Return Back",
+   "align": "left",
+   "font_role": "tab"
+  },
+  {
+   "id": "footer-reset-icon",
+   "kind": "slot",
+   "box": [
+    286,
+    1037,
+    20,
+    18
+   ],
+   "parent": "footer",
+   "z": 3,
+   "slot_kind": "icon",
+   "protected": false,
+   "description": "heller Kreispfeil (Zurücksetzen)"
+  },
+  {
+   "id": "footer-reset",
+   "kind": "text",
+   "box": [
+    317,
+    1037,
+    95,
+    20
+   ],
+   "parent": "footer",
+   "z": 3,
+   "text": "Reset to Default",
+   "align": "left",
+   "font_role": "tab"
+  }
+ ]
+}

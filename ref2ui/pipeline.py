@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from . import config, vision, measure, build, fit, slots as slotmod, score, effects, critic, report, hybrid, overlay
+from . import bake_text, material, config, vision, lines as linesmod, measure, build, fit, slots as slotmod, score, effects, critic, report, hybrid, overlay
 from .imageops import to_float, box_mask, background_plate
 from .render import Renderer
 
@@ -36,6 +36,12 @@ def normalize(image_path: Path, out: Path):
     p = out / "reference.png"
     im.save(p)
     return im, p
+
+
+def _fonts_txt(font):
+    if font.get("roles"):
+        return ", ".join(f"{r}: {config.font_label(f)}" for r, f in font["roles"].items())
+    return config.font_label(font)
 
 
 def run(image: str, out: str, vision_file: str | None = None, own_assets: bool = False,
@@ -80,9 +86,19 @@ def _run(image: str, out: str, vision_file: str | None = None, own_assets: bool 
     # 2 vision (Cache pro Bild-Hash)
     png = vision.png_bytes_of(im)
     scene, src = vision.load_scene(png, W, H, vision_file, refresh_vision)
-    (work / "scene.json").write_text(json.dumps(scene, indent=1, ensure_ascii=False), encoding="utf8")
     stages["vision"] = {"source": src, "nodes": len(scene["nodes"]), "hash": vision.image_hash(png)}
     log(f"[vision] {len(scene['nodes'])} Bausteine aus {src}")
+
+    # 2b lines: dunkle/helle Linien mit Raster-Overlays; Knoten mit "line" bekommen Lage und Strichbreite daraus
+    ign0 = box_mask(ref.shape, [i["box"] for i in scene["ignore"]])
+    line_list, line_data = linesmod.analyze(ref, work / "lines", ignore=ign0)
+    used, missing = linesmod.resolve_scene(scene, line_list)
+    stages["lines"] = {"dark": sum(l["kind"] == "dark" for l in line_list), "light": sum(l["kind"] == "light" for l in line_list),
+                       "tiles": len(line_data["tiles"]), "used": used, "missing": missing,
+                       "uncovered": linesmod.uncovered(line_list, scene), "dir": "work/lines"}
+    (work / "scene.json").write_text(json.dumps(scene, indent=1, ensure_ascii=False), encoding="utf8")
+    log(f"[lines] {stages['lines']['dark']} dunkle, {stages['lines']['light']} helle Linien, {len(used)} in der Szene verwendet"
+        + (f", unbekannt: {', '.join(missing)}" if missing else ""))
 
     # 3 measure (Hintergrund-Platte nur intern)
     ui = box_mask(ref.shape, [n["box"] for n in scene["nodes"] if n["kind"] != "group"], pad=2)
@@ -115,10 +131,10 @@ def _run(image: str, out: str, vision_file: str | None = None, own_assets: bool 
             meas.update(cached.get("meas_overlay", {}))
             if any(v.get("applied") for v in fit_info.get("overlays", {}).values()):
                 fitter.slots = slotmod.fit_assets(ref, scene, work / "slots", overlays=fit_info["overlays"])
-            log(f"[fit] aus Cache, Schrift: {font['family']} {font['weight']}")
+            log(f"[fit] aus Cache, Schrift: {_fonts_txt(font)}")
         else:
             font, font_table = fitter.match_font(params)
-            log(f"[fit] Schrift: {font['family']} {font['weight']}")
+            log(f"[fit] Schrift: {_fonts_txt(font)}")
             # durchscheinende Overlays gegen die UI darunter messen, Slot-Ausschnitte darunter entmischen
             ov = overlay.measure(fitter, scene, meas, params, work, log=log)
             under = []
@@ -170,13 +186,65 @@ def _run(image: str, out: str, vision_file: str | None = None, own_assets: bool 
                 prev = to_float(_im)
             log(f"[hybrid] {len(raster)} von {hy['total']} Bausteinen als Bild-Stück")
 
+        # 8b Überschriften mit bake_font als Bild (Schrift fehlt in Roblox), immer aus eigener Darstellung
+        baked, bake_info = bake_text.bake(ref, plate, scene, meas, params, out / "assets")
+        if baked:
+            raster = {**(raster or {}), **baked}
+            exp_slots["__raster__"] = raster
+            stages["bake_text"] = bake_info
+            doc = build.build_doc(scene, meas, params, exp_slots, font, mode="export", name=_gui_name(Path(image)))
+            (out / "ui.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False), encoding="utf8")
+            prev_doc.write_text(json.dumps(doc), encoding="utf8")
+            renderer.render(prev_doc, out / "preview.png", W, H)
+            with Image.open(out / "preview.png") as _im:
+                prev = to_float(_im)
+            log(f"[bake_text] {len(baked)} Texte als Bild: " + ", ".join(f"{b['id']} ({b['font']} {b['weight']})" for b in bake_info if "font" in b))
+
+        # 8c Material: Korn dort, wo das Original deutlich mehr Feinstruktur hat als der Nachbau; danach kalibrieren
+        mat = material.profile_all(ref, scene, meas, params)
+        nodes_by_id = {n_["id"]: n_ for n_ in scene["nodes"]}
+        kids_of = {}
+        for n_ in scene["nodes"]:
+            kids_of.setdefault(n_["parent"], []).append(n_["id"])
+        holes_of = lambda i: [[params[c][k] for k in ("x", "y", "w", "h")] for c in kids_of.get(i, []) if c in params]  # noqa: E731
+        need = 0
+        for nid_, prof in mat.items():
+            g = prof.get("grain")
+            if not g or nid_ not in params or nodes_by_id[nid_]["kind"] == "divider":
+                continue
+            pp = params[nid_]
+            box_ = [pp["x"], pp["y"], pp["w"] * (float(pp.get("ratio", 1.0)) if nodes_by_id[nid_]["kind"] == "bar" else 1), pp["h"]]
+            have = material.grain(prev, material._region(prev.shape, box_, holes_of(nid_) if nodes_by_id[nid_]["kind"] != "bar" else ()))
+            missing = (g["amp"] ** 2 - (have["amp"] if have else 0) ** 2)
+            if missing > material.GRAIN_MIN ** 2 and g["amp"] > 1.4 * (have["amp"] if have else 0):
+                pp["grainT"] = material.initial_transparency(missing ** 0.5)
+                need += 1
+        stages["material"] = {"profiled": len(mat), "grain_nodes": need}
+        if need:
+            gt = material.grain_tile(out / "assets" / "grain.png")
+            exp_slots["__grain__"] = {"asset": "img-grain", "info": {"file": "assets/grain.png", "preview": slotmod.file_url(gt),
+                                                                    "name": "Grain", "generatedBy": "ref2ui/material (eigenes Rauschen)"}}
+            for rnd in range(3):
+                doc = build.build_doc(scene, meas, params, exp_slots, font, mode="export", name=_gui_name(Path(image)))
+                prev_doc.write_text(json.dumps(doc), encoding="utf8")
+                renderer.render(prev_doc, out / "preview.png", W, H)
+                with Image.open(out / "preview.png") as _im:
+                    prev = to_float(_im)
+                if rnd == 2:
+                    break
+                dev = material.calibrate(ref, prev, scene, params, meas, holes_of)
+                log(f"[material] Runde {rnd + 1}: Korn-Abweichung {dev:.0%}")
+                stages["material"].setdefault("calibration", []).append(round(dev, 3))
+            (out / "ui.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False), encoding="utf8")
+            log(f"[material] {need} Flächen mit Korn-Textur")
+
         # 9 score
-        sc = score.evaluate(ref, fit_img, prev, scene, params, ignore, out, final_is_export=bool(raster))
+        sc = score.evaluate(ref, fit_img, prev, scene, params, ignore, out, final_is_export=bool(raster) or bool(stages['material']['grain_nodes']))
         stages["score"] = sc
         log(f"[score] UI-Treue {sc['ui']['fidelity']:.3f}, Gesamtbild (Export) {sc['export_full']['fidelity']:.3f}")
 
         # 10 critic: feste Prüfliste auf den Messwerten (kein freies Urteil)
-        stages["critic"] = critic.review(scene, meas, params, sc, eff, manifest)
+        stages["critic"] = critic.review(scene, meas, params, sc, eff, manifest, stages.get("lines"))
         log(f"[critic] {len(stages['critic'])} Befunde")
     finally:
         renderer.close()

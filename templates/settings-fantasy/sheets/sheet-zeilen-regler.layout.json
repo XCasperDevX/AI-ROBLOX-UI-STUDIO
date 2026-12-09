@@ -1,0 +1,212 @@
+{
+ "sheet": "sheet-zeilen-regler",
+ "size": [
+  1536,
+  1024
+ ],
+ "items": [
+  {
+   "id": "row-plate",
+   "rect": [
+    60,
+    40,
+    1250,
+    90
+   ],
+   "slice": [
+    24,
+    24,
+    24,
+    24
+   ],
+   "desc": "Dunkle Zeilenplatte (normale Einstellungszeile)"
+  },
+  {
+   "id": "row-plate-active",
+   "rect": [
+    60,
+    170,
+    1250,
+    100
+   ],
+   "slice": [
+    28,
+    28,
+    28,
+    28
+   ],
+   "desc": "Ausgewählte Zeile: goldener Rahmen mit leichtem Schein"
+  },
+  {
+   "id": "section-underline",
+   "rect": [
+    60,
+    310,
+    1250,
+    22
+   ],
+   "slice": null,
+   "desc": "Goldene Unterstreichung der Abschnittstitel, nach rechts auslaufend"
+  },
+  {
+   "id": "slider-track",
+   "rect": [
+    60,
+    380,
+    600,
+    44
+   ],
+   "slice": [
+    16,
+    16,
+    16,
+    16
+   ],
+   "desc": "Leere Reglerschiene, dunkel eingelassen"
+  },
+  {
+   "id": "slider-fill",
+   "rect": [
+    720,
+    380,
+    590,
+    44
+   ],
+   "slice": [
+    16,
+    16,
+    16,
+    16
+   ],
+   "desc": "Goldene Reglerfüllung"
+  },
+  {
+   "id": "mini-slider",
+   "rect": [
+    60,
+    480,
+    300,
+    84
+   ],
+   "slice": [
+    20,
+    20,
+    20,
+    20
+   ],
+   "desc": "Kleines Kästchen mit hellem Schieber (Zeile 5)"
+  },
+  {
+   "id": "dropdown-field",
+   "rect": [
+    440,
+    480,
+    870,
+    84
+   ],
+   "slice": [
+    20,
+    20,
+    20,
+    20
+   ],
+   "desc": "Dropdown-Feld, dunkel, ohne Pfeil"
+  },
+  {
+   "id": "dropdown-option",
+   "rect": [
+    440,
+    610,
+    870,
+    70
+   ],
+   "slice": [
+    16,
+    16,
+    16,
+    16
+   ],
+   "desc": "Eintrag der Dropdown-Liste"
+  },
+  {
+   "id": "panel",
+   "rect": [
+    60,
+    620,
+    320,
+    320
+   ],
+   "slice": [
+    48,
+    48,
+    48,
+    48
+   ],
+   "desc": "Grosse Inhaltsfläche hinter den Zeilen (9-Slice)"
+  },
+  {
+   "id": "footer-button",
+   "rect": [
+    440,
+    740,
+    500,
+    96
+   ],
+   "slice": [
+    30,
+    30,
+    30,
+    30
+   ],
+   "desc": "Knopfplatte unten (Return Back, Reset)"
+  },
+  {
+   "id": "footer-bar",
+   "rect": [
+    440,
+    880,
+    870,
+    90
+   ],
+   "slice": [
+    30,
+    30,
+    30,
+    30
+   ],
+   "desc": "Fussleiste mit dünner Linie oben"
+  },
+  {
+   "id": "scrollbar-track",
+   "rect": [
+    1384,
+    40,
+    36,
+    920
+   ],
+   "slice": [
+    10,
+    30,
+    10,
+    30
+   ],
+   "desc": "Senkrechte Bildlaufschiene (Pfeile sind Icons)"
+  },
+  {
+   "id": "scrollbar-thumb",
+   "rect": [
+    1452,
+    300,
+    36,
+    300
+   ],
+   "slice": [
+    10,
+    30,
+    10,
+    30
+   ],
+   "desc": "Bildlauf-Griff"
+  }
+ ]
+}

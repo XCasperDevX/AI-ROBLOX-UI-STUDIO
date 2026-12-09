@@ -17,6 +17,13 @@ Deine Aufgabe: Werkzeug aufrufen, Gate prüfen, ehrlich berichten.
    als Dokument, damit die Person live folgen kann.
 3. **Kein Cache und keine Claude-API?** (Meldung „Keine Szene im Cache“): `python -m ref2ui prompt <bild>` ausgeben,
    die drei Durchgänge selbst ausführen (Bild ansehen, Szene nach Schema schreiben), Datei speichern,
+   Nutzt die UI mehrere Schriftarten (Serifen-Titel, kursive Reiter, kleine Zahlen), jedem Text eine `font_role` geben;
+   das Font-Matching wählt dann je Rolle eine Schrift (nach Glyphform, nicht nach Pixelfehler).
+   **Linien-Analyse zuerst:** `python -m ref2ui lines <bild> --out <ordner>` erzeugt `overview.png` und vergrösserte
+   Kacheln (`tile-x…-y….png`) mit Koordinatenraster (25/50 px, gelb beschriftet), dunkle Linien rot `d0…`,
+   helle blau `l0…`, dazu `lines.json`. Kacheln ansehen, bevor du die Szene schreibst: Zierlinien, Trennstriche,
+   Rahmen und gemalte Kanten bekommen `"line": "l5"` (oder eine Liste für unterbrochene Linien) statt geschätzter
+   Lage; die Box gibt dann nur die sichtbare Länge vor. Der Critic meldet gerade Linien ohne Baustein.
    `python -m ref2ui validate <szene>` und dann `run … --vision <szene>`. Boxen nur grob (±10 px) –
    alles Genaue misst das Werkzeug. Danach liegt die Szene im Cache: gleiche Eingabe = gleiche Ausgabe.
 4. **Gate prüfen:** Exit-Code 0 / `gate_passed: true` = fertig.
@@ -31,7 +38,8 @@ Deine Aufgabe: Werkzeug aufrufen, Gate prüfen, ehrlich berichten.
    importieren, Screenshot in Designgrösse, gegen `preview.png` vergleichen (`e2e/compare.js`-Methode).
 
 ## Was das Werkzeug tut (zur Erklärung, nicht nachbauen)
-normalize (Breite 1920) → vision (3 Durchgänge, Cache pro SHA-256) → measure (Kanten-Snap, Füllfarbe+Transparenz
+normalize (Breite 1920) → vision (3 Durchgänge, Cache pro SHA-256) → lines (Hesse-Rinnen/-Grate, Raster-Overlays,
+`line`-Verweise auflösen) → measure (Kanten-Snap, Füllfarbe+Transparenz
 gegen Hintergrund-Platte, Verläufe per Regression, Ausblenden, Eckradius per IoU, Ränder, Text-Tinte/Farbe/
 Verlauf senkrecht oder waagrecht/Kontur, Balken) → build (Komponenten-Bibliothek, Schema v2, ganzzahlige Offsets
 wie Roblox) → fit (Font-Matching, Overlay-Messung, Render-Diff-Schleife mit gleichzeitiger Störung, Ergebnis
@@ -59,3 +67,19 @@ Heatmap) → critic (feste Prüfliste) → report + Gate.
 - Gemalte Grafik bei fremden Bildern: Ersatzbilder im Stil, nicht 1:1. Mit eigener Grafik (`own_assets`) 1:1.
 - Video-/JPEG-Kompression im Referenzbild begrenzt die messbare Treue.
 - Responsive Verhalten lässt sich aus einem Bild nicht ablesen: Ergebnis ist für die Design-Auflösung exakt.
+  Der Export legt alles ausser dem Hintergrund in eine Bühne in Designgrösse, die per `UIScale` mitskaliert
+  (StyleQuery-Regeln `RefStage`, 5-%-Schritte). Auf Telefonen wird es entsprechend klein.
+- Gemalte Flächen (Reiter, Pinselstriche, Texturen) als `slot` mit `slot_kind: decor` beschreiben, nicht als
+  `panel`: sie bekommen ein eigenes Ersatzbild (Farbfeld + Korn) und Texte darauf werden gegen das Bild gemessen.
+
+## Ab 0.4.0
+- Vision-Hilfen (bei API-Zugang automatisch): Bild in der Grösse, die das Modell ohne Verkleinern sieht
+  (Opus 5.5: bis 2576 px Kante / 4784 Bild-Token, 1920x1080 bleibt unverändert), Mark-Grid als zweites Bild,
+  Werkzeug `zoom(x, y, w, h)` und Teilbereiche je oberster Gruppe (DCGen).
+- Mehrrunden-Korrektur: `python -m ref2ui refine <bild> <ausgabe> [--rounds 3]`; ohne API `--prompt` und die
+  Szene selbst korrigieren, dann `run <bild> --vision <szene>`. Eine Runde zählt nur, wenn die UI-Treue steigt.
+- Schriften: `ROBLOX_FONTS_DIR` = Ordner mit den Roblox-Schriften (families/*.json), sonst gelten Google Fonts.
+  font_hints darf je Rolle eine Liste von Familien sein. Marketplace-Serifen (Libre Baskerville, Lora, PT Serif,
+  Playfair Display) laufen über ihre Asset-ID.
+- report.md nennt Text- und Flächen-Treue getrennt; Befunde tragen eine Fehlerart (color, layout, alignment,
+  component, image, text).
