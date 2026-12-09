@@ -36,9 +36,12 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {}}},
     {"name": "rui_read", "description": "Ein Dokument als JSON lesen.",
      "inputSchema": {"type": "object", "properties": {"path": S}, "required": ["path"]}},
-    {"name": "rui_new", "description": "Neues Dokument in documents/ aus einer Vorlage (Standard 'blank', oder Pfad eines Beispiels) anlegen.",
+    {"name": "rui_new", "description": "Neues Dokument in documents/ aus einer Vorlage anlegen. Genre-Vorlagen: shop, hud, "
+                                       "daily-reward, settings (geprueft, mit Kurzbrief); blank; oder Pfad eines Beispiels. "
+                                       "style: Stilrichtung (rui_documents nennt sie unter styles), tauscht Farben, Schriften, Formen.",
      "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "description": "z. B. 'Inventory'"},
-                                                      "template": {"type": "string", "default": "blank"}},
+                                                      "template": {"type": "string", "default": "blank"},
+                                                      "style": {"type": "string", "description": "z. B. cartoon-simulator, scifi-clean, horror"}},
                      "required": ["name"]}},
     {"name": "rui_write", "description": "Ganzes Dokument schreiben und pruefen. Antwort enthaelt Fehler/Warnungen.",
      "inputSchema": {"type": "object", "properties": {"path": S, "document": {"type": "object"}}, "required": ["path", "document"]}},
@@ -223,7 +226,7 @@ class Session:
         if name == "rui_read":
             return core.read(a["path"]), []
         if name == "rui_new":
-            r = core.new(a["name"], a.get("template") or "blank")
+            r = core.new(a["name"], a.get("template") or "blank", None, a.get("style"))
             core.live(self.thread(a), r["path"], note=f"Neues Dokument {r['path']}")
             return r, []
         if name == "rui_write":

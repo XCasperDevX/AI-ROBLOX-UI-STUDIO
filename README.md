@@ -277,6 +277,14 @@ Farben, Schriften, Abstände und Themes eines Spiels stehen in einer Datei `desi
 
 Jeder Fund nennt Regel, Element und Vorschlag. Eine Regel lässt sich pro Spielprojekt mit Begründung abschalten (`rui.project.json` → `policy.disable`); der Bericht zeigt die Abschaltung und wie viele Funde sie verdeckt. Jede Regel nennt Quelle und Datum des letzten Abgleichs (`POLICY_RULES` in `schema/validate.py`). Das sind Hinweise, keine Rechtsprüfung.
 
+## Stilrichtungen, Genre-Vorlagen und Vergleichssatz (Ausbaustufe 13)
+
+- 7 Stilrichtungen als Design-Dateien in `ai/styles/` (cartoon-simulator, anime-rpg, scifi-clean, horror, fantasy-medieval, minimal-competitive, comic-action). Alle haben dieselben Token-Namen und dieselbe Klassen-Bibliothek (`.Panel`, `.Card`, `.ButtonPrimary`, `.Title`, `.Number`, `.SafeArea` …), darum passt jede Vorlage zu jedem Stil. Vorschau je Stil: `docs/images/styles/<stil>.png`.
+- 4 Genre-Vorlagen in `ai/templates/` (shop, hud, daily-reward, settings) mit Kurzbrief, Signalen, Gamepad-Start, Effekten und Touch-/Gamepad-Regeln; alle ohne Fehler und Warnungen.
+- Anlegen: `python ai/rui.py new Shop --template shop --style horror` (MCP `rui_new` mit `style`), Liste: `python ai/rui.py styles`.
+- Erzeugt werden beide Ordner aus `tools/build_styles.py` und `tools/build_templates.py` (nicht von Hand ändern; CI prüft mit `--check`, Vorschaubilder mit `build_styles.py --previews`).
+- Vergleichssatz: 20 feste Aufgaben in `ai/benchmark/tasks.json` (`python ai/rui.py benchmark tasks`). Eine KI löst sie in einen Ordner (`<id>.json`), `python ai/rui.py benchmark score <ordner> [--compare <anderer>]` misst Gültigkeit, Warnungen, Brief, Signale und Selbstkritik und schreibt `report.md`; Noten der Person aus `scores.json` (1–5) kommen dazu.
+
 ## Selbstkritik und Kurzbrief
 
 - `python ai/rui.py critique <dok>` (MCP `rui_critique`) rechnet nach, was sich berechnen lässt: verschiedene Schriftgrössen (mehr als 4) und Farben (mehr als 8), Werte ausserhalb des 4-px-Rasters, Geschwister-Kanten, die um 1 bis 3 px versetzt sind, Dichte pro Gerät und Grösse der wichtigsten Aktion im Verhältnis zu den anderen Knöpfen. Dazu kommt eine feste Prüfliste für das, was nur am Bild zu beurteilen ist.

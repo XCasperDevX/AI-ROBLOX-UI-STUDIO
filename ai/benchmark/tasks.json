@@ -1,0 +1,163 @@
+{
+  "version": 1,
+  "description": "Vergleichssatz (Ausbaustufe 13, Punkt 6): 20 feste Aufgaben. Jede Tool-Version baut alle (Dokument je Aufgabe <id>.json in einem Ordner), dann misst `python ai/rui.py benchmark score <ordner>`.",
+  "tasks": [
+    {
+      "id": "shop-sim",
+      "prompt": "Shop fuer einen Haustier-Simulator: sechs Eier mit Preis, Kaufen-Knopf, Guthaben oben rechts.",
+      "startTemplate": "shop",
+      "style": "cartoon-simulator",
+      "expectSignals": [
+        "PurchaseRequested"
+      ]
+    },
+    {
+      "id": "shop-horror",
+      "prompt": "Haendler in einem Horror-Spiel: Batterien, Medkits und Schluessel gegen Schrott tauschen.",
+      "startTemplate": "shop",
+      "style": "horror",
+      "expectSignals": [
+        "PurchaseRequested"
+      ]
+    },
+    {
+      "id": "shop-gamepass",
+      "prompt": "Gamepass-Shop mit drei Paessen in Robux, Vorteile als kurze Liste je Karte.",
+      "startTemplate": "shop",
+      "style": "minimal-competitive",
+      "expectSignals": [
+        "PurchaseRequested"
+      ]
+    },
+    {
+      "id": "hud-sim",
+      "prompt": "HUD fuer einen Klick-Simulator: Coins, Gems, Rebirths und ein grosser Klick-Knopf.",
+      "startTemplate": "hud",
+      "style": "cartoon-simulator",
+      "expectSignals": []
+    },
+    {
+      "id": "hud-shooter",
+      "prompt": "HUD fuer einen Shooter: Leben, Munition, Killfeed-Platz, Runde und Zeit.",
+      "startTemplate": "hud",
+      "style": "minimal-competitive",
+      "expectSignals": []
+    },
+    {
+      "id": "hud-rpg",
+      "prompt": "RPG-HUD: Leben, Mana, Level mit XP-Balken, Schnellleiste mit vier Faehigkeiten.",
+      "startTemplate": "hud",
+      "style": "anime-rpg",
+      "expectSignals": []
+    },
+    {
+      "id": "daily-sim",
+      "prompt": "Taegliche Belohnung fuer sieben Tage mit Serie, heute hervorgehoben.",
+      "startTemplate": "daily-reward",
+      "style": "cartoon-simulator",
+      "expectSignals": [
+        "ClaimRequested"
+      ]
+    },
+    {
+      "id": "daily-fantasy",
+      "prompt": "Login-Belohnung im Fantasy-Stil mit Truhe am siebten Tag.",
+      "startTemplate": "daily-reward",
+      "style": "fantasy-medieval",
+      "expectSignals": [
+        "ClaimRequested"
+      ]
+    },
+    {
+      "id": "settings-basic",
+      "prompt": "Einstellungen: Musik, Effekte, Kamera-Empfindlichkeit, Grafik niedrig/hoch.",
+      "startTemplate": "settings",
+      "style": "scifi-clean",
+      "expectSignals": [
+        "SettingsSaved"
+      ]
+    },
+    {
+      "id": "settings-access",
+      "prompt": "Einstellungen mit Barrierefreiheit: groessere Schrift, reduzierte Bewegung, Farbmodus.",
+      "startTemplate": "settings",
+      "style": "minimal-competitive",
+      "expectSignals": [
+        "SettingsSaved"
+      ]
+    },
+    {
+      "id": "inventory-grid",
+      "prompt": "Inventar mit Raster, Seltenheit je Karte, Detailspalte und Ausruesten-Knopf.",
+      "startTemplate": "shop",
+      "style": "anime-rpg",
+      "expectSignals": []
+    },
+    {
+      "id": "quest-log",
+      "prompt": "Quest-Log: aktive Quests mit Fortschritt, Belohnung und Annehmen/Abbrechen.",
+      "startTemplate": "settings",
+      "style": "fantasy-medieval",
+      "expectSignals": []
+    },
+    {
+      "id": "trade",
+      "prompt": "Handelsfenster: zwei Seiten mit je sechs Plaetzen, Bereit-Knopf und Bestaetigen.",
+      "startTemplate": "blank",
+      "style": "cartoon-simulator",
+      "expectSignals": []
+    },
+    {
+      "id": "leaderboard",
+      "prompt": "Bestenliste: Top 10 mit Rang, Name, Wert; eigener Platz unten fixiert.",
+      "startTemplate": "blank",
+      "style": "minimal-competitive",
+      "expectSignals": []
+    },
+    {
+      "id": "loading",
+      "prompt": "Ladebildschirm mit Spielname, Fortschrittsbalken und wechselnden Tipps.",
+      "startTemplate": "blank",
+      "style": "scifi-clean",
+      "expectSignals": []
+    },
+    {
+      "id": "pause",
+      "prompt": "Pausenmenue: Weiter, Einstellungen, Zurueck zur Lobby.",
+      "startTemplate": "blank",
+      "style": "horror",
+      "expectSignals": []
+    },
+    {
+      "id": "confirm",
+      "prompt": "Bestaetigungsdialog fuer einen Kauf: Bild, Preis, Kaufen und Abbrechen.",
+      "startTemplate": "blank",
+      "style": "cartoon-simulator",
+      "expectSignals": [
+        "Confirmed",
+        "Cancelled"
+      ]
+    },
+    {
+      "id": "rebirth",
+      "prompt": "Rebirth-Fenster: aktueller Multiplikator, naechster, Kosten, Rebirth-Knopf.",
+      "startTemplate": "blank",
+      "style": "cartoon-simulator",
+      "expectSignals": []
+    },
+    {
+      "id": "spin",
+      "prompt": "Gluecksrad-Fenster mit Chancen sichtbar (P1), Drehen-Knopf und Restversuchen.",
+      "startTemplate": "blank",
+      "style": "comic-action",
+      "expectSignals": []
+    },
+    {
+      "id": "team-select",
+      "prompt": "Teamwahl vor der Runde: zwei Teams mit Spielerzahl, Beitreten-Knoepfe.",
+      "startTemplate": "blank",
+      "style": "minimal-competitive",
+      "expectSignals": []
+    }
+  ]
+}
