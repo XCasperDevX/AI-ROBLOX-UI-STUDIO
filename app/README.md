@@ -1,4 +1,4 @@
-# app: AI Roblox UI Studio (Web-App, Version 0.1)
+# app: SwissUI-Studio (Web-App, Version 0.1)
 
 Editor im Stil von Lovable/v0 für Roblox-UIs. Die Vorschau ist kein HTML-Nachbau: sie zeichnet das Roblox UI Document mit dem Renderer aus `renderer/`, der gegen Roblox Studio vermessen ist.
 

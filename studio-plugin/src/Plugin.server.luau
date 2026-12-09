@@ -1,5 +1,5 @@
 --!strict
--- AI Roblox UI Studio – Studio-Plugin
+-- SwissUI-Studio – Studio-Plugin
 -- Holt Roblox UI Documents von der lokalen Web-App, baut sie als native Instances
 -- (ScreenGuis in StarterGui, StyleSheets in ReplicatedStorage), haelt sie live aktuell,
 -- folgt auf Wunsch der KI, die gerade arbeitet, und schreibt Aenderungen aus Studio
@@ -54,13 +54,13 @@ end
 
 -- ---------------------------------------------------------------- UI
 
-local toolbar = plugin:CreateToolbar("AI Roblox UI Studio")
+local toolbar = plugin:CreateToolbar("SwissUI-Studio")
 local button = toolbar:CreateButton("RUI", "Roblox UI Documents importieren, live halten und zurueckschreiben", "rbxasset://textures/ui/GuiImagePlaceholder.png", "UI Studio")
 button.ClickableWhenViewportHidden = true
 
 local widget = plugin:CreateDockWidgetPluginGui("AIRobloxUIStudio", DockWidgetPluginGuiInfo.new(
 	Enum.InitialDockState.Right, false, false, 340, 560, 280, 380))
-widget.Title = "AI Roblox UI Studio"
+widget.Title = "SwissUI-Studio"
 widget.Name = "AIRobloxUIStudio"
 button:SetActive(widget.Enabled)
 button.Click:Connect(function() widget.Enabled = not widget.Enabled end)
@@ -114,7 +114,7 @@ end
 
 -- Kopf
 local head = row(22)
-label(head, "AI Roblox UI Studio", { Font = Enum.Font.SourceSansBold, TextSize = 17, Size = UDim2.new(0.55, 0, 1, 0) })
+label(head, "SwissUI-Studio", { Font = Enum.Font.SourceSansBold, TextSize = 17, Size = UDim2.new(0.55, 0, 1, 0) })
 local status = label(head, "…", { Size = UDim2.new(0.45, 0, 1, 0), Position = UDim2.fromScale(0.55, 0), TextXAlignment = Enum.TextXAlignment.Right })
 
 -- Server-Adresse

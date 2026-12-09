@@ -60,7 +60,7 @@ def write_chunks(entries, root_expr, title, root_setup=""):
     out = []
     for i, ch in enumerate(chunks, 1):
         head = (f"-- {title}, Teil {i}/{len(chunks)}. Nur in einer Testplace ausfuehren (Befehlsleiste oder MCP execute_luau).\n"
-                f"-- Teile in Reihenfolge ausfuehren. Erzeugt von ai-roblox-ui-studio.\n")
+                f"-- Teile in Reihenfolge ausfuehren. Erzeugt von swissui-studio.\n")
         text = head + root_setup + f"local root = {root_expr}\nlocal count = 0\n" + PUT_FN + "\n" + "\n".join(ch) + "\n"
         text += f'return string.format("{title} Teil {i}/{len(chunks)}: %d Instances", count)\n'
         out.append(text)

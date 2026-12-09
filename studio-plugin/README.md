@@ -14,7 +14,7 @@ Die Web-App muss laufen (`start.cmd` bzw. `./start.sh`). Beim ersten Kontakt fra
 
 ## Bedienung
 
-Toolbar „AI Roblox UI Studio“ → **RUI** öffnet das Fenster.
+Toolbar „SwissUI-Studio“ → **RUI** öffnet das Fenster.
 
 | Element | Was passiert |
 |---|---|
@@ -28,7 +28,7 @@ Toolbar „AI Roblox UI Studio“ → **RUI** öffnet das Fenster.
 
 ## KI steuert Studio (MCP)
 
-Jede KI mit dem MCP-Server `roblox-ui-studio` hat das Werkzeug `rui_studio` (ohne MCP: `python ai/rui.py studio <aktion>`):
+Jede KI mit dem MCP-Server `swissui-studio` hat das Werkzeug `rui_studio` (ohne MCP: `python ai/rui.py studio <aktion>`):
 
 | Aktion | Wirkung |
 |---|---|

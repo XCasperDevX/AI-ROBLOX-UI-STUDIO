@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MCP-Server fuer AI Roblox UI Studio: jede KI mit MCP-Unterstuetzung kann damit Roblox-UIs bauen.
+"""MCP-Server fuer SwissUI-Studio: jede KI mit MCP-Unterstuetzung kann damit Roblox-UIs bauen.
 
 Ohne Zusatzpakete (nur Python 3.10+ und die requirements.txt des Repos).
 
@@ -17,11 +17,11 @@ import traceback
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rui_core as core  # noqa: E402
 
-SERVER = {"name": "roblox-ui-studio", "version": "0.1.0"}
+SERVER = {"name": "swissui-studio", "version": "0.1.0"}
 PROTOCOLS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"]
 
 INSTRUCTIONS = (
-    "AI Roblox UI Studio: baut native Roblox-UIs als 'Roblox UI Document' (JSON). "
+    "SwissUI-Studio: baut native Roblox-UIs als 'Roblox UI Document' (JSON). "
     "Fester Ablauf: 1) rui_guide einmal lesen. 2) rui_documents, dann rui_new (Vorlage) oder bestehendes Dokument lesen. "
     "3) rui_live melden, damit die Person in der Web-App zusieht. 4) Aendern mit rui_patch (klein) oder rui_write (ganz); "
     "beide pruefen automatisch. Fehler beheben, bis ok=true. 5) rui_render fuer desktop und phone, Bilder ansehen und verbessern. "
@@ -63,8 +63,11 @@ TOOLS = [
      "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "description": "z. B. UIListLayout, FillDirection"},
                                                       "filter": {"type": "string", "description": "nur Properties, die das enthalten"}},
                      "required": ["name"]}},
-    {"name": "rui_export", "description": "Export: 'react-luau' (ModuleScripts, jsdotlua/react) oder 'instances' (Luau-Script, das in Studio native Instances anlegt). Nur wenn die Person es will.",
-     "inputSchema": {"type": "object", "properties": {"path": S, "format": {"type": "string", "enum": ["react-luau", "instances"]}},
+    {"name": "rui_export", "description": "Export: 'react-luau' (ModuleScripts, jsdotlua/react) oder 'instances' (Luau-Script, das in Studio native Instances anlegt). Nur wenn die Person es will. "
+                                          "into = Pfad eines freigegebenen Spielprojekts (rui.project.json): schreibt direkt in dessen exportDir, nur geaenderte Dateien.",
+     "inputSchema": {"type": "object", "properties": {"path": S, "format": {"type": "string", "enum": ["react-luau", "instances"]},
+                                                      "into": {"type": "string", "description": "Spielprojekt (von der Person mit 'rui project add' freigegeben)"},
+                                                      "debugIds": {"type": "boolean"}},
                      "required": ["path", "format"]}},
     {"name": "rui_studio", "description": "Roblox Studio ueber das Studio-Plugin steuern. action: status (verbunden? Place? freigegeben?), "
                                           "import (Dokument als native Instances in Studio, bleibt per Live-Sync aktuell), push (Aenderungen der Person "
@@ -80,7 +83,76 @@ TOOLS = [
          "path": S, "focus": {"type": "string", "description": "id des Elements, das du gerade bearbeitest"},
          "note": {"type": "string", "description": "kurz, in der Sprache der Person"},
          "done": {"type": "boolean"}, "thread": {"type": "string", "description": "optional, Standard: Name deiner KI"}}}},
+    {"name": "rui_image", "description": "Grafik (Icon, Rahmen, Hintergrund, Glow) auf dem eigenen Bild-Server erzeugen "
+                                         "und als assets/raw/<name>.png speichern. Danach assets/tools/postprocess.py. "
+                                         "Braucht SWISSUI_IMAGE_URL und SWISSUI_IMAGE_TOKEN (image-server/README.md).",
+     "inputSchema": {"type": "object", "properties": {
+         "name": {"type": "string", "description": "Dateiname ohne Endung, z. B. icon-shop"},
+         "prompt": {"type": "string", "description": "englisch, Motiv und Stil; fuer freigestellte Grafiken 'plain flat light grey background'"},
+         "width": {"type": "integer", "default": 1024}, "height": {"type": "integer", "default": 1024},
+         "model": {"type": "string", "enum": ["klein", "zimage", "sdxl"], "default": "klein",
+                   "description": "klein: kann Stilvorlagen nutzen (empfohlen). zimage: reine Textbeschreibung."},
+         "style_refs": {"type": "array", "items": {"type": "string"}, "maxItems": 4,
+                        "description": "Namen vorhandener Bilder in assets/raw (ohne .png) als Stilvorlage, z. B. ['icon-atk','icon-feed']. "
+                                       "Prompt dann: 'Create a new icon in exactly the same art style as the reference images ... Subject: ...'"},
+         "remove_bg": {"type": "boolean", "default": True, "description": "Hintergrund entfernen (fuer Icons, Rahmen)"},
+         "overwrite": {"type": "boolean", "default": False, "description": "vorhandenes Bild gleichen Namens ersetzen"},
+         "seed": {"type": "integer"}},
+         "required": ["name", "prompt"]}},
 ]
+
+
+def image(a):
+    """Bild beim Bild-Server (image-server/server.py) bestellen und unter assets/raw/ ablegen."""
+    import re
+    import urllib.error
+    import urllib.request
+    url, token = os.environ.get("SWISSUI_IMAGE_URL"), os.environ.get("SWISSUI_IMAGE_TOKEN")
+    if not url or not token:
+        raise core.RuiError("SWISSUI_IMAGE_URL und SWISSUI_IMAGE_TOKEN sind nicht gesetzt (image-server/README.md)")
+    name = a["name"]
+    if not re.fullmatch(r"[A-Za-z0-9_@.-]{1,80}", name) or ".." in name:
+        raise core.RuiError("name: nur Buchstaben, Ziffern, - _ @ .")
+    import base64
+    raw = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets", "raw")
+    body = {"prompt": a["prompt"], "model": a.get("model") or "klein", "width": int(a.get("width") or 1024),
+            "height": int(a.get("height") or 1024), "remove_bg": a.get("remove_bg", True)}
+    if a.get("seed") is not None:
+        body["seed"] = int(a["seed"])
+    out = os.path.join(raw, name + ".png")
+    if os.path.exists(out) and not a.get("overwrite"):
+        raise core.RuiError(f"assets/raw/{name}.png gibt es schon. Anderen Namen waehlen oder overwrite=true.")
+    refs = a.get("style_refs") or []
+    if refs:
+        if body["model"] != "klein":
+            raise core.RuiError("style_refs gehen nur mit model 'klein'")
+        body["reference"] = []
+        for r in refs[:4]:
+            if not re.fullmatch(r"[A-Za-z0-9_@.-]{1,80}", r) or ".." in r:
+                raise core.RuiError(f"style_refs: ungueltiger Name {r}")
+            p = os.path.join(raw, r + ".png")
+            if not os.path.exists(p):
+                raise core.RuiError(f"style_refs: assets/raw/{r}.png fehlt")
+            with open(p, "rb") as f:
+                body["reference"].append(base64.b64encode(f.read()).decode())
+    req = urllib.request.Request(url.rstrip("/") + "/generate", data=json.dumps(body).encode(),
+                                 headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=900) as resp:
+            png, seed, secs = resp.read(), resp.headers.get("X-Seed"), resp.headers.get("X-Seconds")
+    except urllib.error.HTTPError as e:
+        raise core.RuiError(f"Bild-Server {e.code}: {e.read().decode(errors='replace')[:300]}")
+    except urllib.error.URLError as e:
+        raise core.RuiError(f"Bild-Server nicht erreichbar: {e.reason}")
+    os.makedirs(raw, exist_ok=True)
+    with open(out, "wb") as f:
+        f.write(png)
+    with open(os.path.join(raw, name + ".json"), "w", encoding="utf-8") as f:
+        meta = {k: v for k, v in body.items() if k != "reference"}
+        json.dump({"backend": "local", **meta, "style_refs": refs, "seed": seed}, f, indent=2)
+    return ({"path": os.path.relpath(out).replace("\\", "/"), "seed": seed, "seconds": secs,
+             "next": "python assets/tools/postprocess.py --only " + name},
+            [{"type": "image", "data": base64.b64encode(png).decode(), "mimeType": "image/png"}])
 
 
 CLIENT_NAMES = {"claude-code": "Claude Code", "claude-ai": "Claude", "cursor": "Cursor", "cursor-vscode": "Cursor",
@@ -128,7 +200,8 @@ class Session:
         if name == "rui_lookup":
             return core.lookup(a["name"], a.get("filter")), []
         if name == "rui_export":
-            return core.export(a["path"], a.get("format") or "react-luau"), []
+            return core.export(a["path"], a.get("format") or "react-luau", into=a.get("into"),
+                               debug_ids=a.get("debugIds")), []
         if name == "rui_studio":
             r = core.studio(a["action"], a.get("path"), a.get("target"))
             if a["action"] == "import":
@@ -136,6 +209,8 @@ class Session:
             return r, []
         if name == "rui_live":
             return core.live(self.thread(a), a.get("path"), a.get("focus"), a.get("note"), bool(a.get("done"))), []
+        if name == "rui_image":
+            return image(a)
         raise core.RuiError(f"Unbekanntes Tool {name}")
 
     def handle(self, msg):

@@ -21,12 +21,16 @@ Regeln
   W2  Groessen-StyleQuery misst ein Element, dessen Groesse eine andere @Query-Regel aendert (Kopplung)
   W3  Textkontrast im Basiszustand pro Theme unter WCAG (4.5:1, grosse Schrift 3.0:1); Text mit Kontur wird gegen die Konturfarbe gemessen
   W4  UIScale skaliert nicht um die Mitte (AnchorPoint) oder Element haengt direkt in einem Layout
+  V11 Vertrag: fireSignal nennt ein nicht deklariertes Signal (signals), Nutzdaten passen nicht zu den Feldern,
+      oder required an einer nicht externen Variable
   V10 Interaktives Element in einer gemessenen CoreGui-Sperrzone (Profil safe-areas/*.json, pro Testbildschirm)
   W5  dasselbe fuer Zonen mit vorlaeufigem Mass (status: assumed)
   W6  Overlay-ScreenGui liegt nicht unter interaktiven ScreenGuis oder hat nicht ScreenInsets None
   W7  Layout sortiert nach Name (SortOrder Standard), aber Geschwister heissen gleich oder werden per repeat wiederholt
   W8  StyleSheet mit Regeln ist weder per styleLink noch per Derive erreichbar (Regeln wirken nie)
   W9  Geschwister unter einem Layout (SortOrder LayoutOrder) mit gleicher LayoutOrder: Reihenfolge in Roblox nicht festgelegt
+  W11 fireSignal ohne Abschnitt signals: Vertrag zum Spiel ist untypisiert (Uebergangsregel)
+  W10 Geschwister ohne Layout ueberlappen sich mit gleichem ZIndex, eines deckt: Stapelung haengt nur an der Reihenfolge im Baum
 """
 import json
 import os
@@ -453,6 +457,8 @@ def semantic(ctx):
                 if resolve_token(scope, t) is None:
                     ctx.err("V9", f"Sheet '{s['id']}': Token '{t}' nicht aufloesbar" + (f" mit Theme '{theme}'" if theme else ""))
 
+    contract_checks(ctx)
+
     # V4, V8, W1 Regeln
     query_names = {n["name"] for n in ctx.nodes.values() if n["className"] == "StyleQuery"}
     active = linked_sheets(ctx)
@@ -526,11 +532,51 @@ def semantic(ctx):
             ctx.warn("W8", f"StyleSheet '{s['id']}' hat Regeln, ist aber nicht verlinkt (styleLink fehlt?): keine Regel wirkt")
     rule_list = [(s, r, rule_complex.get(r["id"], [])) for s, r, _ in all_rules if s["id"] in active]
     design_checks(ctx, rule_list, themes)
+    stacking_checks(ctx, rule_list, themes[0])
     if ctx.profile:
         safe_area_checks(ctx, rule_list, themes[0])
     # doppelte Meldungen entfernen, Reihenfolge behalten
     ctx.errors = list(dict.fromkeys(ctx.errors))
     ctx.warnings = list(dict.fromkeys(ctx.warnings))
+
+
+# ---------------------------------------------------------------- Vertrag UI <-> Spiel (V11, W11)
+PY_TYPES = {"boolean": bool, "number": (int, float), "string": str, "Content": str}
+
+
+def contract_checks(ctx):
+    doc = ctx.doc
+    variables = doc.get("state", {}).get("variables", {})
+    for name, v in variables.items():
+        if v.get("required") and v.get("source", "local") != "external":
+            ctx.err("V11", f"Variable {name}: required gilt nur fuer source external")
+    fires = [a for a in doc.get("actions", []) if a.get("kind") == "fireSignal"]
+    if "signals" not in doc:
+        if fires:
+            ctx.warn("W11", f"{len(fires)} fireSignal-Aktion(en), aber kein Abschnitt signals: Nutzdaten sind untypisiert. "
+                            f"Signale deklarieren: {', '.join(sorted({a['signal'] for a in fires}))}")
+        return
+    declared = doc["signals"]
+    for a in fires:
+        sig = declared.get(a["signal"])
+        if sig is None:
+            ctx.err("V11", f"Action {a['id']}: Signal {a['signal']} ist nicht in signals deklariert")
+            continue
+        fields = sig.get("fields", {})
+        payload = a.get("payload") or {}
+        for k in sorted(set(fields) - set(payload)):
+            ctx.err("V11", f"Action {a['id']}: Feld {k} von {a['signal']} fehlt in den Nutzdaten")
+        for k in sorted(set(payload) - set(fields)):
+            ctx.err("V11", f"Action {a['id']}: Feld {k} ist bei {a['signal']} nicht deklariert")
+        for k in sorted(set(payload) & set(fields)):
+            pv, t = payload[k], fields[k]
+            if isinstance(pv, dict):
+                continue  # $state-Bindungen: Typ haengt am State, wird beim Export typisiert
+            want = PY_TYPES.get(t)
+            if want and (not isinstance(pv, want) or (t == "number" and isinstance(pv, bool))):
+                ctx.err("V11", f"Action {a['id']}: Feld {k} von {a['signal']} ist {t}, Wert {json.dumps(pv)[:40]} passt nicht")
+    for name in sorted(set(declared) - {a["signal"] for a in fires}):
+        ctx.warn("W11", f"Signal {name} ist deklariert, aber keine fireSignal-Aktion loest es aus")
 
 
 # ---------------------------------------------------------------- Design-Warnungen (W2-W4)
@@ -944,6 +990,63 @@ def safe_area_checks(ctx, rule_list, theme):
                 ctx.warn("W6", f"Overlay {sg['id']} (DisplayOrder {order(sg)}) liegt nicht unter {other['id']} (DisplayOrder {order(other)}) und kann dessen Buttons verdecken")
         if enum_val(sg.get("properties", {}).get("ScreenInsets"), "CoreUISafeInsets") != "None":
             ctx.warn("W6", f"Overlay {sg['id']} hat nicht ScreenInsets None und reicht damit nicht hinter die TopBar")
+
+
+# ---------------------------------------------------------------- Stapelreihenfolge (W10)
+DEFAULT_VIEWPORT = {"id": "desktop-1080", "size": [1920, 1080], "input": "KeyboardAndMouse", "topInset": 58}
+IMAGE_CLASSES = {"ImageLabel", "ImageButton"}
+
+
+def num(v, default):
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else default
+
+
+def covers(ctx, st, cls):
+    """Deckt das Element seine Flaeche (sichtbarer Hintergrund oder Bild)?"""
+    if num(st.get("BackgroundTransparency"), 0) < 0.5:
+        return True
+    if cls in IMAGE_CLASSES and st.get("Image") and num(st.get("ImageTransparency"), 0) < 0.5:
+        return True
+    return False
+
+
+def stacking_checks(ctx, rule_list, theme):
+    """W10 (Issue #7): Geschwister ohne Layout, die sich ueberlappen und denselben ZIndex haben, stapelt Roblox
+    nach der Reihenfolge im Baum. Deckt eines davon die Flaeche, haengt das Bild an dieser Reihenfolge.
+    Gemessen mit der Layout-Naeherung auf einem Desktop-Bildschirm."""
+    vp = (ctx.profile or {}).get("viewports", [DEFAULT_VIEWPORT])[0]
+    ctx.active_queries = set()
+    lay = Layout(ctx, rule_list, theme, vp)
+    for sg in ctx.screens:
+        lay.screen(sg)
+    ctx.active_queries = None
+    by_parent = {}
+    for n, r, clip in lay.rects:
+        p = ctx.parent.get(n["id"])
+        if p is None or any(c["className"] in LAYOUTS for c in p.get("children", [])):
+            continue
+        by_parent.setdefault(p["id"], []).append((n, r))
+    for pid, items in by_parent.items():
+        info = []
+        for n, r in items:
+            st = styled(ctx, n, rule_list, theme)
+            info.append((n, r, num(st.get("ZIndex"), 1), covers(ctx, st, n["className"])))
+        # Gefaehrlich ist ein deckendes frueheres Geschwister, das ein spaeteres (fast) ganz enthaelt:
+        # dreht sich die Reihenfolge, verschwindet das spaetere dahinter (Backdrop ueber Inhalt).
+        for i, (a, ra, za, ca) in enumerate(info):
+            if not ca:
+                continue
+            hidden = []
+            for b, rb, zb, _ in info[i + 1:]:
+                if b["id"] == a["id"] or zb != za or b["id"] in hidden:
+                    continue
+                hit = intersect(ra, rb)
+                if hit and rb[2] * rb[3] > 0 and hit[2] * hit[3] >= 0.9 * rb[2] * rb[3]:
+                    hidden.append(b["id"])
+            if hidden:
+                shown = ", ".join(hidden[:4]) + (f" und {len(hidden) - 4} weitere" if len(hidden) > 4 else "")
+                ctx.warn("W10", f"{pid}: {a['id']} deckt {shown} bei gleichem ZIndex {za:g}; dass {a['id']} darunter liegt, "
+                                f"haengt nur an der Reihenfolge im Baum. Eigenen ZIndex per Regel setzen, z. B. ZIndex 0 fuer {a['id']}.")
 
 
 def default_profile():

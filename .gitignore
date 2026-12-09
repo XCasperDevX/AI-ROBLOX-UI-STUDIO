@@ -20,3 +20,12 @@ ref2ui-out/
 studio-plugin/build/
 # Befehle KI -> Studio-Plugin (rui_studio)
 .rui-studio/
+
+# Lokale Schlüssel (OpenAI usw.), nie einchecken
+.env
+.env.local
+.env.*.local
+# Zwischenbilder der Bild-API
+*.gen.png
+# Token des lokalen Bild-Servers
+image-server/token.txt

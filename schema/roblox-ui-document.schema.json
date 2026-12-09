@@ -53,6 +53,16 @@
     "state": {
       "$ref": "#/$defs/StateModel"
     },
+    "signals": {
+      "description": "Signale, die die UI dem Spiel meldet (fireSignal), mit typisierten Nutzdaten. Fehlt der Abschnitt, gilt das alte Verhalten und der Validator warnt (W11).",
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/Identifier"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/SignalShape"
+      }
+    },
     "actions": {
       "type": "array",
       "items": {
@@ -1333,6 +1343,10 @@
               },
               "mock": {
                 "description": "Beispieldaten fuer Preview und Pixel-Diff."
+              },
+              "required": {
+                "type": "boolean",
+                "description": "Nur fuer source external: das Spiel muss den Wert liefern. Im Export ohne '?', mount warnt einmal, wenn er fehlt."
               }
             }
           }
@@ -1762,6 +1776,31 @@
             "minAxisMin": {
               "type": "number"
             }
+          }
+        }
+      }
+    },
+    "SignalShape": {
+      "description": "Vertrag eines Signals an den Spielcode: Felder der Nutzdaten mit Typ (dieselben Typnamen wie itemShape).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "description": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "#/$defs/Identifier"
+          },
+          "additionalProperties": {
+            "enum": [
+              "boolean",
+              "number",
+              "string",
+              "Content",
+              "Color3"
+            ]
           }
         }
       }

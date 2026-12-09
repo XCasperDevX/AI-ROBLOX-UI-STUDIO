@@ -302,7 +302,7 @@ def build_doc(scene, meas, params, slots, font, mode="export", plate_preview=Non
         "$schema": "../roblox-ui-document.schema.json",
         "schemaVersion": 2, "target": "roblox",
         "meta": {"name": name, "description": "Automatisch aus einem Referenzbild erzeugt (ref2ui).",
-                 "generator": f"ai-roblox-ui-studio/ref2ui-{config.VERSION}",
+                 "generator": f"swissui-studio/ref2ui-{config.VERSION}",
                  "designViewport": {"$type": "Vector2", "value": [W, H]}},
         "stylesheets": [], "assets": assets, "root": root,
     }
