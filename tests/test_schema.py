@@ -79,3 +79,35 @@ def test_undeclared_beta_feature_is_v5_error(tmp_path):
         doc["features"] = []
     code, out = _mutated(tmp_path, m)
     assert code == 1 and "V5 " in out, out
+
+
+def _inventory_with(tmp_path, mutate=None):
+    doc = copy.deepcopy(load(ROOT / "schema" / "examples" / "inventory-ui.json"))
+    if mutate:
+        mutate(doc)
+    p = tmp_path / "inv.json"
+    p.write_text(json.dumps(doc), encoding="utf-8")
+    return run_validator(p)
+
+
+def test_w10_backdrop_covering_content(tmp_path):
+    """Issue #7/#9: deckender Backdrop und Inhalt ohne Layout mit gleichem ZIndex -> W10."""
+    code, out = _inventory_with(tmp_path)
+    assert code == 0, out
+    assert "W10 inventory-gui: backdrop deckt safe" in out, out
+
+
+def test_w10_gone_with_explicit_zindex(tmp_path):
+    def m(doc):
+        for s in doc["stylesheets"]:
+            for r in s.get("rules", []):
+                if r["id"] in ("r-backdrop", "r-glow"):
+                    r["properties"]["ZIndex"] = 0
+    code, out = _inventory_with(tmp_path, m)
+    assert code == 0, out
+    assert "backdrop deckt" not in out and "glow deckt" not in out, out
+
+
+def test_w10_not_for_layout_children(tmp_path):
+    code, out = _mutated(tmp_path, lambda d: None)
+    assert "W10" not in out, out

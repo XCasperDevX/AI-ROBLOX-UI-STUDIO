@@ -103,21 +103,24 @@ local function App(props: Props)
 	end, { shopOpen })
 
 	return e(React.Fragment, nil, {
-		ShopBackdrop = e("ScreenGui", {
+		e("ScreenGui", {
+			key = "ShopBackdrop",
 			DisplayOrder = 0,
 			Enabled = shopOpen,
 			ResetOnSpawn = false,
 			RootLocalizationTable = props.localization,
 			ScreenInsets = Enum.ScreenInsets.None,
 		}, {
-			StyleLink = e("StyleLink", { StyleSheet = props.styles.sheets["design"] }),
-			Scrim = e("Frame", {
+			e("StyleLink", { key = "StyleLink", StyleSheet = props.styles.sheets["design"] }),
+			e("Frame", {
+				key = "Scrim",
 				Active = true,
 				Size = UDim2.new(1, 0, 1, 0),
 				[React.Tag] = "Scrim",
 			}),
 		}),
-		ShopUI = e("ScreenGui", {
+		e("ScreenGui", {
+			key = "ShopUI",
 			DisplayOrder = 1,
 			Enabled = shopOpen,
 			ResetOnSpawn = false,
@@ -125,47 +128,57 @@ local function App(props: Props)
 			ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets,
 			ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 		}, {
-			StyleLink = e("StyleLink", { StyleSheet = props.styles.sheets["design"] }),
-			Compact = e("StyleQuery", {
+			e("StyleLink", { key = "StyleLink", StyleSheet = props.styles.sheets["design"] }),
+			e("StyleQuery", {
+				key = "Compact",
 				ref = initQCompact,
 			}),
-			ShopContainer = e("Frame", {
+			e("Frame", {
+				key = "ShopContainer",
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.new(0.5, 0, 0.5, 0),
 				[React.Tag] = "Panel Shop",
 			}, {
-				Touch = e("StyleQuery", {
+				e("StyleQuery", {
+					key = "Touch",
 					ref = initQTouch,
 				}),
-				OpenScale = e("UIScale", {
+				e("UIScale", {
+					key = "OpenScale",
 					ref = refShopScale,
 				}),
-				SizeLimit = e("UISizeConstraint", {
+				e("UISizeConstraint", {
+					key = "SizeLimit",
 					MaxSize = Vector2.new(1100, 800),
 				}),
-				Layout = e("UIListLayout", {
+				e("UIListLayout", {
+					key = "Layout",
 					FillDirection = Enum.FillDirection.Vertical,
 					SortOrder = Enum.SortOrder.LayoutOrder,
 				}),
-				Header = e("Frame", {
+				e("Frame", {
+					key = "Header",
 					BackgroundTransparency = 1,
 					LayoutOrder = 1,
 					Size = UDim2.new(1, 0, 0, 48),
 				}, {
-					Title = e("TextLabel", {
+					e("TextLabel", {
+						key = "Title",
 						Size = UDim2.new(0.5, 0, 1, 0),
 						Text = "Shop",
 						TextXAlignment = Enum.TextXAlignment.Left,
 						[React.Tag] = "Heading",
 					}),
-					CoinBalance = e("TextLabel", {
+					e("TextLabel", {
+						key = "CoinBalance",
 						Position = UDim2.new(0.62, 0, 0, 0),
 						Size = UDim2.new(0.3, 0, 1, 0),
 						Text = Runtime.format("{value} Coins", coins),
 						TextXAlignment = Enum.TextXAlignment.Right,
 						[React.Tag] = "Heading",
 					}),
-					CloseButton = e("ImageButton", {
+					e("ImageButton", {
+						key = "CloseButton",
 						AnchorPoint = Vector2.new(1, 0),
 						BackgroundTransparency = 1,
 						Image = Assets["icon-close"],
@@ -179,62 +192,73 @@ local function App(props: Props)
 						end,
 					}),
 				}),
-				ItemScroller = e("ScrollingFrame", {
+				e("ScrollingFrame", {
+					key = "ItemScroller",
 					AutomaticCanvasSize = Enum.AutomaticSize.Y,
 					BackgroundTransparency = 1,
 					CanvasSize = UDim2.new(0, 0, 0, 0),
 					LayoutOrder = 2,
 					ScrollBarThickness = 6,
 				}, {
-					ItemGrid = e("Frame", {
+					e("Frame", {
+						key = "ItemGrid",
 						AutomaticSize = Enum.AutomaticSize.Y,
 						BackgroundTransparency = 1,
 						Size = UDim2.new(1, 0, 0, 0),
 						[React.Tag] = "ItemGrid",
-					}, Runtime.children({
-						UIGridLayout = e("UIGridLayout", {
-							SortOrder = Enum.SortOrder.LayoutOrder,
-						}),
-					}, Runtime.list(items, function(item: Item, index: number)
-						return "ItemCard_" .. tostring(item.id),
-						e("TextButton", {
-							AutoButtonColor = false,
-							LayoutOrder = index,
-							Name = "ItemCard",
-							Text = "",
-							[React.Tag] = "ItemCard",
-							[React.Event.Activated] = function()
-								setSelectedItem(item.id)
-							end,
-						}, {
-							Icon = e("ImageLabel", {
-								AnchorPoint = Vector2.new(0.5, 0),
-								BackgroundTransparency = 1,
-								Image = item.icon,
-								Position = UDim2.new(0.5, 0, 0.08, 0),
-								ScaleType = Enum.ScaleType.Fit,
-								Size = UDim2.new(0.7, 0, 0.6, 0),
+					}, Runtime.children(
+						{
+							e("UIGridLayout", {
+								key = "UIGridLayout",
+								SortOrder = Enum.SortOrder.LayoutOrder,
 							}),
-							Price = e("TextLabel", {
-								Position = UDim2.new(0, 0, 1, -36),
-								Size = UDim2.new(1, 0, 0, 28),
-								Text = tostring(item.price),
-								[React.Tag] = "Price",
+						},
+						Runtime.list(items, function(item: Item, index: number)
+							return e("TextButton", {
+								key = "ItemCard_" .. tostring(item.id),
+								AutoButtonColor = false,
+								LayoutOrder = index,
+								Name = "ItemCard",
+								Text = "",
+								[React.Tag] = "ItemCard",
+								[React.Event.Activated] = function()
+									setSelectedItem(item.id)
+								end,
 							}, {
-								TextLimit = e("UITextSizeConstraint", {
-									MaxTextSize = 24,
-									MinTextSize = 14,
+								e("ImageLabel", {
+									key = "Icon",
+									AnchorPoint = Vector2.new(0.5, 0),
+									BackgroundTransparency = 1,
+									Image = item.icon,
+									Position = UDim2.new(0.5, 0, 0.08, 0),
+									ScaleType = Enum.ScaleType.Fit,
+									Size = UDim2.new(0.7, 0, 0.6, 0),
 								}),
-							}),
-						})
-					end))),
+								e("TextLabel", {
+									key = "Price",
+									Position = UDim2.new(0, 0, 1, -36),
+									Size = UDim2.new(1, 0, 0, 28),
+									Text = tostring(item.price),
+									[React.Tag] = "Price",
+								}, {
+									e("UITextSizeConstraint", {
+										key = "TextLimit",
+										MaxTextSize = 24,
+										MinTextSize = 14,
+									}),
+								}),
+							})
+						end)
+					)),
 				}),
-				BuyHolder = e("Frame", {
+				e("Frame", {
+					key = "BuyHolder",
 					BackgroundTransparency = 1,
 					LayoutOrder = 3,
 					[React.Tag] = "BuyHolder",
 				}, {
-					BuyButton = e("TextButton", {
+					e("TextButton", {
+						key = "BuyButton",
 						AnchorPoint = Vector2.new(0.5, 0.5),
 						Position = UDim2.new(0.5, 0, 0.5, 0),
 						Size = UDim2.new(1, 0, 1, 0),
@@ -246,14 +270,17 @@ local function App(props: Props)
 							end
 						end,
 					}, {
-						Glow = e("UIStroke", {
+						e("UIStroke", {
+							key = "Glow",
 							ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 						}, {
-							Shine = e("UIGradient", {
+							e("UIGradient", {
+								key = "Shine",
 								Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromHex("#22C55E")), ColorSequenceKeypoint.new(0.5, Color3.fromHex("#FFFFFF")), ColorSequenceKeypoint.new(1, Color3.fromHex("#22C55E")) }),
 							}),
 						}),
-						Sparkles = e("ParticleEmitter2D", {
+						e("ParticleEmitter2D", {
+							key = "Sparkles",
 							Lifetime = NumberRange.new(0.4, 0.8),
 							Rate = 12,
 							TextureContent = Runtime.content(Assets["spark"]),

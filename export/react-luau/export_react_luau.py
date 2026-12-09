@@ -911,7 +911,7 @@ class Exporter:
 
     def gen_element(self, c, node, scope, keyinfo, trailing=","):
         key, explicit_name = keyinfo
-        self.gen_host(c, node, scope, key, explicit_name, trailing)
+        self.gen_host(c, node, scope, lstr(key), explicit_name, trailing)
 
     def gen_repeat(self, c, node, scope, lead):
         r = node["repeat"]
@@ -929,11 +929,15 @@ class Exporter:
         inner["$suffix"] = f"{scope['$suffix']} .. {part}" if "$suffix" in scope else part
         c.line(f"{lead}Runtime.list({self.var_local[r['$state']]}, function({item_var}: {self.item_types.get(r['$state'], 'any')}, {idx_var}: number)")
         c.indent()
-        c.line(f"return {lstr(node['name'] + '_')} .. tostring({keyexpr}),")
-        self.gen_host(c, node, inner, None, True, "", item=(keyexpr, idx_var))
+        key_expr = f"{lstr(node['name'] + '_')} .. tostring({keyexpr})"
+        self.gen_host(c, node, inner, key_expr, True, "", item=(keyexpr, idx_var), lead="return ")
         c.dedent()
 
-    def gen_host(self, c, node, scope, key, explicit_name, trailing, item=None):
+    def gen_host(self, c, node, scope, key, explicit_name, trailing, item=None, lead=""):
+        """key: Luau-Ausdruck fuer den React-Key (wird zum Instance-Namen, ausser Name ist explizit).
+        Kinder werden als Liste in Dokument-Reihenfolge erzeugt (Issue #7): Geschwister mit gleichem
+        ZIndex stapelt Roblox nach ihrer Reihenfolge im Baum, eine Tabelle mit Namen als Schluessel
+        haette in Luau keine feste Reihenfolge."""
         cls = node["className"]
         where = node["id"]
         if self.reg and not self.cls(cls):
@@ -992,71 +996,88 @@ class Exporter:
             ref_expr = ("inline", init_body)
         children = node.get("children", [])
         link = node.get("styleLink")
-        has_body = bool(props or special or events or ref_expr)
+        props.insert(0, ("key", key))
         has_children = bool(children) or bool(link)
-        open_kw = "" if key is None else f"{lkey(key)} = "
-        if not has_body and not has_children:
-            c.line(f"{open_kw}e({lstr(cls)}){trailing}")
-            return
-        if has_body:
-            c.line(f"{open_kw}e({lstr(cls)}, {{")
-            c.indent()
-            for k, v in props:
-                c.line(f"{lkey(k)} = {v},")
-            for k, v in special:
-                c.line(f"{k} = {v},")
-            for ev in sorted(events):
-                ids, anim_ids = events[ev]
-                c.line(f"[React.Event.{ev}] = function()")
-                c.indent()
-                spawn = bool(ids) and self.needs_spawn(ids)
-                if spawn:
-                    c.line("task.spawn(function()")
-                    c.indent()
-                self.actions_code(c, ids, scope, f"{where}.events.{ev}")
-                for aid in anim_ids:
-                    c.line(f"playAnimation({lstr(aid)})")
-                if spawn:
-                    c.dedent()
-                    c.line("end)")
-                c.dedent()
-                c.line("end,")
-            if isinstance(ref_expr, tuple):
-                c.line("ref = function(instance: Instance?)")
-                c.indent()
-                c.line("if instance then")
-                c.indent()
-                for ln in ref_expr[1]:
-                    c.line(ln)
-                c.dedent()
-                c.line("end")
-                c.dedent()
-                c.line("end,")
-            elif ref_expr:
-                c.line(f"ref = {ref_expr},")
-            c.dedent()
-            if not has_children:
-                c.line(f"}}){trailing}")
-                return
-            prefix = "}, "
-        else:
-            prefix = f"{open_kw}e({lstr(cls)}, nil, "
-        keys = self.child_keys([ch for ch in children if "repeat" not in ch])
-        repeats = [ch for ch in children if "repeat" in ch]
-        c.line(prefix + ("Runtime.children({" if repeats else "{"))
+        c.line(f"{lead}e({lstr(cls)}, {{")
         c.indent()
-        if link:
-            c.line(f"StyleLink = e(\"StyleLink\", {{ StyleSheet = props.styles.sheets[{lstr(link)}] }}),")
-        for ch in children:
-            if "repeat" not in ch:
-                self.gen_element(c, ch, scope, keys[ch["id"]])
+        for k, v in props:
+            c.line(f"{lkey(k)} = {v},")
+        for k, v in special:
+            c.line(f"{k} = {v},")
+        for ev in sorted(events):
+            ids, anim_ids = events[ev]
+            c.line(f"[React.Event.{ev}] = function()")
+            c.indent()
+            spawn = bool(ids) and self.needs_spawn(ids)
+            if spawn:
+                c.line("task.spawn(function()")
+                c.indent()
+            self.actions_code(c, ids, scope, f"{where}.events.{ev}")
+            for aid in anim_ids:
+                c.line(f"playAnimation({lstr(aid)})")
+            if spawn:
+                c.dedent()
+                c.line("end)")
+            c.dedent()
+            c.line("end,")
+        if isinstance(ref_expr, tuple):
+            c.line("ref = function(instance: Instance?)")
+            c.indent()
+            c.line("if instance then")
+            c.indent()
+            for ln in ref_expr[1]:
+                c.line(ln)
+            c.dedent()
+            c.line("end")
+            c.dedent()
+            c.line("end,")
+        elif ref_expr:
+            c.line(f"ref = {ref_expr},")
         c.dedent()
-        if not repeats:
+        if not has_children:
             c.line(f"}}){trailing}")
             return
-        for i, ch in enumerate(repeats):
-            self.gen_repeat(c, ch, scope, "}, " if i == 0 else "end), ")
-        c.line(f"end))){trailing}")
+        keys = self.child_keys([ch for ch in children if "repeat" not in ch])
+        link_line = f"e(\"StyleLink\", {{ key = \"StyleLink\", StyleSheet = props.styles.sheets[{lstr(link)}] }})," if link else None
+        if not any("repeat" in ch for ch in children):
+            c.line("}, {")
+            c.indent()
+            if link_line:
+                c.line(link_line)
+            for ch in children:
+                self.gen_element(c, ch, scope, keys[ch["id"]])
+            c.dedent()
+            c.line(f"}}){trailing}")
+            return
+        # Feste und wiederholte Kinder in Dokument-Reihenfolge als Abschnitte aneinanderhaengen
+        segments = []
+        if link_line:
+            segments.append(["fixed", []])
+        for ch in children:
+            if "repeat" in ch:
+                segments.append(["repeat", ch])
+            elif segments and segments[-1][0] == "fixed":
+                segments[-1][1].append(ch)
+            else:
+                segments.append(["fixed", [ch]])
+        c.line("}, Runtime.children(")
+        c.indent()
+        for i, (kind, part) in enumerate(segments):
+            sep = "," if i < len(segments) - 1 else ""
+            if kind == "fixed":
+                c.line("{")
+                c.indent()
+                if link_line and i == 0:
+                    c.line(link_line)
+                for ch in part:
+                    self.gen_element(c, ch, scope, keys[ch["id"]])
+                c.dedent()
+                c.line("}" + sep)
+            else:
+                self.gen_repeat(c, part, scope, "")
+                c.line("end)" + sep)
+        c.dedent()
+        c.line(f")){trailing}")
 
     # ---------------------------------------------------------- weitere Module
     def gen_assets(self):

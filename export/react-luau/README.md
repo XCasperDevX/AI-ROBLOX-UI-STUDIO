@@ -41,13 +41,13 @@ handle.update({ coins = 900, items = items, onPurchaseRequested = ... })
 
 | Dokument | React Luau |
 |---|---|
-| Knoten | `e("Klasse", props, children)`, Key = Instance-Name (React setzt `Name` aus dem Key) |
+| Knoten | `e("Klasse", { key = "Name", … }, { kinder… })`. React setzt `Name` aus dem `key`. Kinder sind eine **Liste in Dokument-Reihenfolge**, keine Tabelle mit Namen als Schlüssel: Roblox stapelt Geschwister mit gleichem ZIndex nach der Reihenfolge im Baum, und eine Luau-Tabelle hat keine feste Reihenfolge (Issue #7) |
 | direkte Properties | Props, alphabetisch. Nur was im Dokument steht, nie Defaults (direkte Werte schlagen StyleRules) |
 | `tags` | `[React.Tag] = "A B"` |
 | `styleLink` | Kind `StyleLink` mit `StyleSheet = props.styles.sheets[id]` |
 | StyleQuery-Knoten | `e("StyleQuery")` mit Callback-Ref, der `SetConditions` aufruft |
 | `$state` | `useState` (lokal) oder Prop (extern, mit Default); `format` → `Runtime.format`, `map` → `if … then … else` |
-| `repeat` | `Runtime.list(liste, …)`, Key `<Name>_<key>`, `Name` explizit, `LayoutOrder = index` falls nicht gesetzt (wirkt nur mit `SortOrder = LayoutOrder`, sonst Warnung W7) |
+| `repeat` | `Runtime.list(liste, …)` an seiner Stelle zwischen den festen Kindern (`Runtime.children(…)` hängt die Listen aneinander), Key `<Name>_<key>`, `Name` explizit, `LayoutOrder = index` falls nicht gesetzt (wirkt nur mit `SortOrder = LayoutOrder`, sonst Warnung W7) |
 | `events` | `[React.Event.X]`; Action-Ketten laufen in Reihenfolge, `playAnimation` vor weiteren Actions wartet auf das Tween-Ende |
 | `fireSignal` | Callback-Prop `on<Signal>(payload)` |
 | `setTheme` | `props.styles.setTheme(id)` (tauscht `StyleDerive.StyleSheet`) |

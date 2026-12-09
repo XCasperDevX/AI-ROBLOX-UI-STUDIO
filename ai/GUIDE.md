@@ -55,7 +55,7 @@ Regeln: `{ "id", "selector", "properties", "rules": [verschachtelt], "priority" 
 6. **CoreGui-Sperrzonen (V10):** Interaktive UI darf nicht unter Roblox-Topbar, Chat, Thumbstick oder Sprungknopf liegen. Interaktive ScreenGuis: `ScreenInsets = CoreUISafeInsets`. Vollflächige Abdunklung: eigene ScreenGui mit `ScreenInsets = None` und tieferem `DisplayOrder`. Vollbild-Menüs schalten auf Touch die Steuerung aus, solange sie offen sind: `"services": {"GuiService": {"TouchControlsEnabled": {"$state":"menuOpen","map":{"cases":[{"when":true,"value":false}],"default":true}}}}` und die ScreenGui mit `"Enabled": {"$state":"menuOpen"}`.
 7. **Beta-Features** (z. B. `particle-emitter-2d`, `animated-images`) nur mit Eintrag in `features[]` (id aus `api-registry/feature-status.json`, mit `status`). Sie gelten nie als produktionsreif; sag das der Person.
 
-Warnungen (W1–W7) auch beheben: Regel ohne Treffer, Textkontrast unter WCAG pro Theme, UIScale ohne AnchorPoint 0.5, `SortOrder Name` bei wiederholten Elementen (immer `LayoutOrder` nehmen).
+Warnungen (W1–W10) auch beheben: Regel ohne Treffer, Textkontrast unter WCAG pro Theme, UIScale ohne AnchorPoint 0.5, `SortOrder Name` bei wiederholten Elementen (immer `LayoutOrder` nehmen), W10: ein deckender Hintergrund ohne eigenen ZIndex über Geschwistern (per Regel `ZIndex = 0` geben).
 
 ## Gutes Game-UI-Design (das prüft kein Validator, aber die Person)
 
