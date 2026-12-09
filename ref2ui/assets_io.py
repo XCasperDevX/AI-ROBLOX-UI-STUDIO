@@ -1,7 +1,8 @@
 """Bild-Slots füllen und hochladen.
 
 generate(slot, provider)  Ersatzbild per Bildgenerator (austauschbar):
-    "openai"  OpenAI-Bild-API (Schlüssel in OPENAI_API_KEY, Modell in OPENAI_IMAGE_MODEL). Offizielle API,
+    "openai"  OpenAI-Bild-API über assets/tools/openai_images.py (Schlüssel aus OPENAI_API_KEY oder .env.local,
+              Modell in OPENAI_IMAGE_MODEL, Kostenlimit OPENAI_MAX_USD pro Aufruf, Standard 1 USD). Offizielle API,
               keine Steuerung der ChatGPT-Webseite (das verbieten die Nutzungsbedingungen von OpenAI).
     "file"    eigenes Bild der Person (Pfad), wird auf die Slot-Grösse gebracht.
 upload(path, ...)         Roblox Open Cloud Assets API (ROBLOX_API_KEY mit asset:write, ROBLOX_CREATOR_USER_ID
@@ -13,7 +14,6 @@ Ausschnitt, Farben und Stil, nie Namen fremder Figuren.
 """
 from __future__ import annotations
 
-import base64
 import json
 import mimetypes
 import os
@@ -44,19 +44,17 @@ def generate(slot: dict, out_dir: Path, provider: str = "openai", source_file: s
         canvas.save(out)
         return out
     if provider == "openai":
-        key = os.environ.get("OPENAI_API_KEY")
-        if not key:
-            raise SystemExit("OPENAI_API_KEY fehlt")
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "assets" / "tools"))
+        import openai_images as oai
         size = "1024x1024" if abs(w - h) < 0.2 * max(w, h) else ("1536x1024" if w > h else "1024x1536")
-        body = {"model": os.environ.get("OPENAI_IMAGE_MODEL", "gpt-image-1"), "prompt": prompt_for(slot),
-                "size": size, "background": "transparent", "n": 1}
-        req = urllib.request.Request("https://api.openai.com/v1/images/generations", data=json.dumps(body).encode(),
-                                     headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=300) as r:
-            data = json.loads(r.read())
-        raw = base64.b64decode(data["data"][0]["b64_json"])
+        budget = oai.Budget(float(os.environ.get("OPENAI_MAX_USD", "1")))
+        raw, meta = oai.generate_image(prompt_for(slot), model=os.environ.get("OPENAI_IMAGE_MODEL", oai.DEFAULT_MODEL),
+                                       size=size, quality="high", background="transparent",
+                                       budget=budget, label=slot.get("file", ""))
         tmp = out.with_suffix(".gen.png")
         tmp.write_bytes(raw)
+        print(f"OpenAI-Bild {slot.get('file', '')}: {meta['usd']:.3f} USD")
         return generate(slot, out_dir, "file", str(tmp))
     raise SystemExit(f"Generator {provider} unbekannt")
 

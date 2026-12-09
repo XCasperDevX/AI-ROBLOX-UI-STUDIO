@@ -16,3 +16,12 @@ ref2ui/runs/
 ref2ui-out/
 # Live-Heartbeat der KIs fuer die Web-App
 .rui-live/
+
+# Lokale Schlüssel (OpenAI usw.), nie einchecken
+.env
+.env.local
+.env.*.local
+# Zwischenbilder der Bild-API
+*.gen.png
+# Token des lokalen Bild-Servers
+image-server/token.txt
