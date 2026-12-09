@@ -58,3 +58,32 @@ def test_dot_params_roundtrip():
     tile = S._dot_tile(dot, px, py)
     got = S._dot_params(tile, px, py)
     assert got["staggered"] and abs(got["radius"] - 1.3) < 0.25 and got["rms"] < 0.08
+
+
+def synthetic_plate(w=220, h=160, tl=18.0, br=12.0):
+    """Tafel mit zwei Eckschrägen: dunkle Aussenlinie, helle Linie, Fläche mit senkrechtem Verlauf, aussen durchsichtig."""
+    Y, X = np.mgrid[0:h, 0:w].astype(np.float64) + 0.5
+    D = S._plate_dist(X, Y, [8.0, 8.0, w - 8.0, h - 8.0], [tl, 0.0, br, 0.0]).min(0)
+    fill = np.stack([40 + 0.2 * Y, 20 + 0.1 * Y, 90 + 0.3 * Y], -1)
+    img = np.where((D < 2)[..., None], [10.0, 5.0, 20.0], np.where((D < 4)[..., None], [230.0, 150.0, 250.0], fill))
+    return np.dstack([img, np.clip(D + 0.5, 0, 1) * 255.0]).astype(np.float32)
+
+
+def test_plate_spec_finds_chamfers_and_redraws():
+    tex = synthetic_plate()
+    sp = S.measure(tex, kind="panel")
+    assert sp["kind"] == "plate" and _only_numbers(sp)
+    json.dumps(sp)
+    assert abs(sp["box"][0] - 8.0) < 1.01 and abs(sp["box"][3] - 152.0) < 1.01
+    c = sp["chamfer"]
+    assert abs(c["tl"] - 18.0) < 2.0 and abs(c["br"] - 12.0) < 2.0 and c["tr"] < 2.0 and c["bl"] < 2.0
+    res, img, _ = S.check(sp, tex)
+    assert res["soft"] > 0.95
+    assert img[2, 2, 3] < 1.0 and img[80, 110, 3] > 254                    # in der schrägen Ecke nichts, in der Mitte deckend
+
+
+def test_bar_star_glint_roundtrip():
+    Y, X = np.mgrid[0:24, 0:40].astype(np.float64) + 0.5
+    g = {"x": 21.0, "y": 12.0, "left": 9.0, "right": 6.0, "up": 7.0, "down": 4.0, "p": 0.8, "core": 0.3, "a": 1.0}
+    got, rms = S._star_fit(S._star(X, Y, g), X, Y)
+    assert rms < 0.05 and abs(got["left"] - 9.0) < 1.5 and abs(got["up"] - 7.0) < 1.5 and abs(got["x"] - 21.0) < 0.6

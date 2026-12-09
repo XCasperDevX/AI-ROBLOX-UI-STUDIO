@@ -67,15 +67,14 @@ def analyze(run, scene_path, out=None, log=print):
                  "size": t["size"], "seen": t.get("seen", 1.0)}
         tex, seen = _load(run, t)
         try:
-            if t.get("veil") or t.get("seen", 1.0) < 0.5 or tex.shape[0] * tex.shape[1] > 200000:
-                raise ValueError("zu gross oder überwiegend verdeckt")
             sp = S.measure(tex, seen, t["kind"])
             res, img, de = S.check(sp, tex, seen)
             entry.update({"spec": sp, "check": res, "status": "beschrieben" if res["soft"] >= SPEC_OK else "unvollständig"})
-            cards.append((t["name"], entry, tex, seen, img, de))
+            cards.append([t["name"], entry, tex, seen, img, de])
         except Exception as e:                                   # Form passt nicht ins Modell: offen, ehrlich benannt
             entry.update({"status": "offen", "reason": f"{type(e).__name__}: {str(e)[:80]}"})
         comps[t["name"]] = entry
+    _share_plates(cards)
     inst, texts, images = [], [], []
     for n in scene["nodes"]:
         p = place.get(n["id"])
@@ -107,6 +106,32 @@ def analyze(run, scene_path, out=None, log=print):
     log(f"[analyze] {n_ok} von {len(comps)} Komponenten-Texturen beschrieben, {len(texts)} Texte, {len(images)} Bilder/Icons -> {out}")
     return {"out": str(out), "files": [str(f) for f in files],
             "components": {k: {"status": e["status"], **(e.get("check") or {})} for k, e in comps.items()}}
+
+
+def _share_plates(cards):
+    """Varianten einer Komponente (gleiche Grösse, Tafel) bekommen dieselbe Form: Median von Kanten und Eckschrägen,
+    Ecken nur aus Varianten, in denen dort etwas gemessen wurde. Rahmen und Fläche werden damit neu gemessen."""
+    groups = {}
+    for c in cards:
+        e = c[1]
+        if e["spec"]["kind"] == "plate":
+            groups.setdefault((e["component"], tuple(e["size"])), []).append(c)
+    for members in groups.values():
+        if len(members) < 2:
+            continue
+        box = [float(np.median([m[1]["spec"]["box"][i] for m in members])) for i in range(4)]
+        ch = []
+        for key in ("tl", "tr", "br", "bl"):
+            vals = [m[1]["spec"]["chamfer"][key] for m in members]
+            pos = [v for v in vals if v >= 3.0]
+            ch.append(float(np.median(pos)) if len(pos) * 2 >= len(vals) else 0.0)
+        for m in members:
+            name, e, tex, seen = m[:4]
+            sp = S.plate_spec(tex, seen, {"box": box, "chamfer": ch})
+            sp["shared_shape"] = True
+            res, img, de = S.check(sp, tex, seen)
+            e.update({"spec": sp, "check": res, "status": "beschrieben" if res["soft"] >= SPEC_OK else "unvollständig"})
+            m[4], m[5] = img, de
 
 
 # ---------------------------------------------------------------- lesbare Bauanleitung
@@ -141,11 +166,33 @@ def markdown(doc):
             if g and g["kind"] == "bead":
                 o.append(f"- Knauf am Ende der Füllung: {g['width']}x{g['height']} px, Rundung {g['radius']}, Farbe von oben nach unten "
                          + ", ".join(r["c"] for r in g["rows"]) + ".")
+            elif g and g["kind"] == "star":
+                o.append(f"- Glanzpunkt am Ende der Füllung: vierzackiger Stern, Farbe {g['c']}, Deckung {g['a']}, Zacken links {g['left']}, "
+                         f"rechts {g['right']}, oben {g['up']}, unten {g['down']} px, Einzug p {g['p']}, voller Kern bis {g['core']}; "
+                         f"Versatz zur Füllgrenze {g['dx']}/{g['dy']}. Formel: {g['note']}.")
             elif g:
                 o.append(f"- Glanzpunkt am Ende der Füllung: Farbe {g['c']}, Deckung {g['a']}, läuft aus nach links {g['left']}, rechts {g['right']}, "
                          f"oben {g['up']}, unten {g['down']} px (Gauss-Breite); Versatz {g['dx']}/{g['dy']}.")
             if sp.get("lower_half_mirrored"):
                 o.append("- Hinweis: die untere Hälfte ist in der Vorlage verdeckt und wurde aus der oberen gespiegelt.")
+            o.append(f"- Füllgrenze: {sp['fill']['end_softness']} px weich.")
+            continue
+        if sp["kind"] == "plate":
+            b, c = sp["box"], sp["chamfer"]
+            o += [f"- Form: Tafel von x {b[0]} bis {b[2]}, y {b[1]} bis {b[3]}; Eckschrägen (Kathete in px): oben links {c['tl']}, oben rechts {c['tr']}, "
+                  f"unten rechts {c['br']}, unten links {c['bl']}." + (" Form gilt für alle Varianten." if sp.get("shared_shape") else ""),
+                  "- Gemessene Seiten: " + ", ".join(n for n, m_ in sp["sides_measured"].items() if m_) + " (übrige: Mittel der gemessenen)."]
+            for s_, pts in sp["border"]["sides"].items():
+                if sp["sides_measured"][s_]:
+                    o.append(f"- Rahmen {s_} (Abstand zur Kante, innen positiv): " + ", ".join(f"{k['c']} mit Deckung {k['a']} bei {k['d']}" for k in pts) + ".")
+                    al = sp["border"]["along"][s_]
+                    if max(abs(q["k"] - 1) for q in al) > 0.06:
+                        o.append(f"- Rahmen {s_}, Helligkeit entlang der Seite: " + ", ".join(f"{q['k']} bei {q['u']}" for q in al) + ".")
+            it = sp["interior"]
+            o.append(f"- Fläche (zu {it['measured'] * 100:.0f} % sichtbar), Zeilenfarbe: " + ", ".join(f"{r['c']} bei y {r['y']}" for r in it["rows"]) + "."
+                     + (f" Hinweis: {it['estimated']}." if it.get("estimated") else ""))
+            if any(max(abs(v) for v in r["dc"]) > 3 for r in it["columns"]):
+                o.append("- Fläche, Abweichung je Spalte (R,G,B): " + ", ".join(f"{r['dc']} bei x {r['x']}" for r in it["columns"]) + ".")
             continue
         ed = sp["edges"]
         o.append(f"- Form: Viereck, oben y {ed['top']['at']}, unten y {ed['bottom']['at']}, links x {ed['left']['at']} (Schräge {ed['left']['slope']} px je px), "
@@ -218,8 +265,9 @@ def _strip(colors, w=360, h=16):
 
 def _card(name, e, tex, seen, img, de):
     """Eine Karte: Vorlage mit Messlinien | allein aus der Spez | Abweichung, darunter Farbfelder und Zahlen."""
-    sp, k = e["spec"], 3
+    sp = e["spec"]
     h, w = tex.shape[:2]
+    k = 3 if w <= 340 else 2 if w <= 700 else 1
     ck = C._checker(w, h) * 255.0
 
     def over(rgba):
@@ -227,13 +275,18 @@ def _card(name, e, tex, seen, img, de):
         return rgba[..., :3] * a + ck * (1 - a)
 
     up = lambda a: cv2.resize(np.clip(a, 0, 255).astype(np.uint8), None, fx=k, fy=k, interpolation=cv2.INTER_NEAREST)
-    A = Image.fromarray(up(over(tex)))
+    A = Image.fromarray(up(over(tex) * np.where(seen, 1.0, 0.45)[..., None]))      # Verdecktes abgedunkelt: dort wird nicht gemessen
     d = ImageDraw.Draw(A)
     if sp["kind"] == "bar":
         c = sp["capsule"]
         d.rounded_rectangle([c["x0"] * k, (c["yc"] - c["radius"]) * k, c["x1"] * k, (c["yc"] + c["radius"]) * k], radius=c["radius"] * k, outline=(0, 255, 255), width=1)
         xb = c["x0"] + sp["value"] * (c["x1"] - c["x0"])
         d.line([xb * k, 0, xb * k, h * k], fill=(255, 235, 60), width=1)
+    elif sp["kind"] == "plate":
+        (x0, y0, x1, y1), c = sp["box"], sp["chamfer"]
+        pts = [(x0 + c["tl"], y0), (x1 - c["tr"], y0), (x1, y0 + c["tr"]), (x1, y1 - c["br"]), (x1 - c["br"], y1), (x0 + c["bl"], y1),
+               (x0, y1 - c["bl"]), (x0, y0 + c["tl"])]
+        d.polygon([(px * k, py * k) for px, py in pts], outline=(0, 255, 255))
     else:
         ed = sp["edges"]
         yt, yb = ed["top"]["at"], ed["bottom"]["at"]
@@ -262,7 +315,16 @@ def _card(name, e, tex, seen, img, de):
         g = sp.get("glint")
         if g:
             lines.append("Knauf %dx%d px" % (g["width"], g["height"]) if g["kind"] == "bead" else
-                         f"Glanzpunkt {g['c']}, links {g['left']} rechts {g['right']} oben {g['up']} unten {g['down']} px")
+                         ("Stern" if g["kind"] == "star" else "Glanzpunkt") + f" {g['c']}, links {g['left']} rechts {g['right']} oben {g['up']} unten {g['down']} px")
+    elif sp["kind"] == "plate":
+        b, c = sp["box"], sp["chamfer"]
+        lines.append(f"Tafel x {b[0]}..{b[2]}, y {b[1]}..{b[3]}, Eckschrägen ol {c['tl']} or {c['tr']} ur {c['br']} ul {c['bl']}"
+                     + (" (Form aller Varianten)" if sp.get("shared_shape") else ""))
+        lines.append("gemessene Seiten: " + ", ".join(n for n, m_ in sp["sides_measured"].items() if m_) + f"; Fläche zu {sp['interior']['measured'] * 100:.0f} % sichtbar")
+        for s_ in ("top", "left"):
+            if sp["sides_measured"][s_]:
+                strips.append((f"Rahmen {s_} (aussen -> innen)", np.array([[v * q["a"] + 40 * (1 - q["a"]) for v in S._rgb(q["c"])] for q in sp["border"]["sides"][s_]], float)))
+        strips.append(("Fläche oben -> unten", np.array([S._rgb(r["c"]) for r in sp["interior"]["rows"]], float)))
     else:
         ed = sp["edges"]
         lines.append(f"Kanten: oben {ed['top']['at']}, unten {ed['bottom']['at']}, links {ed['left']['at']} (Schräge {ed['left']['slope']}), rechts {ed['right']['at']}"
@@ -295,24 +357,32 @@ def _card(name, e, tex, seen, img, de):
     return card
 
 
-def _cards(cards, out, per=8):
+def _cards(cards, out, max_h=3400):
+    """Karten auf Bögen verteilen: zwei Spalten, jede Karte in die kürzere, neuer Bogen ab max_h px Höhe."""
+    made = sorted((_card(*c) for c in cards), key=lambda c: -c.width)
+    sheets, cols = [], [[], []]
+    hgt = lambda col: sum(c.height + 14 for c in col)
+    for c in made:
+        j = 0 if hgt(cols[0]) <= hgt(cols[1]) else 1
+        if cols[j] and hgt(cols[j]) + c.height > max_h:
+            sheets.append(cols)
+            cols, j = [[], []], 0
+        cols[j].append(c)
+    if cols[0] or cols[1]:
+        sheets.append(cols)
     files = []
-    for i in range(0, len(cards), per):
-        chunk = [_card(*c) for c in cards[i:i + per]]
-        half = (len(chunk) + 1) // 2
-        cols = [chunk[:half], chunk[half:]]
+    for n, cols in enumerate(sheets):
         cw = [max([c.width for c in col] or [0]) for col in cols]
-        H = max(sum(c.height + 14 for c in col) for col in cols) + 44
-        im = Image.new("RGB", (cw[0] + cw[1] + 30, H), (10, 10, 14))
+        im = Image.new("RGB", (cw[0] + cw[1] + 30, max(hgt(col) for col in cols) + 44), (10, 10, 14))
         d = ImageDraw.Draw(im)
-        d.text((10, 8), "Je Komponente: Vorlage mit Messlinien (cyan Form, gelb Füllgrenze, rosa Punktraster) | allein aus der Spez gezeichnet | Abweichung",
-               fill=(235, 235, 240), font=C._font(15))
+        d.text((10, 8), "Je Komponente: Vorlage mit Messlinien (cyan Form, gelb Füllgrenze, rosa Punktraster; Verdecktes abgedunkelt) | "
+                        "allein aus der Spez gezeichnet | Abweichung", fill=(235, 235, 240), font=C._font(15))
         for j, col in enumerate(cols):
             y = 40
             for c in col:
                 im.paste(c, (10 + j * (cw[0] + 10), y))
                 y += c.height + 14
-        f = out / f"annotation-{i // per + 1}.png"
+        f = out / f"annotation-{n + 1}.png"
         im.save(f)
         files.append(f)
     return files

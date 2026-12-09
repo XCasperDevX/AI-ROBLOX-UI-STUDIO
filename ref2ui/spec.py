@@ -11,6 +11,7 @@ ein Nachbau (z. B. React-Luau-Komponenten) braucht nur die Spez, nie den Screens
 from __future__ import annotations
 
 import math
+import warnings
 
 import cv2
 import numpy as np
@@ -242,7 +243,8 @@ def _glint_params(img, x_off, y_off, xb, yc, R):
     stick = (a > 0.5) & out_rows[:, None]
     above, below = int(stick[ys < yc].sum()), int(stick[ys > yc].sum())
     if above >= 8 and below >= 8:                               # ragt oben und unten über den Balken: Perle
-        cols = np.where(stick.any(0))[0]
+        wide = (a > 0.3) & out_rows[:, None]                      # Breite an der breitesten Zeile ausserhalb des Balkens
+        cols = np.where(wide[int(np.argmax(wide.sum(1)))])[0]
         bx0, bx1 = int(cols[0]), int(cols[-1]) + 1
         rows = np.where((a[:, bx0:bx1] > 0.5).mean(1) > 0.4)[0]
         by0, by1 = int(rows[0]), int(rows[-1]) + 1
@@ -304,10 +306,10 @@ def _cap_circle(tex, seen, xa, y0, y1):
     return cx, cy, R
 
 
-def bar_spec(tex, seen=None):
+def _bar_spec_layers(tex, seen=None, m=None):
     """Reine Zahlen eines Balkens mit runden Enden: Kapsel (Lage, Radius), Querprofil von Schiene und Füllung,
     Farbverlauf der Füllung, Wert, Glanzpunkt als Formel. Nichts ausserhalb des Balkens (kein Hintergrund)."""
-    m = L.fit_bar(tex, seen)
+    m = m or L.fit_bar(tex, seen)
     if m is None:
         return None
     w, h = m["size"]
@@ -358,6 +360,146 @@ def bar_spec(tex, seen=None):
     return sp
 
 
+def _run(mask):
+    """Längster zusammenhängender Lauf wahrer Werte: (anfang, ende) oder None."""
+    best, start = None, None
+    for i, v in enumerate(list(mask) + [False]):
+        if v and start is None:
+            start = i
+        elif not v and start is not None:
+            if best is None or i - start > best[1] - best[0]:
+                best = (start, i)
+            start = None
+    return best
+
+
+def _star(X, Y, g):
+    """Deckung eines vierzackigen Sterns: s = ((|dx|/Länge)^p + (|dy|/Länge)^p)^(1/p), voll bis s = core, bei s = 1 null."""
+    dx, dy = X - g["x"], Y - g["y"]
+    sx = np.abs(dx) / np.where(dx < 0, g["left"], g["right"])
+    sy = np.abs(dy) / np.where(dy < 0, g["up"], g["down"])
+    s = (sx ** g["p"] + sy ** g["p"]) ** (1.0 / g["p"])
+    return g["a"] * np.clip((1.0 - s) / max(1.0 - g["core"], 1e-3), 0, 1)
+
+
+def _star_fit(alpha, X, Y):
+    """Stern an eine gemessene Deckungskarte anpassen (Abstieg je Grösse, kleinster quadratischer Fehler)."""
+    sm = cv2.GaussianBlur(alpha.astype(np.float32), (0, 0), 1.0)
+    j, i = np.unravel_index(int(np.argmax(sm)), sm.shape)
+    g = {"x": float(X[j, i]), "y": float(Y[j, i]), "left": 5.0, "right": 5.0, "up": 5.0, "down": 5.0, "p": 0.8, "core": 0.3,
+         "a": float(min(1.0, alpha[max(0, j - 1): j + 2, max(0, i - 1): i + 2].max()))}
+    err = lambda q: float(((_star(X, Y, q) - alpha) ** 2).sum())
+    steps = {"x": [-1, -0.25, 0.25, 1], "y": [-1, -0.25, 0.25, 1], "left": [-2, -0.5, 0.5, 2], "right": [-2, -0.5, 0.5, 2],
+             "up": [-2, -0.5, 0.5, 2], "down": [-2, -0.5, 0.5, 2], "p": [-0.1, 0.1], "core": [-0.1, 0.1], "a": [-0.05, 0.05]}
+    lo = {"left": 1.0, "right": 1.0, "up": 1.0, "down": 1.0, "p": 0.4, "core": 0.0, "a": 0.2}
+    hi = {"p": 2.0, "core": 0.9, "a": 1.0}
+    e = err(g)
+    for _ in range(12):
+        moved = False
+        for k, st in steps.items():
+            for d in st:
+                q = dict(g)
+                q[k] = min(max(g[k] + d, lo.get(k, -1e9)), hi.get(k, 1e9))
+                e2 = err(q)
+                if e2 < e - 1e-9:
+                    g, e, moved = q, e2, True
+        if not moved:
+            break
+    return g, math.sqrt(e / alpha.size)
+
+
+def bar_spec(tex, seen=None):
+    """Reine Zahlen eines Balkens mit runden Enden, direkt quer und längs gemessen: Kapsel (Lage, Radius), Querprofil
+    von Schiene und Füllung (Median über die Spalten ihrer Zone), Farbverlauf der Füllung über die Länge, Füllgrenze
+    mit Weichheit, Glanzpunkt als Formel (Stern oder Knauf). Nichts ausserhalb des Balkens (kein Hintergrund)."""
+    m = L.fit_bar(tex, seen)
+    if m is None:
+        return None
+    T = np.asarray(tex, np.float64)
+    h, w = T.shape[:2]
+    xa, xz, xb = float(m["xa"]), float(m["xz"]), float(m["xb"])
+    r0 = h / 2.0
+    for cap in (r0 + 1, 0.7 * r0, 0.45 * r0):                     # kurze Zone (fast leer, fast voll): näher an das runde Ende
+        fz = np.arange(int(math.ceil(xa + cap)), int(math.floor(xb - 14)))
+        tz = np.arange(int(math.ceil(xb + 8)), int(math.floor(xz - cap)))
+        if len(fz) >= 6 and len(tz) >= 6:
+            break
+    if len(fz) < 6 or len(tz) < 6:                              # fast leer oder fast voll: eine Zone fehlt, alter Weg
+        return _bar_spec_layers(tex, seen, m)
+    PF, PT = np.median(T[:, fz], 1), np.median(T[:, tz], 1)       # je Zeile: R, G, B, Deckung
+    solid = (PF[:, 3] >= 250) & (PT[:, 3] >= 250)
+    differ = np.abs(PF[:, :3] - PT[:, :3]).max(1) > 12             # im Balken unterscheiden sich Füllung und Schiene, daneben nicht
+    run = _run(solid & differ)
+    if run is None or run[1] - run[0] < 5:
+        return _bar_spec_layers(tex, seen, m)
+    y0, y1 = run
+    dist = lambda a_, b_: float(np.abs(PT[a_, :3] - PT[b_, :3]).max())
+    for _ in range(2):                                           # Randzeilen, die noch zur Umgebung gehören (weicher Übergang), abziehen
+        if y0 >= 1 and PT[y0 - 1, 3] > 60 and y1 - y0 > 8 and dist(y0, y0 - 1) < dist(y0, y0 + 2):
+            y0 += 1
+        if y1 < h and PT[y1, 3] > 60 and y1 - y0 > 8 and dist(y1 - 1, y1) < dist(y1 - 1, y1 - 3):
+            y1 -= 1
+    yc, R = (y0 + y1) / 2.0, (y1 - y0) / 2.0
+    rows = np.arange(y0, y1)
+    v = (rows + 0.5 - yc) / R
+    peak = np.maximum(PF[rows, :3].max(0), 1.0)
+    f = PF[rows, :3] / peak                                      # Füllung quer: Helligkeit je Kanal 0..1
+    track = [{"v": round(float(v[i]), 3), "c": _hex(PT[rows[i], :3])} for i in _kp(v, PT[rows, :3], 3.0, 12)]
+    fill = [{"v": round(float(v[i]), 3), "f": [round(float(c), 3) for c in f[i]], "a": 1.0} for i in _kp(v, f, 0.02, 14)]
+    # Farbe der Füllung über die Länge: je Spalte der Faktor, mit dem das Querprofil die Spalte am besten trifft
+    den = np.maximum((f * f).sum(0), 1e-6)
+    cols = np.arange(int(math.ceil(xa + R)), int(math.floor(xb - 7)))
+    col = (T[y0:y1][:, cols, :3] * f[:, None]).sum(0) / den       # (Spalten, 3)
+    n = max(4, int(round(xb)))                                   # Verlauf über x = 0 .. Füllgrenze (wandert mit dem Wert)
+    full = np.clip(np.stack([np.interp(np.arange(n) + 0.5, cols + 0.5, col[:, k]) for k in range(3)], 1), 0, 255)
+    # Füllgrenze und ihre Weichheit: an den Zeilen abseits der Mitte (dort ist der Glanzpunkt schmal)
+    side = np.where(np.abs(v) > 0.45)[0]
+    span = np.arange(max(0, int(xb) - 12), min(w, int(xb) + 14))
+    mids, softs = [], []
+    for i in side:
+        a_, b_ = PF[rows[i], :3] * full[-1] / peak, PT[rows[i], :3]
+        dv = a_ - b_
+        if np.abs(dv).max() < 25:
+            continue
+        t = np.clip(((T[rows[i], span, :3] - b_) * dv).sum(1) / (dv * dv).sum(), 0, 1)   # 1 = Füllung, 0 = Schiene
+        mids.append(span[0] + float(np.clip((t - 0.25) / 0.5, 0, 1).sum()))
+        softs.append(float(((t > 0.1) & (t < 0.9)).sum()) * 1.25 + 1.0)
+    if mids:
+        xb = float(np.median(mids))
+    soft = float(np.clip(np.median(softs), 1.0, 8.0)) if softs else 1.0
+    sp = {"kind": "bar", "size": [w, h],
+          "capsule": {"x0": round(xa, 2), "x1": round(xz, 2), "yc": round(yc, 2), "radius": round(R, 2)},
+          "value": round(float(np.clip((xb - xa) / max(xz - xa, 1e-6), 0, 1)), 4), "lower_half_mirrored": False,
+          "track": {"note": "v = Lage quer zum Balken in Radien: -1 oberer Rand, 0 Mitte, +1 unterer Rand", "across": track},
+          "fill": {"across": fill, "columns": _gradient(full), "end_softness": round(soft, 2)}}
+    gl = m.get("glint")
+    if gl:
+        old = _glint_params(gl["image"], gl["rect"][0], gl["rect"][1], xb, yc, R)
+        if old["kind"] == "bead":
+            sp["glint"] = old
+            return sp
+    # Glanzpunkt: was über dem Balken ohne Glanz an Weiss liegt, als Stern beschrieben
+    base = bar_draw(sp)
+    x0w, x1w = max(0, int(xb) - 22), min(w, int(xb) + 16)
+    ya, yb = max(0, y0 - 3), min(h, y1 + 3)
+    B = base[ya:yb, x0w:x1w]
+    under = np.where(B[..., 3:4] > 128, B[..., :3], T[ya:yb, x0w:x1w, :3] * 0 + PT[ya:yb, None, :3])
+    crgb = np.array([255.0, 255.0, 255.0])
+    num = ((T[ya:yb, x0w:x1w, :3] - under) * (crgb - under)).sum(-1)
+    alpha = np.clip(num / np.maximum(((crgb - under) ** 2).sum(-1), 1.0), 0, 1)
+    if seen is not None:
+        alpha = alpha * (cv2.erode(np.asarray(seen, np.uint8), np.ones((3, 3), np.uint8))[ya:yb, x0w:x1w] > 0)
+    if alpha.max() > 0.35:
+        Y, X = np.mgrid[ya:yb, x0w:x1w].astype(np.float64) + 0.5
+        g, rms = _star_fit(alpha, X, Y)
+        r2 = lambda q: round(float(q), 2)
+        sp["glint"] = {"kind": "star", "dx": r2(g["x"] - xb), "dy": r2(g["y"] - yc), "a": r2(g["a"]), "c": _hex(crgb),
+                       "left": r2(g["left"]), "right": r2(g["right"]), "up": r2(g["up"]), "down": r2(g["down"]),
+                       "p": r2(g["p"]), "core": r2(g["core"]), "rms": round(rms, 3),
+                       "note": "s = ((|dx|/Länge)^p + (|dy|/Länge)^p)^(1/p); Deckung = a * clamp((1 - s) / (1 - core), 0, 1)"}
+    return sp
+
+
 def bar_draw(sp, value=None):
     """Balken allein aus der Spez: RGBA 0..255, ausserhalb der Kapsel durchsichtig (bis auf den Schein)."""
     w, h = sp["size"]
@@ -377,13 +519,16 @@ def bar_draw(sp, value=None):
     grad = _gradient_at(sp["fill"]["columns"], n)
     gx = np.stack([np.interp(np.arange(w) + 0.5, np.arange(n) + 0.5, grad[:, k]) for k in range(3)], 1)
     vmax = max(abs(p["v"]) for p in sp["fill"]["across"])
-    cut = np.clip((xb - x) / sp["fill"]["end_softness"] + 0.5, 0, 1) * (v <= vmax)
+    cut = np.clip((xb - x) / sp["fill"]["end_softness"] + 0.5, 0, 1) * np.where(vmax > 1.05, v <= vmax, np.clip(R - rho + 0.5, 0, 1))
     out = L._over(np.concatenate([fa[..., :3] * gx[None], (fa[..., 3] * cut * 255.0)[..., None]], -1), out)
     g = sp.get("glint")
     if g and g["kind"] == "comet":
         dx, dy = x - xb - g["dx"], y - yc - g["dy"]
         a = g["a"] * np.exp(-0.5 * (dx / np.where(dx < 0, g["left"], g["right"])) ** 2) * np.exp(-0.5 * (dy / np.where(dy < 0, g["up"], g["down"])) ** 2)
         a = a * (x >= x0)
+        out = L._over(np.concatenate([np.broadcast_to(np.array(_rgb(g["c"]), float), (h, w, 3)), (a * 255.0)[..., None]], -1), out)
+    elif g and g["kind"] == "star":
+        a = _star(x, y, {**g, "x": xb + g["dx"], "y": yc + g["dy"]}) * (x >= x0)
         out = L._over(np.concatenate([np.broadcast_to(np.array(_rgb(g["c"]), float), (h, w, 3)), (a * 255.0)[..., None]], -1), out)
     elif g and g["kind"] == "bead":
         bw, bh, br = g["width"], g["height"], g["radius"]
@@ -403,21 +548,278 @@ def bar_region(sp):
     return rho <= c["radius"] + 1.0
 
 
+# ---------------------------------------------------------------- Tafel: Rechteck mit schrägen Ecken, Rahmen, Fläche
+
+PLATE_OUT, PLATE_IN = 8, 12                 # Rahmenprofil: so weit nach aussen (Schein) und innen (Kante, Glanzlinie) in px
+PLATE_SIDES = ("top", "right", "bottom", "left")
+
+
+def _plate_dist(X, Y, box, ch):
+    """Abstand zu den vier Seiten und den vier Eckschrägen (innen positiv): Feld (8, ...)."""
+    x0, y0, x1, y1 = box
+    dl, dr, dt, db = X - x0, x1 - X, Y - y0, y1 - Y
+    q = math.sqrt(0.5)
+    big = np.full_like(dl, 1e6)
+    return np.stack([dt, dr, db, dl,
+                     (dl + dt - ch[0]) * q if ch[0] > 0 else big, (dr + dt - ch[1]) * q if ch[1] > 0 else big,
+                     (dr + db - ch[2]) * q if ch[2] > 0 else big, (dl + db - ch[3]) * q if ch[3] > 0 else big])
+
+
+def _plate_fit(P, X, Y, box, ch):
+    """Grösse der vier Eckschrägen: so, dass Pixel gleichen Abstands zur selben Seite möglichst gleich aussehen
+    (kleinste Streuung je Seite und Abstands-Stufe). P = Farben (N, 4), X, Y = Pixelmitten. Die Lage der Kanten
+    lässt sich so nicht bestimmen (jede Verschiebung streut gleich), sie kommt aus dem Rahmenprofil."""
+    nb = PLATE_OUT + PLATE_IN + 1
+
+    def cost(ch):
+        D = _plate_dist(X, Y, box, ch)
+        side = np.argmin(D, 0)
+        d = D[side, np.arange(len(X))]
+        key = np.minimum(side, 4) * nb + np.clip(np.floor(d).astype(int) + PLATE_OUT, 0, nb - 1)
+        n = np.bincount(key, minlength=5 * nb).astype(float)
+        tot = 0.0
+        for c in range(P.shape[1]):
+            s1 = np.bincount(key, P[:, c], 5 * nb)
+            tot += float((P[:, c] ** 2).sum() - (s1 * s1 / np.maximum(n, 1)).sum())
+        return tot
+
+    ch = list(ch)
+    best = cost(ch)
+    for rnd in range(2):
+        for i in range(4):
+            base = ch[i]
+            cand = np.arange(0.0, 49.0, 2.0) if rnd == 0 else np.arange(max(0.0, base - 2), base + 2.01, 0.5)
+            for v in cand:
+                q = list(ch)
+                q[i] = float(v)
+                c = cost(q)
+                if c < best * (1 - 3e-4 if rnd == 0 else 1.0):
+                    best, ch = c, q
+    return ch
+
+
+def _plate_profiles(pm, sm, box, ch, centers, X, Y):
+    """Rahmenprofil je Seite über den Abstand zur Kante (Median der sichtbaren Pixel, Ecken ausgenommen)."""
+    D = _plate_dist(X, Y, box, ch)
+    side = np.argmin(D, 0)
+    d = np.take_along_axis(D, side[None], 0)[0]
+    corner = np.sort(D[:4], 0)[1] < 14 + max(ch)                  # zweitnächste Seite nah: Eckbereich
+    prof = np.full((4, len(centers), 4), np.nan)
+    for sdx in range(4):
+        base = sm & (side == sdx) & ~corner
+        for k, c in enumerate(centers):
+            mk = base & (d >= c - 0.5) & (d < c + 0.5)
+            if mk.sum() >= 6:
+                prof[sdx, k] = np.median(pm[mk], 0)
+    return prof, d
+
+
+def _edge_offset(prof, centers):
+    """Wo die Kante im Profil liegt (Abstand in px), None ohne Messung: der stärkste Farbsprung, und von dort
+    bis 3 px nach aussen der äusserste Sprung, der noch mindestens 40 % so stark ist (dunkle Aussenlinie)."""
+    ok = np.isfinite(prof[:, 0])
+    if ok.sum() < 4:
+        return None
+    g = np.abs(np.diff(prof[:, :3], axis=0)).max(1)
+    ga = np.abs(np.diff(prof[:, 3]))
+    g = np.maximum(g, np.where(ga >= 120, ga, 0.0))                # harte Deckungskante zählt, weicher Schein nicht
+    g[~(ok[1:] & ok[:-1])] = 0.0
+    if g.max() < 12:
+        return None
+    k = int(np.argmax(g))
+    for j in range(max(0, k - 3), k):
+        if g[j] >= 0.4 * g[k]:
+            k = j
+            break
+    return float(centers[k] + 0.5)
+
+
+def _field_fit(T, ok):
+    """Fläche als Zeilenfarbe + Spaltenabweichung (nur gemessene Pixel, Zeilen/Spalten mit zu wenig Messung werden
+    vom Nachbarn übernommen, leicht geglättet): rows (h, 3), cols (w, 3)."""
+    A = np.where(ok[..., None], T, np.nan)
+    nr, nc = ok.sum(1), ok.sum(0)
+    sm = lambda v: cv2.GaussianBlur(v.astype(np.float32)[None], (0, 0), 2.0, borderType=cv2.BORDER_REPLICATE)[0].astype(float)
+    with np.errstate(all="ignore"), warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        cols = np.zeros((T.shape[1], 3))
+        for _ in range(3):
+            rows = np.nanmedian(A - cols[None], 1)
+            rows[nr < 8] = np.nan
+            rows = sm(L._fill_nan(rows)) if np.isfinite(rows).any() else np.zeros_like(rows)
+            cols = np.nanmedian(A - rows[:, None], 0)
+            cols[nc < 8] = np.nan
+            cols = sm(L._fill_nan(cols)) if np.isfinite(cols).any() else np.zeros_like(cols)
+    return rows, cols
+
+
+def plate_spec(tex, seen=None, geom=None):
+    """Tafel (Fenster, Karte, Feld): Rechteck mit Eckschrägen, Rahmenprofil je Seite über den Abstand zur Kante
+    (aussen Schein, Kante, Glanzlinie), Fläche als Zeilenverlauf + Spaltenabweichung. Gemessen wird nur, was sichtbar ist."""
+    T = np.asarray(tex, np.float64)
+    h, w = T.shape[:2]
+    sm = np.ones((h, w), bool) if seen is None else np.asarray(seen, bool)
+    Y, X = np.mgrid[0:h, 0:w].astype(np.float64) + 0.5
+    pm = np.concatenate([T[..., :3] * T[..., 3:4] / 255.0, T[..., 3:4]], -1)
+    box = [8.0, 8.0, w - 8.0, h - 8.0] if geom is None else list(geom["box"])
+    ch = [0.0] * 4 if geom is None else list(geom["chamfer"])
+    if geom is None:
+        wide = np.arange(-7.5, 20.0, 1.0)
+        prof, _ = _plate_profiles(pm, sm, box, ch, wide, X, Y)
+        off = [_edge_offset(prof[i], wide) for i in range(4)]         # oben, rechts, unten, links
+        off = [o if o is not None else (off[(i + 2) % 4] or 0.0) for i, o in enumerate(off)]
+        box = [box[0] + off[3], box[1] + off[0], box[2] - off[1], box[3] - off[2]]
+        near = np.minimum(np.minimum(X - box[0], box[2] - X), np.minimum(Y - box[1], box[3] - Y)) < PLATE_IN
+        idx = np.where((sm & near).ravel())[0]
+        if len(idx) < 200:
+            raise ValueError("Rand kaum sichtbar")
+        if len(idx) > 40000:
+            idx = idx[np.random.default_rng(0).choice(len(idx), 40000, replace=False)]
+        ch = _plate_fit(pm.reshape(-1, 4)[idx], X.ravel()[idx], Y.ravel()[idx], box, ch)
+    centers = np.arange(-PLATE_OUT + 0.5, PLATE_IN, 1.0)
+    prof, d = _plate_profiles(pm, sm, box, ch, centers, X, Y)
+    measured = [bool(np.isfinite(prof[i, :, 0]).sum() >= 8) for i in range(4)]
+    inner = sm & (d >= PLATE_IN)
+    area = max(float((d >= PLATE_IN).sum()), 1.0)
+    estimated = bool(inner.sum() < 30)
+    flat = np.median(T[..., :3][(d >= PLATE_IN) if estimated else inner], 0) if area > 1 else np.array([0.0, 0.0, 0.0])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        mean = np.nanmean(prof, 0) if np.isfinite(prof).any() else np.zeros((len(centers), 4))
+    mean = L._fill_nan(mean) if np.isfinite(mean).any() else np.tile([*flat, 255.0], (len(centers), 1))
+    for sdx in range(4):
+        ok = np.isfinite(prof[sdx, :, 0])
+        last = int(np.where(ok)[0][-1]) if ok.any() else -1
+        prof[sdx][~ok] = mean[~ok]
+        if 0 <= last < len(centers) - 1 and np.isfinite(prof[:, last + 1:, 0]).sum() == 0:
+            prof[sdx, last + 1:] = [*flat, 255.0]                  # weiter innen hat keine Seite gemessen: dort beginnt die Fläche
+    # Helligkeit entlang jeder Seite (Rahmen mit Verlauf): Faktor gegenüber dem Profil, in 8-px-Stufen
+    D = _plate_dist(X, Y, box, ch)
+    side = np.argmin(D, 0)
+    lum_p = prof[..., :3].sum(-1)                                  # (4, n)
+    along = {}
+    for sdx, name in enumerate(PLATE_SIDES):
+        u = X if sdx in (0, 2) else Y
+        length = (box[2] - box[0]) if sdx in (0, 2) else (box[3] - box[1])
+        u0 = box[0] if sdx in (0, 2) else box[1]
+        mk = sm & (side == sdx) & (d >= 0) & (d < 8)
+        if mk.sum() < 40 or not measured[sdx]:
+            along[name] = [{"u": 0.0, "k": 1.0}, {"u": 1.0, "k": 1.0}]
+            continue
+        ref = np.interp(d[mk], centers, lum_p[sdx])
+        val = pm[..., :3].sum(-1)[mk]
+        ub = np.clip(((u[mk] - u0) / 8.0).astype(int), 0, int(length // 8))
+        nbin = int(length // 8) + 1
+        num, den = np.bincount(ub, val * ref, nbin), np.bincount(ub, ref * ref, nbin)
+        cnt = np.bincount(ub, minlength=nbin)
+        k = np.where(cnt >= 12, num / np.maximum(den, 1e-6), np.nan)
+        if not np.isfinite(k).any():
+            along[name] = [{"u": 0.0, "k": 1.0}, {"u": 1.0, "k": 1.0}]
+            continue
+        k = np.clip(L._fill_nan(k[:, None])[:, 0], 0.3, 3.0)
+        k = cv2.GaussianBlur(k[None].astype(np.float32), (0, 0), 1.5, borderType=cv2.BORDER_REPLICATE)[0].astype(float)
+        pos = (np.arange(nbin) * 8.0 + 4.0) / max(length, 1.0)
+        along[name] = [{"u": round(float(pos[i]), 3), "k": round(float(k[i]), 3)} for i in _kp(pos, k, 0.04, 8)]
+    if inner.sum() >= 0.3 * area or inner.sum() >= 2500:
+        rows, cols = _field_fit(T[..., :3], inner)
+    else:                                                         # Fläche kaum sichtbar (Bild liegt darüber): eine Farbe
+        rows, cols = np.tile(flat, (h, 1)), np.zeros((w, 3))
+    r2 = lambda q: round(float(q), 2)
+    sides = {}
+    for sdx, name in enumerate(PLATE_SIDES):
+        keep = _kp(centers, prof[sdx], 3.0, 14)
+        sides[name] = [{"d": r2(centers[i]), "c": _hex(prof[sdx, i, :3] / max(prof[sdx, i, 3] / 255.0, 1e-3)),
+                        "a": round(float(prof[sdx, i, 3] / 255.0), 3)} for i in keep]
+    yk = _kp(np.arange(h, dtype=float), rows, 3.0, 16)
+    xk = _kp(np.arange(w, dtype=float), cols, 3.0, 16)
+    return {"kind": "plate", "size": [w, h], "box": [r2(v) for v in box],
+            "chamfer": {k: r2(v) for k, v in zip(("tl", "tr", "br", "bl"), ch)},
+            "sides_measured": {n: m_ for n, m_ in zip(PLATE_SIDES, measured)},
+            "border": {"note": "d = Abstand zur Kante in px, innen positiv; aussen (d < 0) Schein. An den Ecken gehen die "
+                               "Seitenprofile weich ineinander über, Eckschrägen nehmen das Mittel der Seiten.",
+                       "inner_from": PLATE_IN, "sides": sides,
+                       "along_note": "k = Helligkeitsfaktor entlang der Seite (u = 0 links bzw. oben, 1 rechts bzw. unten)",
+                       "along": along},
+            "interior": {"note": "Farbe = Zeilenfarbe + Spaltenabweichung", "measured": round(float(inner.sum() / area), 3),
+                         **({"estimated": "Fläche ganz verdeckt: Farbe aus der aufgefüllten Vorlage geschätzt"} if estimated else {}),
+                         "rows": [{"y": int(i), "c": _hex(rows[i])} for i in yk],
+                         "columns": [{"x": int(i), "dc": [round(float(v), 1) for v in cols[i]]} for i in xk]}}
+
+
+def plate_draw(sp):
+    """Tafel allein aus der Spez: RGBA 0..255."""
+    w, h = sp["size"]
+    Y, X = np.mgrid[0:h, 0:w].astype(np.float64) + 0.5
+    c = sp["chamfer"]
+    D = _plate_dist(X, Y, sp["box"], [c["tl"], c["tr"], c["br"], c["bl"]])
+    dmin = D.min(0)
+    wgt = np.exp(-(D - dmin[None]) / 1.5)                          # Seiten nach Nähe mischen (weiche Ecken)
+    wgt[4:] *= (D[4:] < 1e5)
+    ws = np.concatenate([wgt[:4], wgt[4:].sum(0, keepdims=True)], 0)
+    ws /= ws.sum(0, keepdims=True)
+    profs = []
+    for name in PLATE_SIDES:
+        k = sp["border"]["sides"][name]
+        pos = [p["d"] for p in k]
+        val = np.array([[*(np.array(_rgb(p["c"]), float) * p["a"]), p["a"] * 255.0] for p in k])
+        pr = np.stack([np.interp(dmin, pos, val[:, j]) for j in range(4)], -1)
+        al = sp["border"].get("along", {}).get(name)
+        if al:
+            i = PLATE_SIDES.index(name)
+            u = (X - sp["box"][0]) / max(sp["box"][2] - sp["box"][0], 1.0) if i in (0, 2) else (Y - sp["box"][1]) / max(sp["box"][3] - sp["box"][1], 1.0)
+            gain = np.interp(u, [q["u"] for q in al], [q["k"] for q in al])
+            gain = 1.0 + (gain - 1.0) * np.clip(dmin + 1.0, 0, 1)          # der Schein aussen bleibt
+            pr = np.concatenate([np.clip(pr[..., :3] * gain[..., None], 0, pr[..., 3:4]), pr[..., 3:4]], -1)
+        profs.append(pr)
+    profs.append(np.mean(profs, 0))
+    pm = sum(ws[i][..., None] * profs[i] for i in range(5))
+    a = pm[..., 3:4] / 255.0
+    edge = np.concatenate([pm[..., :3] / np.maximum(a, 1e-3), pm[..., 3:4]], -1)
+    it = sp["interior"]
+    rows = _lin(np.arange(h, dtype=float), [r["y"] for r in it["rows"]], [_rgb(r["c"]) for r in it["rows"]])
+    cols = _lin(np.arange(w, dtype=float), [r["x"] for r in it["columns"]], [r["dc"] for r in it["columns"]])
+    inner = np.concatenate([np.clip(rows[:, None] + cols[None], 0, 255), np.full((h, w, 1), 255.0)], -1)
+    n = sp["border"]["inner_from"]
+    t = np.clip((dmin - (n - 3.0)) / 3.0, 0, 1)[..., None]
+    return np.clip(edge * (1 - t) + inner * t, 0, 255)
+
+
+def plate_region(sp):
+    w, h = sp["size"]
+    Y, X = np.mgrid[0:h, 0:w].astype(np.float64) + 0.5
+    c = sp["chamfer"]
+    return _plate_dist(X, Y, sp["box"], [c["tl"], c["tr"], c["br"], c["bl"]]).min(0) >= -PLATE_OUT
+
+
 # ---------------------------------------------------------------- gemeinsam
 
 def measure(tex, seen=None, kind="panel"):
-    """Spez einer Textur: Balken mit runden Enden (kind "bar") oder Viereck."""
+    """Spez einer Textur: Balken mit runden Enden (kind "bar"), sonst Viereck mit Schrägen oder Tafel mit Eckschrägen,
+    je nachdem, welche Beschreibung die Vorlage beim Nachzeichnen besser trifft."""
     if kind == "bar":
         sp = bar_spec(tex, seen)
         if sp is not None:
             return sp
-    return quad_spec(L.fit(tex, seen))
+    tex = np.asarray(tex, np.float32)
+    big = tex.shape[0] * tex.shape[1] > 200000 or (seen is not None and np.asarray(seen).mean() < 0.5)
+    cands, errs = [], []
+    for fn in ((plate_spec,) if big else (lambda t, s: quad_spec(L.fit(t, s)), plate_spec)):
+        try:
+            sp = fn(tex, seen)
+            cands.append((check(sp, tex, seen)[0]["soft"], sp))
+        except Exception as e:                                   # diese Form passt nicht
+            errs.append(f"{type(e).__name__}: {e}")
+    if not cands:
+        raise ValueError("; ".join(errs)[:160])
+    return max(cands, key=lambda c: c[0])[1]
 
 
 def draw(sp, value=None):
     """RGBA 0..255 allein aus der Spez."""
     if sp["kind"] == "bar":
         return bar_draw(sp, value)
+    if sp["kind"] == "plate":
+        return plate_draw(sp)
     model = quad_model(sp)
     return L.composite(model, value)
 
@@ -426,6 +828,8 @@ def region(sp):
     """Wo die Spez etwas aussagt: beim Balken die Kapsel, beim Viereck Form + Schein (8 px)."""
     if sp["kind"] == "bar":
         return bar_region(sp)
+    if sp["kind"] == "plate":
+        return plate_region(sp)
     w, h = sp["size"]
     q = {s: (sp["edges"][s]["at"], sp["edges"][s]["slope"]) for s in L.SIDES}
     dmin, _ = L._nearest(L.side_distances(q, w, h))
