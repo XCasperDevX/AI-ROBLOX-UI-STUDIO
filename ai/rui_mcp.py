@@ -59,6 +59,12 @@ TOOLS = [
          "play": {"type": "boolean"}, "zones": {"type": "boolean"},
          "press": {"type": "string", "description": "ids im Press-Zustand, kommagetrennt"}},
          "required": ["path"]}},
+    {"name": "rui_assets", "description": "Bilder eines Dokuments: action status (Tabelle), generate (ohne yes nur Plan und Kosten; Kosten nur mit Zustimmung der Person), "
+                                          "upload (Open Cloud, Sperrdatei im Spielprojekt into), moderation (Pruefstatus aktualisieren).",
+     "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["status", "generate", "upload", "moderation"]},
+                                                      "path": S, "into": S, "yes": {"type": "boolean"},
+                                                      "only": {"type": "array", "items": S}},
+                     "required": ["action"]}},
     {"name": "rui_matrix", "description": "Vorschau-Matrix: Geraete x Themes x Sprachen (normal, pseudo = +40 % Text) x Datenlagen (leer, normal, extrem) auf einer Seite. Zum Pruefen vor dem Fertigmelden.",
      "inputSchema": {"type": "object", "properties": {"path": S, "devices": {"type": "array", "items": S}, "themes": {"type": "array", "items": S},
                                                       "locales": {"type": "array", "items": S}, "scenarios": {"type": "array", "items": S}},
@@ -205,6 +211,18 @@ class Session:
             r = core.render(a["path"], a.get("devices"), a.get("theme"), bool(a.get("play")), bool(a.get("zones")), a.get("press"))
             imgs = [{"type": "image", "data": core.image_b64(i["out"]), "mimeType": "image/png"} for i in r["images"]]
             return r, imgs
+        if name == "rui_assets":
+            import rui_assets
+            act = a["action"]
+            if act == "status":
+                return rui_assets.status(a["path"], a.get("into")), []
+            if act == "generate":
+                return rui_assets.generate(a["path"], bool(a.get("yes")), a.get("only")), []
+            if act == "upload":
+                return rui_assets.upload(a["path"], a["into"]), []
+            if act == "moderation":
+                return rui_assets.refresh_moderation(a["into"]), []
+            raise core.RuiError("action: status, generate, upload, moderation")
         if name == "rui_matrix":
             import rui_visual
             r = rui_visual.matrix(a["path"], a.get("devices"), a.get("themes"), a.get("locales"), a.get("scenarios"))

@@ -166,6 +166,10 @@
         "designViewport": {
           "description": "Referenzaufloesung fuer Preview und Pixel-Diff.",
           "$ref": "#/$defs/Vector2Value"
+        },
+        "imageStyle": {
+          "type": "string",
+          "description": "Stil-Vorsatz fuer Bild-Prompts (rui assets generate). Ein Design-System (design-Datei) kann ihn ebenfalls liefern."
         }
       }
     },

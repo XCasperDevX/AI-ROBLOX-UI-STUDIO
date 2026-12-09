@@ -152,3 +152,11 @@ Proprietär, alle Rechte vorbehalten (siehe [`LICENSE`](LICENSE)). SwissUI-Studi
 - `python ai/rui.py diff <alt> [<neu>]`: alt | neu | markierte Unterschiede pro Gerät und Theme, dazu die Liste geänderter Knoten, Properties, Tokens und Regeln. Ohne `<neu>` gegen den letzten Git-Stand.
 - CI (Job „Vorschau-Diff“): Ändert ein PR den Renderer, werden alle Beispiele mit altem und neuem Renderer im selben Browser gerendert. Weicht ein Bild ab, schlägt der Job fehl, ausser der PR trägt das Label `visuelle-aenderung`. Für geänderte Dokumente hängt er Diff-Seiten als Artefakt `vorschau-diff` an.
 - Runtime als Wally-Paket: siehe `export/react-luau/runtime/README.md`.
+
+## Bilder: erzeugen, hochladen, Moderation
+
+- `python ai/rui.py assets status <dok> --into <projekt>`: welche Bilder fehlen, welche hochgeladen sind, Moderationsstand.
+- `python ai/rui.py assets generate <dok>`: ohne `--yes` nur Plan mit Kostenschätzung; mit `--yes` erzeugt das eingestellte Backend (`assets/tools/generate.py --set-backend`) die Bilder. Stil kommt aus `meta.imageStyle`. Danach: transparente Ränder beschneiden, max. 1024 px, Vorschlag für `SliceCenter`.
+- `python ai/rui.py assets upload <dok> --into <projekt>`: lädt über die Open Cloud Assets API hoch (Open-Cloud-Schlüssel `ROBLOX_API_KEY` mit asset:read/asset:write und `ROBLOX_CREATOR_USER_ID` oder `ROBLOX_CREATOR_GROUP_ID` in `.env.local`, die Person trägt sie selbst ein). Jede Datei nur einmal (sha256), die IDs stehen in `rui.assets.lock.json` im Projekt, das Dokument bleibt unverändert.
+- `python ai/rui.py assets moderation --into <projekt>`: Moderationsstand nachfragen. Abgelehnte oder noch nicht freigegebene Bilder ergeben beim Export die Warnung W14.
+- Beim Export ohne URI: im Spiel leer, in Studio ein Platzhalterbild. `Ui.preload()` lädt alle Bilder vorab.
