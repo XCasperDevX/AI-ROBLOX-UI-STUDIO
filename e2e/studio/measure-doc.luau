@@ -21,9 +21,9 @@ for _, s in SCENARIOS do
 	svc:SetDeviceAsync(s.device or builtin[s.builtin]); task.wait(0.8)
 	table.insert(out, "== " .. s.label .. " vp=" .. tostring(workspace.CurrentCamera.ViewportSize))
 	for _, e in Importer.measure(gui) do
-		table.insert(out, string.format("%s|%.2f|%.2f|%.2f|%.2f|%s|%s|%s|%s|%s|%s|%s",
+		table.insert(out, string.format("%s|%.2f|%.2f|%.2f|%.2f|%s|%s|%s|%s|%s|%s|%s|%s",
 			e.id, e.x, e.y, e.w, e.h, e.bg, tostring(e.bgT), tostring(e.textSize or ""), tostring(e.tbW or ""),
-			tostring(e.tbH or ""), tostring(e.textColor or ""), tostring(e.corner or "")))
+			tostring(e.tbH or ""), tostring(e.textColor or ""), tostring(e.corner or ""), tostring(e.top or "")))
 	end
 end
 return table.concat(out, "\n")

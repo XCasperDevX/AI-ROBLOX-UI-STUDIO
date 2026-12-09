@@ -12,6 +12,7 @@ Vergleicht die Browser-Preview (`renderer/`) mit der nativen Darstellung in Robl
 | `inkcheck.py` | Strichstärke und Glyphhöhe pro Textfeld (Pillow) |
 | `studio/importer.luau` | Dokument → native Instances (StyleSheet, StyleRule, StyleDerive, StyleLink, StyleQuery, Tokens als Attribute) |
 | `studio/measure-run.luau` | Misst alle Szenarien im Edit-Modus im Format von `measure.txt` |
+| `studio/behavior-react.luau` | Verhaltenstest des React-Exports (#9 Schritt 7): mount mit Mock-Daten, `patch` ändert die Anzeige, umsortierte Liste folgt der Datenfolge, Zähler für `on<Signal>` |
 | `studio/measure-coregui.luau` | Misst im Play-Modus GetGuiInset, ScreenInsets, Topbar, Chatfenster, Touch-Steuerung und das UI |
 | `calibration/font-metrics.json` | In Studio gemessene Schriftmetriken (Montserrat ExtraBold, GothamSSm Medium) |
 | `calibration/measure-fonts.luau` | Messskript dazu; neue Fonts brauchen einen Lauf |
@@ -38,6 +39,11 @@ Ohne `CHROME_PATH` nutzt playwright-core ein von Playwright installiertes Chromi
 3. Device Simulator: Custom Devices `RUI_<w>x<h>` (Form Desktop); für Touch ein eingebautes Phone (z. B. „iPhone 6 Plus“), das setzt `PreferredInput = Touch`.
 4. `studio/measure-run.luau` (Shop) bzw. `studio/measure-doc.luau` (beliebiges Dokument, GUI-Name und Szenarien oben im Script) ausführen und als `fixtures/<lauf>/measure.txt` speichern, pro Szenario einen Screenshot `<szenario>.jpg` in Viewport-Grösse.
 5. Für CoreGui: Gerät wählen, Play starten, `studio/measure-coregui.luau` im Client ausführen.
+
+## Sichtbarkeit und React-Weg (Issue #9)
+- Jede Messung hat eine 13. Spalte `top`: die `rui_id` des obersten Objekts am Mittelpunkt des Elements. Studio fragt `GetGuiObjectsAtPosition` (StarterGui bzw. PlayerGui), der Browser `elementsFromPoint`. `compare.js` meldet Unterschiede als `oben`; so fällt ein Fehler wie #7 (Backdrop über dem Inhalt) auf. Ältere Fixtures ohne Spalte werden ohne diese Prüfung verglichen.
+- React-Weg messen: `python ai/rui.py export <dok> --debug-ids` (setzt `rui_id`), Modul nach Studio, `mount(StarterGui, Mock)`, dann `studio/measure-doc.luau` mit dem GUI-Namen. Fixtures heissen `studio-react-<beispiel>` neben `studio-react-pr3`.
+- Noch in Studio zu prüfen: dass `GetGuiObjectsAtPosition` im Edit-Modus auf StarterGui antwortet und das oberste Objekt zuerst liefert.
 
 ## Wichtige Erkenntnisse
 - Explizit gesetzte Instance-Properties schlagen StyleRules immer: responsive Werte nur in Regeln.

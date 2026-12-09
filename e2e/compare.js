@@ -18,8 +18,8 @@ function parseStudio() {
   for (const line of fs.readFileSync(STUDIO + "/measure.txt", "utf8").split(/\r?\n/)) {
     if (line.startsWith("#") || !line.trim()) continue;
     if (line.startsWith("==")) { cur = line.split(" ")[1]; out[cur] = {}; continue; }
-    const [id, x, y, w, h, bg, bgT, textSize, tbW, tbH, textColor, corner] = line.split("|");
-    out[cur][id] = { id, x: +x, y: +y, w: +w, h: +h, bg, bgT: +bgT, textSize: textSize ? +textSize : undefined, tbW: tbW ? +tbW : undefined, tbH: tbH ? +tbH : undefined, textColor: textColor || undefined, corner: corner || undefined };
+    const [id, x, y, w, h, bg, bgT, textSize, tbW, tbH, textColor, corner, top] = line.split("|");
+    out[cur][id] = { id, x: +x, y: +y, w: +w, h: +h, bg, bgT: +bgT, textSize: textSize ? +textSize : undefined, tbW: tbW ? +tbW : undefined, tbH: tbH ? +tbH : undefined, textColor: textColor || undefined, corner: corner || undefined, top: top || undefined };
   }
   return out;
 }
@@ -43,6 +43,8 @@ function parseStudio() {
       const bad = Object.entries(d).filter(([, v]) => Math.abs(v) > GEO_TOL);
       if (bad.length) geo.push({ id: e.id, kind: "geometrie", ...Object.fromEntries(bad.map(([k, v]) => [k, +v.toFixed(2)])) });
       if (e.bgT < 1 && s.bgT < 1 && e.bg !== s.bg) geo.push({ id: e.id, kind: "farbe", web: e.bg, studio: s.bg });
+      // Sichtbarkeit: welches Element liegt am Mittelpunkt oben (Studio: GetGuiObjectsAtPosition, Browser: elementsFromPoint)
+      if (s.top && e.top && s.top !== e.top) geo.push({ id: e.id, kind: "oben", web: e.top, studio: s.top });
       if (s.textSize !== undefined && e.text) {
         if (e.textSize !== s.textSize) geo.push({ id: e.id, kind: "textSize", web: e.textSize, studio: s.textSize });
         if (Math.abs(e.tbW - s.tbW) > TEXT_TOL || Math.abs(e.tbH - s.tbH) > TEXT_TOL)
@@ -100,7 +102,8 @@ function parseStudio() {
       pixel: { flaecheAbweichendProzent: +(100 * res.flaecheAbw / res.flaechePx).toFixed(2), textAbweichendProzent: +(100 * res.textAbw / Math.max(1, res.textPx)).toFixed(2) },
     };
     const g = geo.filter((x) => x.kind === "geometrie").length, t = geo.filter((x) => x.kind === "textBounds").length;
-    console.log(`${size}: Geometrie-Abweichungen ${g}, TextBounds ${t}, Flaeche ${report[size].pixel.flaecheAbweichendProzent}%, Text ${report[size].pixel.textAbweichendProzent}%`);
+    const ob = geo.filter((x) => x.kind === "oben").length;
+    console.log(`${size}: Geometrie-Abweichungen ${g}, TextBounds ${t}, oben ${ob}, Flaeche ${report[size].pixel.flaecheAbweichendProzent}%, Text ${report[size].pixel.textAbweichendProzent}%`);
   }
   fs.writeFileSync(DIFF + "/report.json", JSON.stringify(report, null, 1));
   await browser.close();

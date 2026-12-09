@@ -10,9 +10,9 @@ local out = {}
 local function dump(label)
 	table.insert(out, "== " .. label .. " vp=" .. tostring(workspace.CurrentCamera.ViewportSize))
 	for _, e in Importer.measure(gui) do
-		table.insert(out, string.format("%s|%.2f|%.2f|%.2f|%.2f|%s|%s|%s|%s|%s|%s|%s",
+		table.insert(out, string.format("%s|%.2f|%.2f|%.2f|%.2f|%s|%s|%s|%s|%s|%s|%s|%s",
 			e.id, e.x, e.y, e.w, e.h, e.bg, tostring(e.bgT), tostring(e.textSize or ""), tostring(e.tbW or ""),
-			tostring(e.tbH or ""), tostring(e.textColor or ""), tostring(e.corner or "")))
+			tostring(e.tbH or ""), tostring(e.textColor or ""), tostring(e.corner or ""), tostring(e.top or "")))
 	end
 end
 for _, s in { { 1920, 1080 }, { 1280, 720 }, { 1024, 768 }, { 844, 390 } } do
