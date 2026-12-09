@@ -75,3 +75,11 @@ def test_cli_list_ohne_sammlung():
                        capture_output=True, text=True, encoding="utf-8", cwd=ROOT)
     assert r.returncode == 0, r.stderr
     assert json.loads(r.stdout)["ok"] is True
+
+
+def test_einlesen_unterordner_werden_tags(tmp_path):
+    base = tmp_path / "s"
+    _img(base / "eingang" / "vfx" / "Fire" / "12.png")
+    r = s.einlesen(base=str(base), urheber="Sammlung", lizenz="keine Angabe")
+    e = s.liste(base=str(base))["eintraege"][0]
+    assert r["neu"] == ["fire-12"] and e["kategorie"] == "vfx" and e["tags"] == ["fire"]

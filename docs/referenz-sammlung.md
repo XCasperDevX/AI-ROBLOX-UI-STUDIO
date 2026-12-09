@@ -28,3 +28,14 @@ in Exporte oder ins Spiel.
   (z. B. CC0, MIT, CC BY mit Nennung). Dafür ist eine Lizenzangabe Pflicht.
 - **Kein automatisches Laden.** ui-resources.com verbietet in seinen Nutzungsbedingungen Scraping,
   Browser-Automation und Massen-Downloads ohne Erlaubnis; KIs laden dort nichts selbst.
+
+## Beispiel: VFX-Texturpack von roclicks.gg
+
+Die drei Zips (`vfx-texture-pack-1-sprites`, `-2-flipbooks`, `-3-beams-trails`) ohne Lizenzangabe so einlesen:
+entpacken nach `refs/sammlung/eingang/vfx/`, dann
+
+    python ai/rui.py sammlung einlesen --quelle https://roclicks.gg/assets --urheber "RoClicks-Sammlung (Urheber unbekannt)" --lizenz "keine Angabe"
+
+Unterordner wie `Fire` oder `Smoke` werden zu Tags (`sammlung list --kategorie vfx --tag fire`).
+Für das Repo eigene Effekte zeichnen: `python assets/tools/ui_fx.py` (Glow, Sonnenstrahlen, Funkeln, Ring,
+Speedlines, Halbton, Schimmer).

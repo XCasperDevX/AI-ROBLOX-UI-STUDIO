@@ -10,6 +10,7 @@ im genannten Ordner. Wer etwas aus SwissUI-Studio weitergibt, gibt diese Lizenzt
 | Was | Von | Lizenz | Lizenztext |
 |---|---|---|---|
 | Wissensdateien des Skills `roblox-ui-maker` | RoClicks ([roclicks.gg](https://roclicks.gg), [roclicks-skills](https://github.com/zriptic/roclicks-skills)) | MIT | `third_party/roclicks-skills/LICENSE` |
+| `vfxtex.py` (Texturen mit numpy zeichnen), daraus unsere Effekte in `assets/fx/` | RoClicks, nach roblox-animation-vfx von TabooHarmony ([Roqer](https://github.com/S4US/Roqer)) | MIT | `third_party/roclicks-skills/roblox-vfx/LICENSE`, `LICENSE-ROQER-SKILLS.txt` |
 
 ## Vom Werkzeug geladen (nicht im Repository, jederzeit neu ladbar)
 
@@ -41,6 +42,12 @@ Ihre Bilder sind nicht Teil des Projekts.
 
 Danke auch an die Community hinter [UI Resources](https://ui-resources.com) für die Sammlung und an
 [RoClicks](https://roclicks.gg) für das offen geteilte Praxiswissen.
+
+## Nicht im Repository: VFX-Texturpack von roclicks.gg
+
+Das Pack mit 1936 Effekt-Texturen (Sprites, Flipbooks, Beams & Trails) hat keine Lizenzangabe. Die Datei- und
+Ordnernamen deuten auf eine Sammlung von Werken verschiedener Leute hin. Es bleibt deshalb nur in der lokalen
+Sammlung. Unsere Effekte in `assets/fx/` sind selbst gezeichnet (`python assets/tools/ui_fx.py`).
 
 ## Eigene Referenz-Sammlung
 

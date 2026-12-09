@@ -160,12 +160,15 @@ def einlesen(base=None, quelle=None, urheber=None, lizenz=None):
     neu, doppelt = [], []
     for dirpath, _, files in os.walk(inbox):
         rel = os.path.relpath(dirpath, inbox)
-        kat = "unsortiert" if rel == "." else rel.split(os.sep)[0]
+        parts = [] if rel == "." else rel.split(os.sep)
+        kat = parts[0] if parts else "unsortiert"
+        tags = [_slug(x) for x in parts[1:]]  # tiefere Ordner (z. B. Fire, Smoke) werden Tags
         for fn in sorted(files):
             if fn.startswith("."):
                 continue
             r = add(os.path.join(dirpath, fn), kat, quelle=quelle, urheber=urheber, lizenz=lizenz,
-                    base=base, move=True)
+                    base=base, move=True, tags=tags,
+                    titel="-".join(tags + [os.path.splitext(fn)[0]]) if tags else None)
             if r["neu"]:
                 neu.append(r["eintrag"]["id"])
             else:

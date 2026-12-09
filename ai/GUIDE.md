@@ -40,6 +40,8 @@ Du baust **native Roblox-UIs**, keine Webseiten. Du schreibst dafür ein **Roblo
 - **Icons**: zuerst die offenen Sets (Lucide, Bootstrap, Phosphor, Material Symbols, Lizenzen in `CREDITS.md`):
   `python ai/rui.py icons search <wort>`, dann `icons png <set>/<stil>/<name> --size 256 --color #RRGGBB`.
   Ein Set pro UI, nicht mischen. Nie Icons aus Flaticon/Freepik oder Community-Packs ins Repo.
+- **Effekte** (Glow, Sonnenstrahlen, Funkeln, Ring, Speedlines, Halbton, Schimmer): eigene Texturen in `assets/fx/`
+  (weiss auf transparent, mit ImageColor3 einfärben). Neue zeichnet `python assets/tools/ui_fx.py`.
 - **Lokale Referenz-Sammlung** der Person (`refs/sammlung/`, nur Referenz): `python ai/rui.py sammlung list
   [--kategorie effekte] [--tag sunburst]`, Testbilder mit `sammlung testbild <id>`. Nichts daraus in Dokumente,
   Assets oder Exporte übernehmen (ausser `nutzung: frei`). Anleitung: `docs/referenz-sammlung.md`.

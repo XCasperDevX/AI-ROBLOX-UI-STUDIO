@@ -13,3 +13,7 @@ AutomaticCanvasSize).
 
 Hinweis: `UI_RESOURCES.md` des Originals ist nicht übernommen. Es empfiehlt automatisches Laden von
 ui-resources.com; deren Nutzungsbedingungen verbieten das ohne Erlaubnis des Betreibers.
+
+Zusätzlich übernommen (2026-12-09, gleicher Commit): `roblox-vfx/scripts/vfxtex.py` unverändert, mit
+`roblox-vfx/LICENSE` (MIT, RoClicks) und `roblox-vfx/LICENSE-ROQER-SKILLS.txt` (MIT, TabooHarmony).
+Genutzt von `assets/tools/ui_fx.py`, das unsere eigenen UI-Effekte in `assets/fx/` zeichnet.
