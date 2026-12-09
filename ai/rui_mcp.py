@@ -25,7 +25,7 @@ INSTRUCTIONS = (
     "Fester Ablauf: 1) rui_guide einmal lesen. 2) rui_documents, dann rui_new (Vorlage) oder bestehendes Dokument lesen. "
     "3) rui_live melden, damit die Person in der Web-App zusieht. 4) Aendern mit rui_patch (klein) oder rui_write (ganz); "
     "beide pruefen automatisch. Fehler beheben, bis ok=true. 5) rui_render fuer desktop und phone, Bilder ansehen und verbessern. "
-    "6) Export nur auf Wunsch (rui_export); in Roblox Studio direkt mit rui_studio (status, import, measure, push). 7) rui_live done. Nie HTML/CSS bauen, nie Properties erfinden: rui_lookup fragen."
+    "6) Export nur auf Wunsch (rui_export); in Roblox Studio direkt mit rui_studio (status, import, measure, push). 7) rui_live done. Nie HTML/CSS bauen, nie Properties erfinden: rui_lookup fragen. Stil-Vorbilder: rui_refs (nur Referenz, nichts kopieren)."
 )
 
 S = {"type": "string"}
@@ -124,6 +124,17 @@ TOOLS = [
          "overwrite": {"type": "boolean", "default": False, "description": "vorhandenes Bild gleichen Namens ersetzen"},
          "seed": {"type": "integer"}},
          "required": ["name", "prompt"]}},
+    {"name": "rui_refs", "description": "Stil-Vorbilder aus der Referenz-Bibliothek roblox-ai (echte Roblox-Shops, Inventare, HUDs, Spiele, Creator-Posts). "
+                                        "NUR REFERENZ, NICHTS KOPIEREN: Stil ablesen und eigenes Design bauen; keine Ausschnitte, Icons, Logos, Figuren, Texte, kein 1:1-Layout. "
+                                        "action status (geholt?), search (query, z. B. 'pet shop dark'), view (bis 4 Pfade, Bilder zum Ansehen), palette (Farbanteile eines Bilds). "
+                                        "Fehlt die Bibliothek: die Person `python ai/rui.py refs fetch` ausfuehren lassen (oder action fetch).",
+     "inputSchema": {"type": "object", "properties": {
+         "action": {"type": "string", "enum": ["status", "fetch", "search", "view", "palette"]},
+         "query": S, "collection": {"type": "string", "enum": ["ui-styles", "game-refs", "x-refs", "thumbnails", "logos", "visual-refs"]},
+         "kind": {"type": "string", "enum": ["image", "game", "post"]},
+         "limit": {"type": "integer", "default": 10}, "offset": {"type": "integer", "default": 0},
+         "paths": {"type": "array", "items": S, "maxItems": 4}, "path": S},
+         "required": ["action"]}},
 ]
 
 
@@ -269,6 +280,24 @@ class Session:
             return core.live(self.thread(a), a.get("path"), a.get("focus"), a.get("note"), bool(a.get("done"))), []
         if name == "rui_image":
             return image(a)
+        if name == "rui_refs":
+            import rui_refs
+            act = a["action"]
+            try:
+                if act == "status":
+                    return rui_refs.status(), []
+                if act == "fetch":
+                    return rui_refs.fetch(), []
+                if act == "search":
+                    return rui_refs.search(a["query"], a.get("collection"), a.get("kind"), a.get("limit") or 10, a.get("offset") or 0), []
+                if act == "view":
+                    r = rui_refs.view(a.get("paths") or [a["path"]])
+                    return r, [{"type": "image", "data": core.image_b64(i["out"]), "mimeType": "image/png"} for i in r["images"][:4]]
+                if act == "palette":
+                    return rui_refs.palette(a["path"]), []
+            except rui_refs.RefsError as e:
+                raise core.RuiError(str(e))
+            raise core.RuiError("action: status, fetch, search, view, palette")
         raise core.RuiError(f"Unbekanntes Tool {name}")
 
     def handle(self, msg):

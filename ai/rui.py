@@ -31,6 +31,10 @@ Gleiche Funktionen wie der MCP-Server. Ausgabe als JSON (ausser guide).
   python ai/rui.py live <dok.json> --thread "<KI und Aufgabe>" [--focus id] [--note "..."]
   python ai/rui.py live --thread "<...>" --done
   python ai/rui.py studio status|import|push|measure|select|remove [<dok.json>] [--target id]   Roblox Studio ueber das Plugin
+  python ai/rui.py refs status|fetch [--with thumbnails,logos] [--latest]   Referenz-Bibliothek roblox-ai (lokal, gitignored)
+  python ai/rui.py refs search <Suchwoerter> [--collection ui-styles] [--kind image|game|post] [--limit 10]
+  python ai/rui.py refs view <pfad> [<pfad> ...] | refs palette <pfad>    Stil-Vorbild ansehen (nur Referenz, nichts kopieren)
+  python ai/rui.py refs bench [--only id,id] [--limit N] [--rounds N] [--api] | refs bench-list   ref2ui an echten Spiel-UIs messen
   python ai/rui.py prompt                                  Komplett-Prompt zum Einfuegen in Chat-KIs ohne Dateizugriff
 """
 import json
@@ -40,7 +44,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rui_core as core  # noqa: E402
 
-FLAGS = {"policy", "play", "zones", "done", "debug-ids", "fail-on-contract-change", "yes"}
+FLAGS = {"latest", "api", "policy", "play", "zones", "done", "debug-ids", "fail-on-contract-change", "yes"}
 
 
 def parse(argv):
@@ -190,6 +194,33 @@ def main(argv):
                 print("--into <Spielprojekt> fehlt", file=sys.stderr)
                 return 2
             r = core.remove(pos[0], opt["into"])
+        elif cmd == "refs":
+            import rui_refs
+            sub = pos[0] if pos else "status"
+            try:
+                if sub == "status":
+                    r = rui_refs.status()
+                elif sub == "fetch":
+                    r = rui_refs.fetch([c for c in (opt.get("with") or "").split(",") if c], opt.get("latest", False))
+                elif sub == "search":
+                    r = rui_refs.search(" ".join(pos[1:]), opt.get("collection"), opt.get("kind"),
+                                        int(opt.get("limit", 10)), int(opt.get("offset", 0)))
+                elif sub == "view":
+                    r = rui_refs.view(pos[1:])
+                elif sub == "palette":
+                    r = rui_refs.palette(pos[1])
+                elif sub == "bench-list":
+                    r = rui_refs.bench_list()
+                elif sub == "bench":
+                    r = rui_refs.bench([i for i in (opt.get("only") or "").split(",") if i] or None, opt.get("limit"),
+                                       opt.get("rounds"), opt.get("api", False))
+                    print(open(os.path.join(core.ROOT, r["summary"]), encoding="utf-8").read())
+                    return 0
+                else:
+                    print("refs: status, fetch, search, view, palette, bench, bench-list", file=sys.stderr)
+                    return 2
+            except rui_refs.RefsError as e:
+                raise core.RuiError(str(e))
         elif cmd == "live":
             r = core.live(opt.get("thread"), pos[0] if pos else None, opt.get("focus"), opt.get("note"), opt.get("done", False))
         else:

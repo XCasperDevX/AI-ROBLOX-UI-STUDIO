@@ -29,3 +29,8 @@ studio-plugin/build/
 *.gen.png
 # Token des lokalen Bild-Servers
 image-server/token.txt
+# Referenz-Bibliothek roblox-ai (ai/rui_refs.py): Bilder gehoeren den Spielen, nur lokal.
+# Versioniert sind nur refs/README.md und refs/bench.json (Pfade, keine Bilder).
+refs/library/
+refs/scenes/
+refs/bench-out/
