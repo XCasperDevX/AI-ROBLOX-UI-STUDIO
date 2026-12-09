@@ -11,7 +11,7 @@ Gleiche Funktionen wie der MCP-Server. Ausgabe als JSON (ausser guide).
   python ai/rui.py render <dok.json> [--devices desktop,phone] [--theme theme-light] [--play] [--zones] [--press id]
   python ai/rui.py lookup <Klasse|Enum> [--filter Text]    Roblox API Registry
   python ai/rui.py export <dok.json> --format react-luau|instances [--out <ordner>]
-  python ai/rui.py export <dok.json> --into <Spielprojekt> [--packages <Luau>] [--asset-map <json>] [--debug-ids] [--fail-on-contract-change]
+  python ai/rui.py export <dok.json> --into <Spielprojekt> [--packages <Luau>] [--asset-map <json>] [--debug-ids] [--fail-on-contract-change] [--runtime embedded|package]
   python ai/rui.py project add <Spielprojekt> [--export-dir src/client/UI]   Spielprojekt einmal freigeben (legt rui.project.json an)
   python ai/rui.py project list | project remove <Spielprojekt>
   python ai/rui.py watch <Spielprojekt>                    Dokumente aus rui.project.json bei jeder Aenderung pruefen und exportieren
@@ -105,7 +105,8 @@ def main(argv):
             r = core.export(pos[0], opt.get("format", "react-luau"), opt.get("out"), into=opt.get("into"),
                             packages=opt.get("packages"), asset_map=opt.get("asset-map"),
                             debug_ids=True if opt.get("debug-ids") else None,
-                            fail_on_contract_change=bool(opt.get("fail-on-contract-change")))
+                            fail_on_contract_change=bool(opt.get("fail-on-contract-change")),
+                            runtime=opt.get("runtime"))
         elif cmd == "studio":
             r = core.studio(pos[0], pos[1] if len(pos) > 1 else None, opt.get("target"))
         elif cmd == "project":

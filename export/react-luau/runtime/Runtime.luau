@@ -1,10 +1,46 @@
 -- Laufzeit-Hilfen fuer den React-Luau-Export von swissui-studio.
--- Wird unveraendert in jeden Export kopiert. Kein React noetig: nur native Instances.
+-- Wird in jeden Export kopiert (runtime "embedded") oder einmal als Wally-Paket roswiss/swissui-runtime
+-- geladen (runtime "package"). Kein React noetig: nur native Instances.
 
 local GuiService = game:GetService("GuiService")
 local TweenService = game:GetService("TweenService")
 
 local Runtime = {}
+
+-- Version der Runtime (SemVer). Exporte nennen die Mindestversion, die sie brauchen (Runtime.check).
+-- Gleiche Nummer in wally.toml. Neue Funktionen: Minor erhoehen; geaenderte Schnittstelle: Major.
+Runtime.version = "1.0.0"
+
+local function parseVersion(text: string): { number }
+	local out = {}
+	for part in string.gmatch(text, "%d+") do
+		table.insert(out, tonumber(part) :: number)
+	end
+	return out
+end
+
+-- Prueft beim Laden, ob diese Runtime fuer einen Export reicht. Gleiche Major-Version, sonst mindestens min.
+function Runtime.check(min: string, uiName: string)
+	local have, need = parseVersion(Runtime.version), parseVersion(min)
+	local ok = (have[1] or 0) == (need[1] or 0)
+	if ok then
+		for i = 2, 3 do
+			local h, n = have[i] or 0, need[i] or 0
+			if h ~= n then
+				ok = h > n
+				break
+			end
+		end
+	end
+	if not ok then
+		error(string.format(
+			"[SwissUI-Studio] %s braucht die Runtime %s (gleiche Hauptversion, mindestens diese), geladen ist %s. Paket aktualisieren (wally install) oder neu exportieren.",
+			uiName,
+			min,
+			Runtime.version
+		), 2)
+	end
+end
 
 export type Animation = {
 	target: string,

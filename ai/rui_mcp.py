@@ -67,7 +67,8 @@ TOOLS = [
                                           "into = Pfad eines freigegebenen Spielprojekts (rui.project.json): schreibt direkt in dessen exportDir, nur geaenderte Dateien.",
      "inputSchema": {"type": "object", "properties": {"path": S, "format": {"type": "string", "enum": ["react-luau", "instances"]},
                                                       "into": {"type": "string", "description": "Spielprojekt (von der Person mit 'rui project add' freigegeben)"},
-                                                      "debugIds": {"type": "boolean"}},
+                                                      "debugIds": {"type": "boolean"},
+                                                      "runtime": {"type": "string", "enum": ["embedded", "package"]}},
                      "required": ["path", "format"]}},
     {"name": "rui_studio", "description": "Roblox Studio ueber das Studio-Plugin steuern. action: status (verbunden? Place? freigegeben?), "
                                           "import (Dokument als native Instances in Studio, bleibt per Live-Sync aktuell), push (Aenderungen der Person "
@@ -201,7 +202,7 @@ class Session:
             return core.lookup(a["name"], a.get("filter")), []
         if name == "rui_export":
             return core.export(a["path"], a.get("format") or "react-luau", into=a.get("into"),
-                               debug_ids=a.get("debugIds")), []
+                               debug_ids=a.get("debugIds"), runtime=a.get("runtime")), []
         if name == "rui_studio":
             r = core.studio(a["action"], a.get("path"), a.get("target"))
             if a["action"] == "import":
