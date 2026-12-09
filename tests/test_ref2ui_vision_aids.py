@@ -186,3 +186,15 @@ def test_material_grain_and_stripes(tmp_path):
     from PIL import Image
     a = np.asarray(Image.open(t))
     assert a.shape == (256, 256, 4) and 40 < a[..., 3].mean() < 120
+
+
+def test_prompts_pack_fits_sheet():
+    from ref2ui import prompts
+    items = [{"id": f"s{i}", "box": [0, 0, 250, 90]} for i in range(4)] + [{"id": "band", "box": [0, 0, 560, 58]}]
+    placed, f = prompts.pack(items)
+    assert len(placed) == 5 and f > 1
+    rects = [r for _, r in placed]
+    for i, a in enumerate(rects):
+        assert a[0] >= prompts.MARGIN and a[0] + a[2] <= prompts.SHEET[0] - prompts.MARGIN and a[1] + a[3] <= prompts.SHEET[1] - prompts.MARGIN
+        for b in rects[i + 1:]:
+            assert a[0] + a[2] + prompts.GAP <= b[0] or b[0] + b[2] + prompts.GAP <= a[0] or a[1] + a[3] + prompts.GAP <= b[1] or b[1] + b[3] + prompts.GAP <= a[1]

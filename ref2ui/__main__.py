@@ -41,6 +41,14 @@ def main(argv=None):
     ins.add_argument("--node", action="append", default=[])
     ins.add_argument("--box", action="append", default=[], help="x,y,w,h in Pixeln des normalisierten Bildes")
     ins.add_argument("--out")
+    pr_ = sub.add_parser("prompts", help="Spritesheet-Referenz und Prompt aus den Messprofilen")
+    pr_.add_argument("run")
+    pr_.add_argument("--out")
+    pr_.add_argument("--only", help="Komma-Liste von Slot-ids")
+    pl = sub.add_parser("place", help="Geliefertes Spritesheet zerschneiden und exakt in die Slots einpassen")
+    pl.add_argument("run")
+    pl.add_argument("sheet")
+    pl.add_argument("--layout")
     v = sub.add_parser("validate")
     v.add_argument("scene")
     a = ap.parse_args(argv)
@@ -82,6 +90,14 @@ def main(argv=None):
     if a.cmd == "inspect":
         from . import inspect as insp
         print(insp.render(a.run, a.node, [b.split(",") for b in a.box], a.out))
+        return 0
+    if a.cmd == "prompts":
+        from . import prompts
+        print(json.dumps(prompts.write(a.run, a.out, a.only.split(",") if a.only else None), ensure_ascii=False))
+        return 0
+    if a.cmd == "place":
+        from . import prompts
+        print(json.dumps({"placed": prompts.place(a.run, a.sheet, a.layout)}, ensure_ascii=False))
         return 0
     if a.cmd == "validate":
         from . import vision

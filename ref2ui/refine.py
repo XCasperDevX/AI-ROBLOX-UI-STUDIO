@@ -26,6 +26,14 @@ PROMPT = (
 )
 
 
+def _quality(rep):
+    """Gütemass der Schleife: UI-Treue (gleiche Pixel) plus halb so stark der Wahrnehmungs-Wert aller Elemente
+    (SSIM, Farbe, Kanten, Korn). So zählt auch, was das Auge sieht, nicht nur exakte Pixel."""
+    sc = rep["stages"]["score"]
+    per = ((sc.get("perceptual") or {}).get("summary") or {}).get("alle", {}).get("score")
+    return round(sc["ui"]["fidelity"] + (0.5 * per if per is not None else 0.0), 4)
+
+
 def round_prompt(out: Path, r: int) -> tuple[str, list[Path]]:
     rep = json.loads((out / "report.json").read_text(encoding="utf8"))
     scene = json.loads((out / "work" / "scene.json").read_text(encoding="utf8"))
@@ -48,7 +56,7 @@ def refine(image: str, out: str, rounds: int = 3, client=None, run=None, log=pri
         import anthropic
         client = anthropic.Anthropic()
     best_dir = Path(out)
-    best = json.loads((best_dir / "report.json").read_text(encoding="utf8"))["stages"]["score"]["ui"]["fidelity"]
+    best = _quality(json.loads((best_dir / "report.json").read_text(encoding="utf8")))
     history = [{"round": 0, "dir": str(best_dir), "ui_fidelity": best}]
     for r in range(1, rounds + 1):
         text, imgs = round_prompt(best_dir, r)
@@ -62,7 +70,7 @@ def refine(image: str, out: str, rounds: int = 3, client=None, run=None, log=pri
         sf = nd / "scene-in.json"
         sf.write_text(json.dumps(scene, indent=1, ensure_ascii=False), encoding="utf8")
         res = run(image, str(nd), str(sf))
-        fid = res["stages"]["score"]["ui"]["fidelity"]
+        fid = _quality(res)
         ok = res["gate"]["passed"]
         history.append({"round": r, "dir": str(nd), "ui_fidelity": fid, "gate": ok})
         log(f"[refine] Runde {r}: UI-Treue {fid:.2%} (bisher bestes {best:.2%}){'' if ok else ', Gate nicht bestanden'}")
