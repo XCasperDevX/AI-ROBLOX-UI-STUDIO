@@ -225,5 +225,54 @@ test("animate: ReducedMotion skip / instant / keep", function()
 	eq(Runtime.animate(nil, anim), nil)
 end)
 
+test("virtualWindow: Raster mit 1000 Eintraegen, Fenster bleibt gleich gross", function()
+	local g = { count = 1000, columns = 4, stride = 110, gap = 10, viewport = 440, scroll = 0, padTop = 8, padBottom = 8 }
+	local w = Runtime.virtualWindow(g, 2)
+	eq(w.first, 1)
+	eq(w.offset, 0)
+	eq(w.canvas, 8 + 8 + 250 * 110 - 10)
+	assert(w.last - w.first + 1 <= 4 * 7, "oben: sichtbare Zeilen plus Rand unten")
+	g.scroll = 5000
+	local w2 = Runtime.virtualWindow(g, 2)
+	local size = w2.last - w2.first + 1
+	eq((w2.first - 1) % 4, 0, "Fenster beginnt am Zeilenanfang")
+	eq(w2.offset, (w2.first - 1) / 4 * 110)
+	g.scroll = 20000
+	local w4 = Runtime.virtualWindow(g, 2)
+	eq(w4.last - w4.first + 1, size, "gleich viele Eintraege, egal wie weit gescrollt")
+	assert(size <= 4 * 9, "hoechstens sichtbare Zeilen plus 2x2 Rand")
+	g.scroll = 10 ^ 9
+	local w3 = Runtime.virtualWindow(g, 2)
+	eq(w3.last, 1000)
+end)
+
+test("virtualWindow: leer, ungemessen, Liste (1 Spalte)", function()
+	local empty = Runtime.virtualWindow({ count = 0, columns = 3, stride = 50, gap = 0, viewport = 100, scroll = 0, padTop = 0, padBottom = 0 })
+	eq(empty.last, 0)
+	local unmeasured = Runtime.virtualWindow({ count = 100, columns = 3, stride = 0, gap = 0, viewport = 100, scroll = 0, padTop = 0, padBottom = 0 }, 1)
+	eq(unmeasured.first, 1)
+	eq(unmeasured.last, 6)
+	local list = Runtime.virtualWindow({ count = 50, columns = 1, stride = 40, gap = 0, viewport = 200, scroll = 400, padTop = 0, padBottom = 0 }, 0)
+	eq(list.first, 11)
+	eq(list.last, 16)
+	eq(list.offset, 400)
+end)
+
+test("range: nur Fenster, Index = Listenindex", function()
+	local seen = {}
+	local out = Runtime.range({ "a", "b", "c", "d" }, { first = 2, last = 9, offset = 0, canvas = 0 }, function(item, i)
+		table.insert(seen, item .. i)
+		return item
+	end)
+	eq(#out, 3)
+	eq(table.concat(seen, ","), "b2,c3,d4")
+end)
+
+test("countRender zaehlt pro Knoten", function()
+	Runtime.countRender("card")
+	Runtime.countRender("card")
+	eq(Runtime.renders.card, 2)
+end)
+
 print(string.format("%d Tests, %d fehlgeschlagen", count, failures))
 process.exit(if failures == 0 then 0 else 1)

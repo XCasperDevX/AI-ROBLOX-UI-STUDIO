@@ -500,6 +500,7 @@ def export(path, format="react-luau", out_dir=None, into=None, packages=None, as
                 raise RuiError("Vertrag geaendert, nichts geschrieben:\n  " + "\n  ".join(contract["changes"]))
         res = x.write_export(target, files)
         res["instances"] = validate(rel(p)).get("instances")  # Exportbericht: Instanzzahl pro UI und Listeneintrag
+        res["performance"] = performance_report(module)
         if design_files:
             dres = x.write_export(os.path.join(out, x.DESIGN_MODULE), design_files)
             res["design"] = {"out": rel(os.path.join(out, x.DESIGN_MODULE)), **dres}
@@ -528,6 +529,18 @@ def export(path, format="react-luau", out_dir=None, into=None, packages=None, as
                 "hint": "Modelldatei: in Roblox Studio per Rechtsklick > Insert from File einfuegen oder mit Rojo einbinden. "
                         "Enthaelt die ScreenGui(s) und den Ordner <Name>_Styles; den Ordner nach ReplicatedStorage legen."}
     raise RuiError("format muss 'react-luau', 'instances', 'rbxm' oder 'rbxmx' sein")
+
+
+def performance_report(module):
+    """Ausbaustufe 6: Messwerte aus Studio (e2e/studio/perf-react.luau -> e2e/fixtures/perf/<Modul>.json)."""
+    path = os.path.join(ROOT, "e2e", "fixtures", "perf", f"{module}.json")
+    if not os.path.exists(path):
+        return {"measured": False,
+                "hint": "Noch nicht in Studio gemessen: e2e/studio/perf-react.luau ausfuehren und als "
+                        f"e2e/fixtures/perf/{module}.json speichern (Aufbauzeit, Zeit pro Aenderung, Instanzzahl)."}
+    data = _load_json(path)
+    keys = ("mountMs", "patchMs", "instances", "rowRendersOnPatch", "bigList", "measuredAt")
+    return {"measured": True, **{k: data[k] for k in keys if k in data}}
 
 
 def lune_path():

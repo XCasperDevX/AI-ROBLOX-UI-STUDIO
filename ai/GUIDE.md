@@ -60,7 +60,7 @@ Du baust **native Roblox-UIs**, keine Webseiten. Du schreibst dafür ein **Roblo
   "screens": [ ScreenGui, ... ] }        // oder "root": ein ScreenGui
 ```
 
-**Knoten:** `{ "id", "className", "name", "tags": [..], "properties": {..}, "children": [..], "events": { "Activated": ["action-id"] }, "repeat": { "$state": "items", "as": "item" } }`. `id` ist eindeutig (kebab-case), `name` ist der Roblox-Name.
+**Knoten:** `{ "id", "className", "name", "tags": [..], "properties": {..}, "children": [..], "events": { "Activated": ["action-id"] }, "repeat": { "$state": "items", "as": "item" } }`. Lange Listen in einem ScrollingFrame: `"virtual": true` im `repeat` (baut nur Sichtbares). `id` ist eindeutig (kebab-case), `name` ist der Roblox-Name.
 
 **Werte:** Zahlen, Strings und Booleans direkt. Alles andere mit `$type`:
 `{"$type":"UDim2","value":[xScale,xOffset,yScale,yOffset]}`, `UDim [scale,offset]`, `Vector2 [x,y]`, `Color3 "#RRGGBB"`, `{"$type":"Enum","enum":"FillDirection","value":"Vertical"}`, `{"$type":"Font","family":"rbxasset://fonts/families/GothamSSm.json","weight":"Bold"}`, `{"$type":"Content","asset":"<asset-id>"}`, `{"$type":"LocalizedString","key":"shop.title","source":"Shop"}`, `ColorSequence`, `NumberSequence`, `TweenInfo`.

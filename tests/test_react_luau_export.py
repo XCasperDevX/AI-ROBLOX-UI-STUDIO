@@ -162,7 +162,22 @@ def test_children_are_lists_in_document_order(example):
     assert _children_open_lines(app) == []
     assert "return e(React.Fragment, nil, {" in app
     # Reihenfolge der keys im Code = Reihenfolge der Knoten im Dokument (repeat-Knoten: key "<Name>_" .. key)
-    keys = [m for m in __import__("re").findall(r'key = "([^"]+)"', app)]
+    re = __import__("re")
+    # Listeneintraege sind eigene Komponenten (Ausbaustufe 6, React.memo): ihre keys an der Aufrufstelle einsetzen
+    rows = {}
+    for m in re.finditer(r"local (Row\w+) = React\.memo\(function\(p: any\)\n(.*?)\nend\)", app, re.S):
+        rows[m.group(1)] = m.group(2)
+    body = app[app.index("local function App("):]
+
+    def expand(text):
+        out = []
+        for m in re.finditer(r'e\((Row\w+), \{ key = "[^"]+"|key = "([^"]+)"', text):
+            if m.group(2):
+                out.append(m.group(2))
+            else:
+                out.extend(expand(rows[m.group(1)]))
+        return out
+    keys = expand(body)
 
     def names(n):
         yield n["name"]

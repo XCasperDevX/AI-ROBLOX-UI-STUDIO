@@ -114,6 +114,7 @@ Die `.rbxm` enthält die ScreenGui(s) und den Ordner `<Name>_Styles` (StyleSheet
 | V11 | Vertrag: `fireSignal` nennt ein in `signals` deklariertes Signal, Nutzdaten passen zu den Feldern; `required` nur an externen Variablen |
 | V12 | Design-Datei (`imports`) vorhanden und gültig, keine StyleSheet-id doppelt, `themes` nur an einer Stelle |
 | V13 | Komponenten: bekannt, Variante bekannt, Eingaben bekannt und richtig typisiert, Pflicht-Eingaben vorhanden; Definitionen nur mit deklarierten Eingaben |
+| V14 | `repeat.virtual` nur in einem ScrollingFrame (direkt oder in einem Frame darin) mit UIGridLayout oder vertikalem UIListLayout, auf einer State-Variable, nicht in einer anderen Liste |
 | W1–W13 | Warnungen: Regel ohne Treffer, StyleQuery-Kopplung, Textkontrast (WCAG), UIScale-Ursprung, Sperrzonen, Overlay-Reihenfolge, SortOrder Name bei wiederholten oder gleichnamigen Geschwistern, StyleSheet nicht verlinkt (W8), gleiche LayoutOrder (W9), deckendes Geschwister mit gleichem ZIndex ohne Layout (W10), Signale ohne `signals`-Deklaration (W11), fester Wert statt vorhandenem Token (W12), Instanz-Budget über 1500 pro UI oder 25 pro Listeneintrag (W13; `validate` und der Exportbericht nennen die Zahlen unter `instances`) |
 
 Wichtigste Designregel: Ein direkt gesetzter Property-Wert gewinnt in Roblox immer gegen StyleRules, Tweens setzen ebenfalls direkt. Themebare und responsive Werte gehören deshalb in Regeln, Animationen laufen über `UIScale` oder `CanvasGroup`.
@@ -151,6 +152,13 @@ python3 -I api-registry/sync.py [--force] [--summary sync.md]
 Der Workflow **API-Dump-Sync** macht das täglich automatisch. Bei einer neuen Version öffnet er einen Pull Request mit den Unterschieden (neue oder entfernte Klassen, Properties, Enum-Werte) und dem Testergebnis. Vor dem Merge prüfen, ob neue Features in `feature-status.json` eingetragen werden müssen.
 
 Damit der Workflow Pull Requests öffnen darf, muss unter *Settings → Actions → General → Workflow permissions* die Option „Allow GitHub Actions to create and approve pull requests" aktiv sein. Pull Requests, die mit dem `GITHUB_TOKEN` erstellt werden, starten die CI nicht von selbst; die Tests laufen deshalb schon im Sync-Workflow.
+
+## Performance (Ausbaustufe 6)
+
+- Jeder Listeneintrag (`repeat`) wird im React-Export eine eigene Komponente mit `React.memo`. Sie bekommt nur die Werte, die sie liest; ändert sich etwas anderes (z. B. `coins`), rendert React keinen Eintrag neu. Mit `--debug-ids` zählt `Runtime.renders` die Neuberechnungen.
+- `"repeat": { ..., "virtual": true, "overscan": 2 }` baut nur die sichtbaren Einträge plus Rand. Zellgrösse, Spalten und Abstände misst die Runtime am echten Layout (inkl. StyleRules), die Scrollfläche wird berechnet. Der Validator zählt virtuelle Listen mit höchstens 30 Einträgen (W13). Die Browser-Vorschau zeigt weiterhin alle Einträge.
+- Messlauf in Studio: `e2e/studio/perf-react.luau` misst Aufbauzeit, Zeit pro Änderung, Instanzzahl und Neuberechnungen, auch mit 1000 Einträgen und beim Scrollen. Ergebnis als `e2e/fixtures/perf/<Modul>.json` speichern, der Exportbericht zeigt es unter `performance`.
+- Verzögertes Einhängen (erst beim ersten Öffnen aufbauen) kommt mit dem Navigator aus Stufe 10.
 
 ## Status
 

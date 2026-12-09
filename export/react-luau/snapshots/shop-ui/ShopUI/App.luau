@@ -65,6 +65,46 @@ local function initQTouch(instance: Instance?)
 	end
 end
 
+-- Eintrag der Liste item-card (items): React.memo ueberspringt unveraenderte Eintraege
+local RowItemCard = React.memo(function(p: any)
+	local item: Item, index: number = p.item, p.index
+	local setSelectedItem = p.setSelectedItem
+	return e("TextButton", {
+		key = "ItemCard_" .. tostring(item.id),
+		AutoButtonColor = false,
+		LayoutOrder = index,
+		Name = "ItemCard",
+		Text = "",
+		[React.Tag] = "ItemCard",
+		[React.Event.Activated] = function()
+			setSelectedItem(item.id)
+		end,
+	}, {
+		e("ImageLabel", {
+			key = "Icon",
+			AnchorPoint = Vector2.new(0.5, 0),
+			BackgroundTransparency = 1,
+			Image = item.icon,
+			Position = UDim2.new(0.5, 0, 0.08, 0),
+			ScaleType = Enum.ScaleType.Fit,
+			Size = UDim2.new(0.7, 0, 0.6, 0),
+		}),
+		e("TextLabel", {
+			key = "Price",
+			Position = UDim2.new(0, 0, 1, -36),
+			Size = UDim2.new(1, 0, 0, 28),
+			Text = tostring(item.price),
+			[React.Tag] = "Price",
+		}, {
+			e("UITextSizeConstraint", {
+				key = "TextLimit",
+				MaxTextSize = 24,
+				MinTextSize = 14,
+			}),
+		}),
+	})
+end)
+
 local function App(props: Props)
 	-- Lokaler State
 	local selectedItem, setSelectedItem = React.useState("")
@@ -227,40 +267,7 @@ local function App(props: Props)
 							}),
 						},
 						Runtime.list(items, function(item: Item, index: number)
-							return e("TextButton", {
-								key = "ItemCard_" .. tostring(item.id),
-								AutoButtonColor = false,
-								LayoutOrder = index,
-								Name = "ItemCard",
-								Text = "",
-								[React.Tag] = "ItemCard",
-								[React.Event.Activated] = function()
-									setSelectedItem(item.id)
-								end,
-							}, {
-								e("ImageLabel", {
-									key = "Icon",
-									AnchorPoint = Vector2.new(0.5, 0),
-									BackgroundTransparency = 1,
-									Image = item.icon,
-									Position = UDim2.new(0.5, 0, 0.08, 0),
-									ScaleType = Enum.ScaleType.Fit,
-									Size = UDim2.new(0.7, 0, 0.6, 0),
-								}),
-								e("TextLabel", {
-									key = "Price",
-									Position = UDim2.new(0, 0, 1, -36),
-									Size = UDim2.new(1, 0, 0, 28),
-									Text = tostring(item.price),
-									[React.Tag] = "Price",
-								}, {
-									e("UITextSizeConstraint", {
-										key = "TextLimit",
-										MaxTextSize = 24,
-										MinTextSize = 14,
-									}),
-								}),
-							})
+							return e(RowItemCard, { key = "ItemCard_" .. tostring(item.id), item = item, index = index, setSelectedItem = setSelectedItem })
 						end)
 					)),
 				}),

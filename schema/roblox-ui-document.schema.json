@@ -1024,6 +1024,16 @@
             },
             "key": {
               "type": "string"
+            },
+            "virtual": {
+              "description": "Ausbaustufe 6: nur die sichtbaren Eintraege (plus overscan Zeilen) als Instanzen bauen. Nur direkt in einem ScrollingFrame mit UIGridLayout oder vertikalem UIListLayout, auf einer Variable (nicht verschachtelt). Zellen gleich gross.",
+              "type": "boolean"
+            },
+            "overscan": {
+              "description": "Zusaetzliche Zeilen ober- und unterhalb des sichtbaren Bereichs (Standard 2).",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20
             }
           }
         },
