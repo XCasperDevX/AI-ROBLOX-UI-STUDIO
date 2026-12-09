@@ -1,0 +1,318 @@
+"""Analyse eines Komponenten-Laufs als eigenes Ergebnis: spec.json, SPEC.md und Annotationsbögen.
+
+Eingabe ist ein Lauf der Stufe components (herausgelöste Texturen dienen nur als Messobjekt). Ausgabe:
+
+  spec.json                 jede Komponente nur als Zahlen (ref2ui/spec.py), alle Instanzen mit Lage, Texte, Bild-Slots
+  SPEC.md                   dasselbe als lesbare Bauanleitung
+  annotation-karte.jpg      die ganze UI mit nummerierten Kästen (was beschrieben ist, was offen ist)
+  annotation-<n>.png        je Komponente: Vorlage mit Messlinien, neu allein aus der Spez, Abweichung, Farbfelder
+
+Der Nachbau (z. B. React-Luau) arbeitet nur mit spec.json. Die Gegenprobe hier zeichnet allein aus der Spez.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image, ImageDraw
+
+from . import components as C
+from . import contact
+from . import layers as L
+from . import spec as S
+
+SPEC_OK = 0.90                               # ab dieser Treue (weich) gilt eine Komponente als beschrieben
+
+
+def _load(run, t):
+    tex = np.asarray(Image.open(run / t["file"]).convert("RGBA")).astype(np.float32)
+    mp = run / t["mask"] if t.get("mask") else None
+    seen = (np.asarray(Image.open(mp).convert("L")) > 127) if mp and mp.exists() else np.ones(tex.shape[:2], bool)
+    return tex, seen
+
+
+def _text_info(run, tid):
+    f = run / "assets" / "components" / f"text-{tid}.png"
+    if not f.exists():
+        return {}
+    a = np.asarray(Image.open(f).convert("RGBA")).astype(np.float32)
+    m = a[..., 3] > 200
+    if m.sum() < 8:
+        return {}
+    rows = np.where((a[..., 3] > 128).any(1))[0]
+    lum = a[..., :3].max(-1)
+    body = m & (lum >= np.percentile(lum[m], 60))                # Schriftfarbe: die helle Mehrheit, nicht die Kontur
+    out = {"color": S._hex(np.median(a[..., :3][body], 0)), "ink_height": int(rows[-1] - rows[0] + 1)}
+    dark = m & (lum <= np.percentile(lum[m], 15))
+    if dark.sum() > 8 and float(lum[body].mean() - lum[dark].mean()) > 80:
+        out["outline_color"] = S._hex(np.median(a[..., :3][dark], 0))
+    return out
+
+
+def analyze(run, scene_path, out=None, log=print):
+    run = Path(run)
+    out = Path(out) if out else run / "spec"
+    out.mkdir(parents=True, exist_ok=True)
+    info = json.loads((run / "components.json").read_text())
+    scene = json.loads(Path(scene_path).read_text())
+    nodes = {n["id"]: n for n in scene["nodes"]}
+    place = {p["id"]: p for p in info["placement"]}
+    comps, cards = {}, []
+    for t in info["texture_list"]:
+        if t["kind"] not in ("panel", "bar"):
+            continue
+        entry = {"component": t.get("component") or ("ProgressBar" if t["kind"] == "bar" else t["name"]), "variant": t.get("variant") or "",
+                 "size": t["size"], "seen": t.get("seen", 1.0)}
+        tex, seen = _load(run, t)
+        try:
+            if t.get("veil") or t.get("seen", 1.0) < 0.5 or tex.shape[0] * tex.shape[1] > 200000:
+                raise ValueError("zu gross oder überwiegend verdeckt")
+            sp = S.measure(tex, seen, t["kind"])
+            res, img, de = S.check(sp, tex, seen)
+            entry.update({"spec": sp, "check": res, "status": "beschrieben" if res["soft"] >= SPEC_OK else "unvollständig"})
+            cards.append((t["name"], entry, tex, seen, img, de))
+        except Exception as e:                                   # Form passt nicht ins Modell: offen, ehrlich benannt
+            entry.update({"status": "offen", "reason": f"{type(e).__name__}: {str(e)[:80]}"})
+        comps[t["name"]] = entry
+    inst, texts, images = [], [], []
+    for n in scene["nodes"]:
+        p = place.get(n["id"])
+        box = [p["x"], p["y"], p["w"], p["h"]] if p else [int(round(v)) for v in n["box"]]
+        base = {"id": n["id"], "parent": n.get("parent"), "z": n.get("z"), "box": box}
+        if n["kind"] == "text":
+            texts.append({**base, "box": [int(round(v)) for v in n["box"]], "text": n.get("text", ""), "align": n.get("align"),
+                          "font": {"family": scene.get("font_hints", {}).get(n.get("font_role"), scene.get("font_family")), "role": n.get("font_role")},
+                          **_text_info(run, n["id"])})
+        elif n["kind"] == "slot":
+            images.append({**base, "slot": n.get("slot_kind"), "description": n.get("description", ""), "component": n.get("component"),
+                           "variant": n.get("variant"), "note": "Bild oder Icon: nicht aus Zahlen baubar, eigenes Bild oder Vektor nötig"})
+        elif p:
+            e = comps.get(p["texture"], {})
+            inst.append({**base, "component": e.get("component", n.get("component")), "variant": e.get("variant", n.get("variant", "")),
+                         "spec": p["texture"], "value": (e.get("spec") or {}).get("value"), "status": e.get("status", "offen")})
+        else:
+            inst.append({**base, "component": n.get("component") or n["kind"], "status": "Gruppe" if n["kind"] == "group" else "offen",
+                         **({"layout": n["layout"], "clip": n.get("clip", False)} if n.get("layout") else {})})
+    doc = {"version": S.SPEC_VERSION, "source": {"size": [scene["image"]["width"], scene["image"]["height"]]},
+           "note": "Alle Masse in px der Vorlage. Kein Pixel der Vorlage ist enthalten; `check` ist die Treue einer Fassung, "
+                   "die allein aus `spec` gezeichnet wurde, gemessen im Bereich der Komponente.",
+           "components": comps, "instances": inst, "texts": texts, "images": images}
+    (out / "spec.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1))
+    (out / "SPEC.md").write_text(markdown(doc))
+    files = [out / "spec.json", out / "SPEC.md", _map(run, doc, out / "annotation-karte.jpg")]
+    files += _cards(cards, out)
+    n_ok = sum(1 for e in comps.values() if e["status"] == "beschrieben")
+    log(f"[analyze] {n_ok} von {len(comps)} Komponenten-Texturen beschrieben, {len(texts)} Texte, {len(images)} Bilder/Icons -> {out}")
+    return {"out": str(out), "files": [str(f) for f in files],
+            "components": {k: {"status": e["status"], **(e.get("check") or {})} for k, e in comps.items()}}
+
+
+# ---------------------------------------------------------------- lesbare Bauanleitung
+
+def _md_gradient(g):
+    return ", ".join(f"{k['c']} bei {k['t'] * 100:.0f} %" for k in g)
+
+
+def markdown(doc):
+    o = ["# Bauanleitung aus der Analyse", "",
+         "Alle Masse in px der Vorlage. Diese Datei und `spec.json` enthalten nur gemessene Zahlen, keine Bildausschnitte.",
+         "Treue = Anteil der Pixel mit Farbabstand unter 8, wenn die Komponente allein aus diesen Zahlen gezeichnet wird.", ""]
+    o += ["## Übersicht", "", "| Komponente | Variante | Grösse | Stand | Treue streng | Treue weich |", "|---|---|---|---|---|---|"]
+    for name, e in doc["components"].items():
+        c = e.get("check") or {}
+        o.append(f"| {e['component']} | {e['variant'] or name} | {e['size'][0]}x{e['size'][1]} | {e['status']} | "
+                 f"{c.get('strict', 0) * 100:.1f} % | {c.get('soft', 0) * 100:.1f} % |" if c else
+                 f"| {e['component']} | {e['variant'] or name} | {e['size'][0]}x{e['size'][1]} | {e['status']} | – | – |")
+    for name, e in doc["components"].items():
+        sp = e.get("spec")
+        if not sp:
+            continue
+        o += ["", f"## {name}", ""]
+        if sp["kind"] == "bar":
+            c = sp["capsule"]
+            o += [f"- Form: Kapsel von x {c['x0']} bis {c['x1']}, Mitte y {c['yc']}, Radius {c['radius']} (Höhe {2 * c['radius']:.1f}).",
+                  f"- Wert: {sp['value']} (Füllung endet bei x0 + Wert * Länge).",
+                  "- Schiene quer (v = -1 oben, +1 unten): " + ", ".join(f"{p['c']} bei {p['v']}" for p in sp["track"]["across"]) + ".",
+                  "- Füllung längs (UIGradient): " + _md_gradient(sp["fill"]["columns"]) + ".",
+                  "- Füllung quer (Helligkeit R,G,B und Deckung): " + ", ".join(f"{p['f']} / {p['a']} bei {p['v']}" for p in sp["fill"]["across"]) + "."]
+            g = sp.get("glint")
+            if g and g["kind"] == "bead":
+                o.append(f"- Knauf am Ende der Füllung: {g['width']}x{g['height']} px, Rundung {g['radius']}, Farbe von oben nach unten "
+                         + ", ".join(r["c"] for r in g["rows"]) + ".")
+            elif g:
+                o.append(f"- Glanzpunkt am Ende der Füllung: Farbe {g['c']}, Deckung {g['a']}, läuft aus nach links {g['left']}, rechts {g['right']}, "
+                         f"oben {g['up']}, unten {g['down']} px (Gauss-Breite); Versatz {g['dx']}/{g['dy']}.")
+            if sp.get("lower_half_mirrored"):
+                o.append("- Hinweis: die untere Hälfte ist in der Vorlage verdeckt und wurde aus der oberen gespiegelt.")
+            continue
+        ed = sp["edges"]
+        o.append(f"- Form: Viereck, oben y {ed['top']['at']}, unten y {ed['bottom']['at']}, links x {ed['left']['at']} (Schräge {ed['left']['slope']} px je px), "
+                 f"rechts x {ed['right']['at']} (Schräge {ed['right']['slope']}).")
+        for reg, label in (("ground", "Grund"), ("fill", "Füllung")):
+            if reg in sp:
+                o.append(f"- {label} waagrecht (UIGradient): {_md_gradient(sp[reg]['columns'])}.")
+                o.append(f"- {label} senkrecht (Helligkeit je Zeile): " + ", ".join(f"{r['f']} bei y {r['y']}" for r in sp[reg]["rows"]) + ".")
+        if sp.get("boundary"):
+            b = sp["boundary"]
+            o.append(f"- Füllgrenze: x {b['x_mid']} in der Mitte der Höhe, Schräge {b['slope']}, Wert {sp['value']}.")
+        p = sp.get("pattern")
+        if p and p["kind"] == "dots":
+            d = p["dot"]
+            o.append(f"- Punktraster: Periode {p['period'][0]} x {p['period'][1]} px, {'jede zweite Reihe versetzt' if d['staggered'] else 'Reihen übereinander'}, "
+                     f"Punktradius {d['radius']} px (Kante {d['softness']} px weich), von x {p['rect'][0]} bis {p['rect'][2]}; Deckung "
+                     + ", ".join(f"{k['a']} bei x {k['x']}" for k in p["opacity"]) + "; Farbe " + ", ".join(f"{k['c']} bei x {k['x']}" for k in p["color"]) + ".")
+        elif p:
+            o.append(f"- Punktraster: Periode {p['period']}, noch nicht vollständig beschrieben.")
+        for s_, pts in sp["frame"]["sides"].items():
+            vis = [k for k in pts if k["a"] > 0.03]
+            if vis:
+                o.append(f"- Rahmen {s_} (Abstand zur Kante, innen positiv): " + ", ".join(f"{k['c']} mit Deckung {k['a']} bei {k['d']}" for k in vis) + ".")
+    o += ["", "## Texte", "", "| id | Text | Kasten x,y,b,h | Schrift | Farbe | Höhe der Zeichen |", "|---|---|---|---|---|---|"]
+    for t in doc["texts"]:
+        o.append(f"| {t['id']} | {t['text']} | {t['box']} | {t['font']['family']} ({t['font']['role']}) | {t.get('color', '–')} | {t.get('ink_height', '–')} |")
+    o += ["", "## Bilder und Icons (nicht aus Zahlen baubar)", ""]
+    for i in doc["images"]:
+        o.append(f"- {i['id']}: {i['box']}, {i['description'] or i.get('component') or i['slot']}")
+    return "\n".join(o) + "\n"
+
+
+# ---------------------------------------------------------------- Annotationsbögen
+
+COL = {"beschrieben": (80, 230, 140), "unvollständig": (255, 200, 60), "offen": (255, 90, 90), "Gruppe": (150, 150, 160)}
+
+
+def _map(run, doc, path):
+    ref = Image.open(run / "reference.png").convert("RGB")
+    k = 2
+    im = Image.blend(ref, Image.new("RGB", ref.size, (10, 10, 14)), 0.55).resize((ref.width * k, ref.height * k), Image.LANCZOS)
+    d = ImageDraw.Draw(im)
+    f = C._font(15)
+    for i, n in enumerate(doc["instances"], 1):
+        x, y, w, h = n["box"]
+        c = COL.get(n["status"], (255, 90, 90))
+        d.rectangle([x * k, y * k, (x + w) * k - 1, (y + h) * k - 1], outline=c, width=2)
+        d.text((x * k + 3, y * k + 2), f"{i} {n.get('component') or ''}", fill=c, font=f)
+    for t in doc["texts"]:
+        x, y, w, h = t["box"]
+        d.rectangle([x * k, y * k, (x + w) * k - 1, (y + h) * k - 1], outline=(110, 170, 255), width=1)
+    for s in doc["images"]:
+        x, y, w, h = s["box"]
+        d.rectangle([x * k, y * k, (x + w) * k - 1, (y + h) * k - 1], outline=(200, 130, 255), width=1)
+    legend = [("beschrieben (nur Zahlen)", COL["beschrieben"]), ("unvollständig beschrieben", COL["unvollständig"]), ("noch offen", COL["offen"]),
+              ("Text (Schrift, Farbe, Grösse)", (110, 170, 255)), ("Bild oder Icon", (200, 130, 255))]
+    d.rectangle([10, 10, 330, 22 + 24 * len(legend)], fill=(12, 12, 18))
+    for j, (t, c) in enumerate(legend):
+        d.rectangle([20, 20 + 24 * j, 36, 36 + 24 * j], outline=c, width=3)
+        d.text((46, 19 + 24 * j), t, fill=(235, 235, 240), font=f)
+    im.save(path, quality=88)
+    return path
+
+
+def _strip(colors, w=360, h=16):
+    a = np.asarray(colors, np.float32)
+    a = cv2.resize(a[None], (w, 1), interpolation=cv2.INTER_LINEAR)
+    return np.repeat(a, h, 0)
+
+
+def _card(name, e, tex, seen, img, de):
+    """Eine Karte: Vorlage mit Messlinien | allein aus der Spez | Abweichung, darunter Farbfelder und Zahlen."""
+    sp, k = e["spec"], 3
+    h, w = tex.shape[:2]
+    ck = C._checker(w, h) * 255.0
+
+    def over(rgba):
+        a = rgba[..., 3:4] / 255.0
+        return rgba[..., :3] * a + ck * (1 - a)
+
+    up = lambda a: cv2.resize(np.clip(a, 0, 255).astype(np.uint8), None, fx=k, fy=k, interpolation=cv2.INTER_NEAREST)
+    A = Image.fromarray(up(over(tex)))
+    d = ImageDraw.Draw(A)
+    if sp["kind"] == "bar":
+        c = sp["capsule"]
+        d.rounded_rectangle([c["x0"] * k, (c["yc"] - c["radius"]) * k, c["x1"] * k, (c["yc"] + c["radius"]) * k], radius=c["radius"] * k, outline=(0, 255, 255), width=1)
+        xb = c["x0"] + sp["value"] * (c["x1"] - c["x0"])
+        d.line([xb * k, 0, xb * k, h * k], fill=(255, 235, 60), width=1)
+    else:
+        ed = sp["edges"]
+        yt, yb = ed["top"]["at"], ed["bottom"]["at"]
+        xl = lambda y: ed["left"]["at"] + ed["left"]["slope"] * y
+        xr = lambda y: ed["right"]["at"] + ed["right"]["slope"] * y
+        d.polygon([(xl(yt) * k, yt * k), (xr(yt) * k, yt * k), (xr(yb) * k, yb * k), (xl(yb) * k, yb * k)], outline=(0, 255, 255))
+        if sp.get("boundary"):
+            b = sp["boundary"]
+            x0, x1 = b["x_mid"] + b["slope"] * (yt - h / 2), b["x_mid"] + b["slope"] * (yb - h / 2)
+            d.line([x0 * k, yt * k, x1 * k, yb * k], fill=(255, 235, 60), width=1)
+        if sp.get("pattern") and sp["pattern"].get("rect"):
+            r = sp["pattern"]["rect"]
+            d.rectangle([r[0] * k, r[1] * k, r[2] * k, r[3] * k], outline=(255, 120, 220))
+    region = S.region(sp)
+    heat = np.clip(de * 12, 0, 255)[..., None].repeat(3, -1)
+    heat[~(seen & region)] = [40, 0, 60]
+    drawn = S.draw(sp)
+    parts = [np.asarray(A), up(over(drawn)), up(heat)]
+    lines = [f"{name}: {e['status']}, Treue streng {e['check']['strict'] * 100:.1f} %, weich {e['check']['soft'] * 100:.1f} %"]
+    strips = []
+    if sp["kind"] == "bar":
+        c = sp["capsule"]
+        lines.append(f"Kapsel x {c['x0']}..{c['x1']}, Mitte y {c['yc']}, Radius {c['radius']}, Wert {sp['value']}")
+        strips.append(("Füllung längs", S._gradient_at(sp["fill"]["columns"], 64)))
+        strips.append(("Schiene quer", np.array([S._rgb(p["c"]) for p in sp["track"]["across"]], float)))
+        g = sp.get("glint")
+        if g:
+            lines.append("Knauf %dx%d px" % (g["width"], g["height"]) if g["kind"] == "bead" else
+                         f"Glanzpunkt {g['c']}, links {g['left']} rechts {g['right']} oben {g['up']} unten {g['down']} px")
+    else:
+        ed = sp["edges"]
+        lines.append(f"Kanten: oben {ed['top']['at']}, unten {ed['bottom']['at']}, links {ed['left']['at']} (Schräge {ed['left']['slope']}), rechts {ed['right']['at']}"
+                     + (f", Wert {sp['value']}" if sp.get("value") is not None else ""))
+        for reg, label in (("ground", "Grund waagrecht"), ("fill", "Füllung waagrecht")):
+            if reg in sp:
+                strips.append((label, S._gradient_at(sp[reg]["columns"], 64)))
+        p = sp.get("pattern")
+        if p and p["kind"] == "dots":
+            lines.append(f"Punktraster {p['period'][0]} x {p['period'][1]} px, Radius {p['dot']['radius']}, {'versetzt' if p['dot']['staggered'] else 'gerade'}")
+        top = sp["frame"]["sides"].get("top")
+        if top:
+            strips.append(("Rahmen oben (aussen -> innen)", np.array([[v * k_["a"] + 40 * (1 - k_["a"]) for v in S._rgb(k_["c"])] for k_ in top], float)))
+    W = max(p.shape[1] for p in parts)
+    f = C._font(14)
+    H = sum(p.shape[0] + 4 for p in parts) + 20 * len(lines) + 34 * len(strips) + 10
+    card = Image.new("RGB", (max(W, 760), H), (17, 17, 22))
+    d = ImageDraw.Draw(card)
+    y = 4
+    for t in lines:
+        d.text((4, y), t, fill=(235, 235, 240), font=f)
+        y += 20
+    for p in parts:
+        card.paste(Image.fromarray(p), (0, y))
+        y += p.shape[0] + 4
+    for label, cols in strips:
+        d.text((4, y), label, fill=(170, 170, 185), font=f)
+        card.paste(Image.fromarray(_strip(cols).astype(np.uint8)), (250, y))
+        y += 34
+    return card
+
+
+def _cards(cards, out, per=8):
+    files = []
+    for i in range(0, len(cards), per):
+        chunk = [_card(*c) for c in cards[i:i + per]]
+        half = (len(chunk) + 1) // 2
+        cols = [chunk[:half], chunk[half:]]
+        cw = [max([c.width for c in col] or [0]) for col in cols]
+        H = max(sum(c.height + 14 for c in col) for col in cols) + 44
+        im = Image.new("RGB", (cw[0] + cw[1] + 30, H), (10, 10, 14))
+        d = ImageDraw.Draw(im)
+        d.text((10, 8), "Je Komponente: Vorlage mit Messlinien (cyan Form, gelb Füllgrenze, rosa Punktraster) | allein aus der Spez gezeichnet | Abweichung",
+               fill=(235, 235, 240), font=C._font(15))
+        for j, col in enumerate(cols):
+            y = 40
+            for c in col:
+                im.paste(c, (10 + j * (cw[0] + 10), y))
+                y += c.height + 14
+        f = out / f"annotation-{i // per + 1}.png"
+        im.save(f)
+        files.append(f)
+    return files

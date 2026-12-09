@@ -11,6 +11,7 @@
       wieder zusammensetzen und messen. Ergebnis: components.json, components.png, assembled.png.
   component-sheets <lauf> [--icons]
       Bildauftrag: Komponenten-Texturen als Referenz-Blätter (1536x1024, Magenta) mit Prompt für eine Bild-KI.
+  analyze <lauf> --scene S        Analyse als Bauanleitung: spec.json, SPEC.md, Annotationsbögen
   contact <lauf> [--out ORDNER]   Kontaktbögen mit allen Zwischenbildern (Übersicht, Bausteine, Masken)
   component-place <lauf> <bild.png> [--sheet N] [--accept 0.85]
       Geliefertes Blatt zerschneiden, einpassen, neu zusammensetzen und jede Textur gegen ihr Original messen.
@@ -72,6 +73,10 @@ def main(argv=None):
     cp.add_argument("--sheet", type=int, default=1)
     cp.add_argument("--layout")
     cp.add_argument("--accept", type=float, default=None, help="Schwelle für die Übernahme (Standard 0.85)")
+    an = sub.add_parser("analyze", help="Analyse als Bauanleitung: spec.json, SPEC.md, Annotationsbögen (keine Pixel der Vorlage)")
+    an.add_argument("run")
+    an.add_argument("--scene", required=True)
+    an.add_argument("--out", default=None)
     ct = sub.add_parser("contact", help="Kontaktbögen: alle Zwischenbilder eines Laufs beschriftet")
     ct.add_argument("run")
     ct.add_argument("--out")
@@ -79,6 +84,11 @@ def main(argv=None):
     v = sub.add_parser("validate")
     v.add_argument("scene")
     a = ap.parse_args(argv)
+    if a.cmd == "analyze":
+        from . import analyze
+        res = analyze.analyze(a.run, a.scene, a.out)
+        print(json.dumps(res, ensure_ascii=False))
+        return 0
     if a.cmd == "contact":
         from . import contact
         print(json.dumps([str(p) for p in contact.run_sheets(a.run, a.out, a.prefix)], ensure_ascii=False))
