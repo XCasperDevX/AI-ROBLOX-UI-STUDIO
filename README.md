@@ -59,6 +59,16 @@ Was die KI dann tut (oder du selbst):
 2. `start.cmd` (Windows, Doppelklick) bzw. `./start.sh` (macOS/Linux) ausführen. Beim ersten Start legt das Skript `.venv` an, installiert `requirements.txt` und die Web-App (`app/`), danach öffnet sich http://127.0.0.1:5173.
 3. Prüfen: `python -m pytest` (alle grün) und `python ai/rui.py help`.
 4. Die KI-Anbindung (MCP-Server `roblox-ui-studio` und `ref2ui`) ist in `.mcp.json` und den KI-Ordnern schon eingetragen; beim ersten Start der KI zustimmen. Details pro KI: [`ai/README.md`](ai/README.md).
+5. **Bilder (Icons, Rahmen, Hintergründe):** Die KI zeigt dir zuerst Vergleichsbilder (unten) und fragt dann, wie du Bilder erzeugen willst (drei Wege):
+   - **Selbst mit ChatGPT** (gratis im Rahmen deines ChatGPT-Abos): du fügst die Prompts aus `assets/PROMPTS.md` in ChatGPT ein und speicherst die Bilder als `assets/raw/<id>.png`. Einrichten: `python assets/tools/generate.py --set-backend manual`.
+   - **OpenAI-API** (automatisch, kostet pro Bild, eigenes API-Guthaben nötig, ChatGPT Plus zählt nicht): `python assets/tools/generate.py --set-backend openai`, dann `--set-key` und den Schlüssel selbst im Terminal einfügen. Schritt für Schritt: [`docs/openai-bilder.md`](docs/openai-bilder.md).
+   - **Lokaler Bildgenerator** (gratis, aber selbst zu installieren): läuft auf deinem eigenen PC, braucht eine Grafikkarte mit genug Speicher und Einrichtungszeit. Das Projekt liefert die Anbindung, die Installation machst du selbst nach [`image-server/README.md`](image-server/README.md). Danach `python assets/tools/generate.py --set-backend local`.
+
+So sehen die drei Bild-Wege etwa aus (Beispiele, gleiche Motive):
+
+| Selbst mit ChatGPT | OpenAI-API | Lokaler Bildgenerator |
+|---|---|---|
+| ![ChatGPT](docs/images/bild-optionen/chatgpt.png) | ![OpenAI-API](docs/images/bild-optionen/openai-api.png) | ![Lokal](docs/images/bild-optionen/lokal.png) |
 
 Weitere Klone oder Arbeitsordner beobachtet die Web-App mit `RUI_WATCH="<ordner1>;<ordner2>"` vor dem Start.
 
