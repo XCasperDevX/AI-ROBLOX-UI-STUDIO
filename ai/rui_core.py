@@ -26,6 +26,7 @@ FEATURES = os.path.join(ROOT, "api-registry", "feature-status.json")
 DOCS_DIR = os.path.join(ROOT, "documents")
 OUT_DIR = os.path.join(ROOT, "out")
 TEMPLATES_DIR = os.path.join(HERE, "templates")
+STYLES_DIR = os.path.join(HERE, "styles")  # Stilrichtungen (Ausbaustufe 13), passen zu jeder Genre-Vorlage
 LIVE_DIR = os.path.join(ROOT, ".rui-live")
 STUDIO_DIR = os.path.join(ROOT, ".rui-studio")  # Befehle an das Studio-Plugin, siehe studio()
 
@@ -183,7 +184,18 @@ def documents():
                     found.append({"path": rel(p), "name": m.get("name"), "description": m.get("description"),
                                   "example": base != DOCS_DIR})
     templates = sorted(fn[:-5] for fn in os.listdir(TEMPLATES_DIR) if fn.endswith(".json"))
-    return {"documents": found, "templates": templates + ["<pfad eines Beispiels>"]}
+    return {"documents": found, "templates": templates + ["<pfad eines Beispiels>"], "styles": styles()}
+
+
+def styles():
+    """Stilrichtungen: Name und Beschreibung (ai/styles/<name>.design.json)."""
+    out = []
+    if os.path.isdir(STYLES_DIR):
+        for fn in sorted(os.listdir(STYLES_DIR)):
+            if fn.endswith(".design.json"):
+                d = _load_json(os.path.join(STYLES_DIR, fn))
+                out.append({"name": fn[:-len(".design.json")], "description": d.get("description", "")})
+    return out
 
 
 def read(path):
@@ -191,7 +203,8 @@ def read(path):
     return {"path": rel(p), "document": _load_json(p)}
 
 
-def new(name, template="blank", path=None):
+def new(name, template="blank", path=None, style=None):
+    """Neues Dokument aus einer Vorlage. style: Stilrichtung aus ai/styles/ (nur Vorlagen mit imports, z. B. shop, hud)."""
     if template.endswith(".json") or "/" in template:
         src = resolve(template)
     else:
@@ -204,6 +217,17 @@ def new(name, template="blank", path=None):
     target = resolve(path, must_exist=False) if path else os.path.join(DOCS_DIR, slug(name) + ".json")
     if os.path.exists(target):
         raise RuiError(f"{rel(target)} gibt es schon. Anderen Namen waehlen oder rui_write verwenden.")
+    if style:
+        sp = os.path.join(STYLES_DIR, style + ".design.json")
+        if not os.path.exists(sp):
+            raise RuiError(f"Stil '{style}' gibt es nicht. Vorhanden: {', '.join(s['name'] for s in styles())}")
+        if not doc.get("imports"):
+            raise RuiError(f"Vorlage '{template}' bindet keinen Stil ein (imports fehlt). Stile passen zu: "
+                           + ", ".join(t for t in documents()["templates"] if t not in ("blank", "<pfad eines Beispiels>")))
+        doc["imports"] = [sp]
+    if doc.get("imports"):  # Pfade relativ zum neuen Dokument
+        doc["imports"] = [os.path.relpath(i if os.path.isabs(i) else os.path.normpath(os.path.join(os.path.dirname(src), i)),
+                                          os.path.dirname(target)).replace(os.sep, "/") for i in doc["imports"]]
     doc = {"$schema": os.path.relpath(SCHEMA, os.path.dirname(target)).replace(os.sep, "/"), **doc}
     _write_atomic(target, json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
     return {"path": rel(target), "template": template, **validate(rel(target))}

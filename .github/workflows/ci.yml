@@ -23,6 +23,10 @@ jobs:
       - run: pip install -r requirements.txt
       - name: Tests
         run: python -m pytest -v
+      - name: Stile und Vorlagen aktuell
+        run: |
+          python -I tools/build_styles.py --check
+          python -I tools/build_templates.py --check
       - name: Beispiel-Dokumente validieren
         run: |
           for f in schema/examples/*.json; do

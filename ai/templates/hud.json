@@ -1,0 +1,883 @@
+{
+  "$schema": "../../schema/roblox-ui-document.schema.json",
+  "schemaVersion": 2,
+  "target": "roblox",
+  "meta": {
+    "name": "HUD",
+    "description": "Genre-Vorlage HUD: Waehrung, Leben, Quest-Fortschritt, Knoepfe fuer Shop und Inventar.",
+    "generator": "swissui-studio/templates",
+    "defaultLocale": "de-ch",
+    "designViewport": {
+      "$type": "Vector2",
+      "value": [
+        1920,
+        1080
+      ]
+    }
+  },
+  "imports": [
+    "../styles/cartoon-simulator.design.json"
+  ],
+  "brief": {
+    "purpose": "Wichtige Werte waehrend des Spiels zeigen und Menues oeffnen",
+    "primaryAction": "hud-shop",
+    "inputs": [
+      "coins",
+      "gems",
+      "health",
+      "questProgress",
+      "questText"
+    ],
+    "signals": [
+      "OpenShop",
+      "OpenInventory"
+    ],
+    "devices": [
+      "desktop",
+      "phone",
+      "console"
+    ]
+  },
+  "stylesheets": [
+    {
+      "id": "design",
+      "name": "Design",
+      "role": "design",
+      "derives": [
+        {
+          "stylesheet": "tokens"
+        },
+        {
+          "activeTheme": true
+        },
+        {
+          "stylesheet": "library"
+        }
+      ],
+      "rules": [
+        {
+          "id": "hud-menu-size",
+          "selector": ".HudMenu",
+          "properties": {
+            "Size": {
+              "$type": "UDim2",
+              "value": [
+                0,
+                452,
+                0,
+                64
+              ]
+            }
+          }
+        },
+        {
+          "id": "hud-menu-touch",
+          "selector": "@Touch >> .HudMenu",
+          "priority": 10,
+          "properties": {
+            "Size": {
+              "$type": "UDim2",
+              "value": [
+                0,
+                352,
+                0,
+                56
+              ]
+            }
+          }
+        },
+        {
+          "id": "hud-holder-size",
+          "selector": ".MenuHolder",
+          "properties": {
+            "Size": {
+              "$type": "UDim2",
+              "value": [
+                0,
+                220,
+                0,
+                64
+              ]
+            }
+          }
+        },
+        {
+          "id": "hud-holder-touch",
+          "selector": "@Touch >> .MenuHolder",
+          "priority": 10,
+          "properties": {
+            "Size": {
+              "$type": "UDim2",
+              "value": [
+                0,
+                170,
+                0,
+                56
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "state": {
+    "variables": {
+      "coins": {
+        "type": "number",
+        "default": 0,
+        "source": "external",
+        "mock": 12450
+      },
+      "gems": {
+        "type": "number",
+        "default": 0,
+        "source": "external",
+        "mock": 38
+      },
+      "health": {
+        "type": "number",
+        "default": 1,
+        "source": "external",
+        "mock": 0.72
+      },
+      "questProgress": {
+        "type": "number",
+        "default": 0,
+        "source": "external",
+        "mock": 0.4
+      },
+      "questText": {
+        "type": "string",
+        "default": "",
+        "source": "external",
+        "mock": "Sammle 10 Kristalle"
+      }
+    }
+  },
+  "signals": {
+    "OpenShop": {},
+    "OpenInventory": {}
+  },
+  "actions": [
+    {
+      "id": "open-shop",
+      "kind": "fireSignal",
+      "signal": "OpenShop"
+    },
+    {
+      "id": "open-inventory",
+      "kind": "fireSignal",
+      "signal": "OpenInventory"
+    }
+  ],
+  "effects": [
+    {
+      "effect": "press",
+      "target": "hud-shop"
+    },
+    {
+      "effect": "press",
+      "target": "hud-inventory"
+    }
+  ],
+  "screens": [
+    {
+      "id": "hud-gui",
+      "className": "ScreenGui",
+      "name": "HUD",
+      "styleLink": "design",
+      "properties": {
+        "ResetOnSpawn": false,
+        "ZIndexBehavior": {
+          "$type": "Enum",
+          "enum": "ZIndexBehavior",
+          "value": "Sibling"
+        },
+        "ScreenInsets": {
+          "$type": "Enum",
+          "enum": "ScreenInsets",
+          "value": "CoreUISafeInsets"
+        },
+        "DisplayOrder": 1
+      },
+      "children": [
+        {
+          "id": "hud-gui-q-touch",
+          "className": "StyleQuery",
+          "name": "Touch",
+          "conditions": {
+            "PreferredInput": {
+              "$type": "Enum",
+              "enum": "PreferredInput",
+              "value": "Touch"
+            }
+          }
+        },
+        {
+          "id": "hud-gui-q-gamepad",
+          "className": "StyleQuery",
+          "name": "Gamepad",
+          "conditions": {
+            "PreferredInput": {
+              "$type": "Enum",
+              "enum": "PreferredInput",
+              "value": "Gamepad"
+            }
+          }
+        },
+        {
+          "id": "hud-safe",
+          "className": "Frame",
+          "name": "SafeArea",
+          "tags": [
+            "SafeArea"
+          ],
+          "properties": {
+            "Size": {
+              "$type": "UDim2",
+              "value": [
+                1,
+                0,
+                1,
+                0
+              ]
+            },
+            "BackgroundTransparency": 1
+          },
+          "children": [
+            {
+              "id": "hud-currency",
+              "className": "Frame",
+              "name": "Currency",
+              "tags": [
+                "Stack"
+              ],
+              "properties": {
+                "Position": {
+                  "$type": "UDim2",
+                  "value": [
+                    1,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "AnchorPoint": {
+                  "$type": "Vector2",
+                  "value": [
+                    1,
+                    0
+                  ]
+                },
+                "Size": {
+                  "$type": "UDim2",
+                  "value": [
+                    0,
+                    220,
+                    0,
+                    132
+                  ]
+                },
+                "BackgroundTransparency": 1
+              },
+              "children": [
+                {
+                  "id": "hud-currency-layout",
+                  "className": "UIListLayout",
+                  "name": "Layout",
+                  "properties": {
+                    "FillDirection": {
+                      "$type": "Enum",
+                      "enum": "FillDirection",
+                      "value": "Vertical"
+                    },
+                    "SortOrder": {
+                      "$type": "Enum",
+                      "enum": "SortOrder",
+                      "value": "LayoutOrder"
+                    },
+                    "HorizontalAlignment": {
+                      "$type": "Enum",
+                      "enum": "HorizontalAlignment",
+                      "value": "Right"
+                    }
+                  }
+                },
+                {
+                  "id": "coins",
+                  "className": "Frame",
+                  "name": "Coins",
+                  "tags": [
+                    "Card"
+                  ],
+                  "properties": {
+                    "Size": {
+                      "$type": "UDim2",
+                      "value": [
+                        0,
+                        220,
+                        0,
+                        60
+                      ]
+                    },
+                    "LayoutOrder": 1
+                  },
+                  "children": [
+                    {
+                      "id": "coins-value",
+                      "className": "TextLabel",
+                      "name": "Value",
+                      "tags": [
+                        "Number"
+                      ],
+                      "properties": {
+                        "Text": {
+                          "$state": "coins",
+                          "format": "{value}",
+                          "countUp": 0.6
+                        },
+                        "Size": {
+                          "$type": "UDim2",
+                          "value": [
+                            1,
+                            0,
+                            1,
+                            0
+                          ]
+                        },
+                        "TextXAlignment": {
+                          "$type": "Enum",
+                          "enum": "TextXAlignment",
+                          "value": "Right"
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "gems",
+                  "className": "Frame",
+                  "name": "Gems",
+                  "tags": [
+                    "Card"
+                  ],
+                  "properties": {
+                    "Size": {
+                      "$type": "UDim2",
+                      "value": [
+                        0,
+                        220,
+                        0,
+                        60
+                      ]
+                    },
+                    "LayoutOrder": 2
+                  },
+                  "children": [
+                    {
+                      "id": "gems-value",
+                      "className": "TextLabel",
+                      "name": "Value",
+                      "tags": [
+                        "Number"
+                      ],
+                      "properties": {
+                        "Text": {
+                          "$state": "gems",
+                          "format": "{value}"
+                        },
+                        "Size": {
+                          "$type": "UDim2",
+                          "value": [
+                            1,
+                            0,
+                            1,
+                            0
+                          ]
+                        },
+                        "TextXAlignment": {
+                          "$type": "Enum",
+                          "enum": "TextXAlignment",
+                          "value": "Right"
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "hud-health",
+              "className": "Frame",
+              "name": "Health",
+              "tags": [
+                "Track"
+              ],
+              "properties": {
+                "Position": {
+                  "$type": "UDim2",
+                  "value": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "Size": {
+                  "$type": "UDim2",
+                  "value": [
+                    0,
+                    320,
+                    0,
+                    28
+                  ]
+                }
+              },
+              "children": [
+                {
+                  "id": "hud-health-fill",
+                  "className": "Frame",
+                  "name": "Fill",
+                  "tags": [
+                    "Fill"
+                  ],
+                  "properties": {
+                    "Size": {
+                      "$type": "UDim2",
+                      "value": [
+                        0.72,
+                        0,
+                        1,
+                        0
+                      ]
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "id": "hud-quest",
+              "className": "Frame",
+              "name": "Quest",
+              "tags": [
+                "Card"
+              ],
+              "properties": {
+                "Position": {
+                  "$type": "UDim2",
+                  "value": [
+                    0,
+                    0,
+                    0,
+                    44
+                  ]
+                },
+                "Size": {
+                  "$type": "UDim2",
+                  "value": [
+                    0,
+                    320,
+                    0,
+                    96
+                  ]
+                }
+              },
+              "children": [
+                {
+                  "id": "hud-quest-text",
+                  "className": "TextLabel",
+                  "name": "Text",
+                  "tags": [
+                    "Body"
+                  ],
+                  "properties": {
+                    "Text": {
+                      "$state": "questText"
+                    },
+                    "Size": {
+                      "$type": "UDim2",
+                      "value": [
+                        1,
+                        0,
+                        0,
+                        36
+                      ]
+                    },
+                    "TextXAlignment": {
+                      "$type": "Enum",
+                      "enum": "TextXAlignment",
+                      "value": "Left"
+                    }
+                  }
+                },
+                {
+                  "id": "hud-quest-track",
+                  "className": "Frame",
+                  "name": "Track",
+                  "tags": [
+                    "Track"
+                  ],
+                  "properties": {
+                    "Position": {
+                      "$type": "UDim2",
+                      "value": [
+                        0,
+                        0,
+                        1,
+                        -16
+                      ]
+                    },
+                    "Size": {
+                      "$type": "UDim2",
+                      "value": [
+                        1,
+                        0,
+                        0,
+                        16
+                      ]
+                    }
+                  },
+                  "children": [
+                    {
+                      "id": "hud-quest-fill",
+                      "className": "Frame",
+                      "name": "Fill",
+                      "tags": [
+                        "Fill"
+                      ],
+                      "properties": {
+                        "Size": {
+                          "$type": "UDim2",
+                          "value": [
+                            0.4,
+                            0,
+                            1,
+                            0
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "hud-menu",
+              "className": "Frame",
+              "name": "Menu",
+              "tags": [
+                "Stack",
+                "HudMenu"
+              ],
+              "properties": {
+                "Position": {
+                  "$type": "UDim2",
+                  "value": [
+                    1,
+                    0,
+                    0,
+                    148
+                  ]
+                },
+                "AnchorPoint": {
+                  "$type": "Vector2",
+                  "value": [
+                    1,
+                    0
+                  ]
+                },
+                "BackgroundTransparency": 1
+              },
+              "children": [
+                {
+                  "id": "hud-menu-layout",
+                  "className": "UIListLayout",
+                  "name": "Layout",
+                  "properties": {
+                    "FillDirection": {
+                      "$type": "Enum",
+                      "enum": "FillDirection",
+                      "value": "Horizontal"
+                    },
+                    "SortOrder": {
+                      "$type": "Enum",
+                      "enum": "SortOrder",
+                      "value": "LayoutOrder"
+                    },
+                    "HorizontalAlignment": {
+                      "$type": "Enum",
+                      "enum": "HorizontalAlignment",
+                      "value": "Right"
+                    }
+                  }
+                },
+                {
+                  "id": "hud-shop-holder",
+                  "className": "Frame",
+                  "name": "ShopHolder",
+                  "tags": [
+                    "MenuHolder"
+                  ],
+                  "properties": {
+                    "LayoutOrder": 1,
+                    "BackgroundTransparency": 1
+                  },
+                  "children": [
+                    {
+                      "id": "hud-shop",
+                      "className": "TextButton",
+                      "name": "Shop",
+                      "tags": [
+                        "ButtonSecondary"
+                      ],
+                      "properties": {
+                        "Text": "Shop",
+                        "Size": {
+                          "$type": "UDim2",
+                          "value": [
+                            1,
+                            0,
+                            1,
+                            0
+                          ]
+                        },
+                        "Position": {
+                          "$type": "UDim2",
+                          "value": [
+                            0.5,
+                            0,
+                            0.5,
+                            0
+                          ]
+                        },
+                        "AnchorPoint": {
+                          "$type": "Vector2",
+                          "value": [
+                            0.5,
+                            0.5
+                          ]
+                        }
+                      },
+                      "events": {
+                        "Activated": [
+                          "open-shop"
+                        ]
+                      },
+                      "children": [
+                        {
+                          "id": "hud-shop-hint",
+                          "className": "TextLabel",
+                          "name": "KeyHint",
+                          "tags": [
+                            "Badge"
+                          ],
+                          "properties": {
+                            "Text": {
+                              "$keyHint": {
+                                "keyboard": "B"
+                              }
+                            },
+                            "Visible": {
+                              "$keyHint": {
+                                "keyboard": "B"
+                              }
+                            },
+                            "Size": {
+                              "$type": "UDim2",
+                              "value": [
+                                0,
+                                36,
+                                0,
+                                36
+                              ]
+                            },
+                            "Position": {
+                              "$type": "UDim2",
+                              "value": [
+                                0,
+                                -12,
+                                0,
+                                -12
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "id": "hud-shop-pad-glyph",
+                          "className": "ImageLabel",
+                          "name": "PadGlyph",
+                          "properties": {
+                            "Image": {
+                              "$keyHint": {
+                                "gamepad": "ButtonY"
+                              }
+                            },
+                            "Visible": {
+                              "$keyHint": {
+                                "gamepad": "ButtonY"
+                              }
+                            },
+                            "BackgroundTransparency": 1,
+                            "Size": {
+                              "$type": "UDim2",
+                              "value": [
+                                0,
+                                40,
+                                0,
+                                40
+                              ]
+                            },
+                            "Position": {
+                              "$type": "UDim2",
+                              "value": [
+                                0,
+                                -14,
+                                0,
+                                -14
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "hud-inventory-holder",
+                  "className": "Frame",
+                  "name": "InventarHolder",
+                  "tags": [
+                    "MenuHolder"
+                  ],
+                  "properties": {
+                    "LayoutOrder": 2,
+                    "BackgroundTransparency": 1
+                  },
+                  "children": [
+                    {
+                      "id": "hud-inventory",
+                      "className": "TextButton",
+                      "name": "Inventar",
+                      "tags": [
+                        "ButtonSecondary"
+                      ],
+                      "properties": {
+                        "Text": "Inventar",
+                        "Size": {
+                          "$type": "UDim2",
+                          "value": [
+                            1,
+                            0,
+                            1,
+                            0
+                          ]
+                        },
+                        "Position": {
+                          "$type": "UDim2",
+                          "value": [
+                            0.5,
+                            0,
+                            0.5,
+                            0
+                          ]
+                        },
+                        "AnchorPoint": {
+                          "$type": "Vector2",
+                          "value": [
+                            0.5,
+                            0.5
+                          ]
+                        }
+                      },
+                      "events": {
+                        "Activated": [
+                          "open-inventory"
+                        ]
+                      },
+                      "children": [
+                        {
+                          "id": "hud-inventory-hint",
+                          "className": "TextLabel",
+                          "name": "KeyHint",
+                          "tags": [
+                            "Badge"
+                          ],
+                          "properties": {
+                            "Text": {
+                              "$keyHint": {
+                                "keyboard": "I"
+                              }
+                            },
+                            "Visible": {
+                              "$keyHint": {
+                                "keyboard": "I"
+                              }
+                            },
+                            "Size": {
+                              "$type": "UDim2",
+                              "value": [
+                                0,
+                                36,
+                                0,
+                                36
+                              ]
+                            },
+                            "Position": {
+                              "$type": "UDim2",
+                              "value": [
+                                0,
+                                -12,
+                                0,
+                                -12
+                              ]
+                            }
+                          }
+                        },
+                        {
+                          "id": "hud-inventory-pad-glyph",
+                          "className": "ImageLabel",
+                          "name": "PadGlyph",
+                          "properties": {
+                            "Image": {
+                              "$keyHint": {
+                                "gamepad": "ButtonX"
+                              }
+                            },
+                            "Visible": {
+                              "$keyHint": {
+                                "gamepad": "ButtonX"
+                              }
+                            },
+                            "BackgroundTransparency": 1,
+                            "Size": {
+                              "$type": "UDim2",
+                              "value": [
+                                0,
+                                40,
+                                0,
+                                40
+                              ]
+                            },
+                            "Position": {
+                              "$type": "UDim2",
+                              "value": [
+                                0,
+                                -14,
+                                0,
+                                -14
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

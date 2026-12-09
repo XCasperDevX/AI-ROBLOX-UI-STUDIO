@@ -5,7 +5,9 @@ Gleiche Funktionen wie der MCP-Server. Ausgabe als JSON (ausser guide).
 
   python ai/rui.py guide                                   Arbeitsablauf und Designregeln
   python ai/rui.py docs                                    Dokumente und Vorlagen
-  python ai/rui.py new <Name> [--template blank|<pfad>]    neues Dokument in documents/
+  python ai/rui.py new <Name> [--template blank|shop|hud|daily-reward|settings|<pfad>] [--style <stil>]   neues Dokument in documents/
+  python ai/rui.py styles                                  Stilrichtungen (ai/styles/) fuer --style
+  python ai/rui.py benchmark tasks | score <ordner> [--compare <ordner>]   Vergleichssatz: 20 feste Aufgaben, Tabelle
   python ai/rui.py validate <dok.json> [--policy [--into <Spielprojekt>]]                     pruefen (Exit-Code 1 bei Fehlern)
   python ai/rui.py patch <dok.json> '<ops-json>'           gezielte Aenderungen (siehe guide)
   python ai/rui.py render <dok.json> [--devices desktop,phone] [--theme theme-light] [--play] [--zones] [--press id] [--pseudo] [--text-scale 1.3] [--vision deuteranopia]
@@ -137,7 +139,19 @@ def main(argv):
         elif cmd == "read":
             r = core.read(pos[0])
         elif cmd == "new":
-            r = core.new(pos[0], opt.get("template", "blank"), opt.get("path"))
+            r = core.new(pos[0], opt.get("template", "blank"), opt.get("path"), opt.get("style"))
+        elif cmd == "styles":
+            r = {"styles": core.styles()}
+        elif cmd == "benchmark":
+            import rui_benchmark
+            sub = pos[0] if pos else "tasks"
+            if sub == "tasks":
+                r = rui_benchmark.tasks()
+            elif sub == "score":
+                r = rui_benchmark.score(pos[1], opt.get("compare"))
+            else:
+                print("benchmark: tasks, score <ordner> [--compare <ordner>]", file=sys.stderr)
+                return 2
         elif cmd == "write":
             src = pos[1] if len(pos) > 1 else "-"
             text = sys.stdin.read() if src == "-" else open(src, encoding="utf-8").read()

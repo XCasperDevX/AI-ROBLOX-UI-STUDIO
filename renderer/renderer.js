@@ -355,6 +355,15 @@
     if (ax) k.abs.w = Math.max(k.abs.w, cw + pd.l + pd.r);
     if (ay) k.abs.h = Math.max(k.abs.h, ch + pd.t + pd.b);
   }
+  // UIStroke-Kinder inklusive Pseudo-Instanz (StyleRule "::UIStroke" legt in Roblox eine echte UIStroke an)
+  function strokesOf(n) {
+    const out = n.children.filter((c) => c.className === "UIStroke" && c.props.Enabled !== false);
+    if (n.pseudo && n.pseudo.UIStroke) {
+      const props = Object.assign(defaultsFor("UIStroke"), n.pseudo.UIStroke);
+      if (props.Enabled !== false) out.push({ id: n.id + "::UIStroke", className: "UIStroke", props, children: [] });
+    }
+    return out;
+  }
   function childrenOf(n, cls) {
     const real = n.children.filter((c) => c.className === cls)[0];
     if (real) return real.props;
@@ -660,7 +669,7 @@
         if (tp) { const pd = padOf(n, a.w, a.h); el.style.padding = `${pd.t}px ${pd.r}px ${pd.b}px ${pd.l}px`; }
         // Ebenen in einer Grid-Zelle: Kontur (UIStroke Contextual) unten, Fuellung (ggf. UIGradient) oben
         const wrap = document.createElement("span"); wrap.className = "txt";
-        const tStroke = n.children.find((c) => c.className === "UIStroke" && c.props.ApplyStrokeMode !== "Border" && c.props.Enabled !== false);
+        const tStroke = strokesOf(n).find((c) => c.props.ApplyStrokeMode !== "Border");
         if (tStroke) {
           const sp = tStroke.props; const s = mk(); const th = sp.Thickness * (n.uiScale || 1);
           const sg = gradOf(tStroke);
@@ -695,7 +704,7 @@
       }
       host.appendChild(el);
       // UIStroke (Border): als Ring ausserhalb der Kontur
-      for (const s of n.children.filter((c) => c.className === "UIStroke" && c.props.Enabled !== false)) {
+      for (const s of strokesOf(n)) {
         const sp = s.props; const th = sp.Thickness * (n.uiScale || 1);
         if (sp.ApplyStrokeMode !== "Border" && TEXT_CLASSES.has(n.className)) continue; // Text-Kontur oben
         const out = sp.BorderStrokePosition === "Inner" ? 0 : sp.BorderStrokePosition === "Center" ? th / 2 : th;

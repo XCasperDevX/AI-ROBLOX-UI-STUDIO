@@ -1,0 +1,780 @@
+{
+  "$schema": "../../schema/roblox-ui-document.schema.json",
+  "schemaVersion": 2,
+  "target": "roblox",
+  "meta": {
+    "name": "ShopUI",
+    "description": "Genre-Vorlage Shop: Raster mit Angeboten, Guthaben, Kaufen-Knopf. Stil per imports tauschbar.",
+    "generator": "swissui-studio/templates",
+    "defaultLocale": "de-ch",
+    "designViewport": {
+      "$type": "Vector2",
+      "value": [
+        1920,
+        1080
+      ]
+    }
+  },
+  "imports": [
+    "../styles/cartoon-simulator.design.json"
+  ],
+  "brief": {
+    "purpose": "Gegenstaende fuer Spielwaehrung kaufen",
+    "primaryAction": "buy-btn",
+    "inputs": [
+      "coins",
+      "items"
+    ],
+    "signals": [
+      "PurchaseRequested",
+      "Closed"
+    ],
+    "devices": [
+      "desktop",
+      "phone",
+      "console"
+    ]
+  },
+  "stylesheets": [
+    {
+      "id": "design",
+      "name": "Design",
+      "role": "design",
+      "derives": [
+        {
+          "stylesheet": "tokens"
+        },
+        {
+          "activeTheme": true
+        },
+        {
+          "stylesheet": "library"
+        }
+      ],
+      "rules": [
+        {
+          "id": "shop-size",
+          "selector": ".ShopPanel",
+          "properties": {
+            "Size": {
+              "$type": "UDim2",
+              "value": [
+                0.62,
+                0,
+                0.78,
+                0
+              ]
+            }
+          }
+        },
+        {
+          "id": "shop-touch",
+          "selector": "@Touch >> .ShopPanel",
+          "priority": 10,
+          "properties": {
+            "Size": {
+              "$type": "UDim2",
+              "value": [
+                0.94,
+                0,
+                0.9,
+                0
+              ]
+            }
+          }
+        },
+        {
+          "id": "shop-grid",
+          "selector": ".OfferGrid > UIGridLayout",
+          "properties": {
+            "CellSize": {
+              "$type": "UDim2",
+              "value": [
+                0.333,
+                -12,
+                0,
+                220
+              ]
+            },
+            "CellPadding": {
+              "$type": "UDim2",
+              "value": [
+                0,
+                16,
+                0,
+                16
+              ]
+            }
+          }
+        },
+        {
+          "id": "shop-grid-pad",
+          "selector": ".OfferGrid::UIPadding",
+          "properties": {
+            "PaddingLeft": {
+              "$token": "Space1"
+            },
+            "PaddingRight": {
+              "$token": "Space1"
+            },
+            "PaddingTop": {
+              "$token": "Space1"
+            },
+            "PaddingBottom": {
+              "$token": "Space1"
+            }
+          }
+        },
+        {
+          "id": "shop-grid-touch",
+          "selector": "@Touch >> .OfferGrid > UIGridLayout",
+          "priority": 10,
+          "properties": {
+            "CellSize": {
+              "$type": "UDim2",
+              "value": [
+                0.333,
+                -12,
+                0,
+                150
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "state": {
+    "variables": {
+      "shopOpen": {
+        "type": "boolean",
+        "default": true,
+        "source": "local"
+      },
+      "selectedId": {
+        "type": "string",
+        "default": "",
+        "source": "local",
+        "mock": "o2"
+      },
+      "coins": {
+        "type": "number",
+        "default": 0,
+        "source": "external",
+        "mock": 1250
+      },
+      "items": {
+        "type": "list",
+        "source": "external",
+        "itemShape": {
+          "id": "string",
+          "name": "string",
+          "price": "number",
+          "icon": "Content"
+        },
+        "mock": [
+          {
+            "id": "o1",
+            "name": "Speed Boots",
+            "price": 250,
+            "icon": ""
+          },
+          {
+            "id": "o2",
+            "name": "Jetpack",
+            "price": 1200,
+            "icon": ""
+          },
+          {
+            "id": "o3",
+            "name": "Coin Magnet",
+            "price": 600,
+            "icon": ""
+          },
+          {
+            "id": "o4",
+            "name": "Lucky Egg",
+            "price": 900,
+            "icon": ""
+          },
+          {
+            "id": "o5",
+            "name": "Shield",
+            "price": 450,
+            "icon": ""
+          },
+          {
+            "id": "o6",
+            "name": "Mega Pet",
+            "price": 2500,
+            "icon": ""
+          }
+        ]
+      }
+    }
+  },
+  "signals": {
+    "PurchaseRequested": {
+      "fields": {
+        "itemId": "string"
+      }
+    },
+    "Closed": {}
+  },
+  "actions": [
+    {
+      "id": "close",
+      "kind": "setState",
+      "variable": "shopOpen",
+      "value": false
+    },
+    {
+      "id": "report-close",
+      "kind": "fireSignal",
+      "signal": "Closed"
+    },
+    {
+      "id": "select",
+      "kind": "setState",
+      "variable": "selectedId",
+      "value": {
+        "$state": "item.id"
+      }
+    },
+    {
+      "id": "buy",
+      "kind": "fireSignal",
+      "signal": "PurchaseRequested",
+      "payload": {
+        "itemId": {
+          "$state": "selectedId"
+        }
+      }
+    }
+  ],
+  "services": {
+    "GuiService": {
+      "TouchControlsEnabled": {
+        "$state": "shopOpen",
+        "map": {
+          "cases": [
+            {
+              "when": true,
+              "value": false
+            }
+          ],
+          "default": true
+        }
+      }
+    }
+  },
+  "gamepad": {
+    "start": "buy-btn"
+  },
+  "effects": [
+    {
+      "effect": "pop",
+      "target": "shop-panel",
+      "trigger": "mount"
+    },
+    {
+      "effect": "press",
+      "target": "buy-btn"
+    }
+  ],
+  "screens": [
+    {
+      "id": "scrim-gui",
+      "className": "ScreenGui",
+      "name": "Backdrop",
+      "styleLink": "design",
+      "properties": {
+        "ResetOnSpawn": false,
+        "ScreenInsets": {
+          "$type": "Enum",
+          "enum": "ScreenInsets",
+          "value": "None"
+        },
+        "IgnoreGuiInset": true,
+        "DisplayOrder": 0,
+        "Enabled": {
+          "$state": "shopOpen"
+        }
+      },
+      "children": [
+        {
+          "id": "scrim",
+          "className": "Frame",
+          "name": "Scrim",
+          "tags": [
+            "Scrim"
+          ],
+          "properties": {
+            "Size": {
+              "$type": "UDim2",
+              "value": [
+                1,
+                0,
+                1,
+                0
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "shop-gui",
+      "className": "ScreenGui",
+      "name": "ShopUI",
+      "styleLink": "design",
+      "properties": {
+        "ResetOnSpawn": false,
+        "ZIndexBehavior": {
+          "$type": "Enum",
+          "enum": "ZIndexBehavior",
+          "value": "Sibling"
+        },
+        "ScreenInsets": {
+          "$type": "Enum",
+          "enum": "ScreenInsets",
+          "value": "CoreUISafeInsets"
+        },
+        "DisplayOrder": 1,
+        "Enabled": {
+          "$state": "shopOpen"
+        }
+      },
+      "children": [
+        {
+          "id": "shop-gui-q-touch",
+          "className": "StyleQuery",
+          "name": "Touch",
+          "conditions": {
+            "PreferredInput": {
+              "$type": "Enum",
+              "enum": "PreferredInput",
+              "value": "Touch"
+            }
+          }
+        },
+        {
+          "id": "shop-gui-q-gamepad",
+          "className": "StyleQuery",
+          "name": "Gamepad",
+          "conditions": {
+            "PreferredInput": {
+              "$type": "Enum",
+              "enum": "PreferredInput",
+              "value": "Gamepad"
+            }
+          }
+        },
+        {
+          "id": "shop-panel",
+          "className": "Frame",
+          "name": "Panel",
+          "tags": [
+            "Panel",
+            "ShopPanel"
+          ],
+          "properties": {
+            "Position": {
+              "$type": "UDim2",
+              "value": [
+                0.5,
+                0,
+                0.5,
+                0
+              ]
+            },
+            "AnchorPoint": {
+              "$type": "Vector2",
+              "value": [
+                0.5,
+                0.5
+              ]
+            }
+          },
+          "children": [
+            {
+              "id": "shop-limit",
+              "className": "UISizeConstraint",
+              "name": "SizeLimit",
+              "properties": {
+                "MaxSize": {
+                  "$type": "Vector2",
+                  "value": [
+                    1200,
+                    820
+                  ]
+                }
+              }
+            },
+            {
+              "id": "shop-title",
+              "className": "TextLabel",
+              "name": "Title",
+              "tags": [
+                "Heading"
+              ],
+              "properties": {
+                "Text": "Shop",
+                "Size": {
+                  "$type": "UDim2",
+                  "value": [
+                    0.5,
+                    0,
+                    0,
+                    48
+                  ]
+                },
+                "TextXAlignment": {
+                  "$type": "Enum",
+                  "enum": "TextXAlignment",
+                  "value": "Left"
+                }
+              }
+            },
+            {
+              "id": "shop-coins",
+              "className": "TextLabel",
+              "name": "Coins",
+              "tags": [
+                "Number"
+              ],
+              "properties": {
+                "Text": {
+                  "$state": "coins",
+                  "format": "{value} Coins",
+                  "countUp": 0.6
+                },
+                "Size": {
+                  "$type": "UDim2",
+                  "value": [
+                    0.4,
+                    0,
+                    0,
+                    48
+                  ]
+                },
+                "Position": {
+                  "$type": "UDim2",
+                  "value": [
+                    1,
+                    -72,
+                    0,
+                    0
+                  ]
+                },
+                "AnchorPoint": {
+                  "$type": "Vector2",
+                  "value": [
+                    1,
+                    0
+                  ]
+                },
+                "TextXAlignment": {
+                  "$type": "Enum",
+                  "enum": "TextXAlignment",
+                  "value": "Right"
+                }
+              }
+            },
+            {
+              "id": "close-btn",
+              "className": "TextButton",
+              "name": "CloseButton",
+              "tags": [
+                "IconButton"
+              ],
+              "properties": {
+                "Text": "X",
+                "Size": {
+                  "$type": "UDim2",
+                  "value": [
+                    0,
+                    56,
+                    0,
+                    56
+                  ]
+                },
+                "Position": {
+                  "$type": "UDim2",
+                  "value": [
+                    1,
+                    -20,
+                    0,
+                    20
+                  ]
+                },
+                "AnchorPoint": {
+                  "$type": "Vector2",
+                  "value": [
+                    0.5,
+                    0.5
+                  ]
+                }
+              },
+              "events": {
+                "Activated": [
+                  "close",
+                  "report-close"
+                ]
+              }
+            },
+            {
+              "id": "offer-scroller",
+              "className": "ScrollingFrame",
+              "name": "Offers",
+              "properties": {
+                "Position": {
+                  "$type": "UDim2",
+                  "value": [
+                    0,
+                    0,
+                    0,
+                    64
+                  ]
+                },
+                "Size": {
+                  "$type": "UDim2",
+                  "value": [
+                    1,
+                    0,
+                    1,
+                    -152
+                  ]
+                },
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0,
+                "ScrollBarThickness": 6,
+                "CanvasSize": {
+                  "$type": "UDim2",
+                  "value": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "AutomaticCanvasSize": {
+                  "$type": "Enum",
+                  "enum": "AutomaticSize",
+                  "value": "Y"
+                }
+              },
+              "children": [
+                {
+                  "id": "offer-grid",
+                  "className": "Frame",
+                  "name": "Grid",
+                  "tags": [
+                    "OfferGrid"
+                  ],
+                  "properties": {
+                    "Size": {
+                      "$type": "UDim2",
+                      "value": [
+                        1,
+                        -12,
+                        0,
+                        0
+                      ]
+                    },
+                    "AutomaticSize": {
+                      "$type": "Enum",
+                      "enum": "AutomaticSize",
+                      "value": "Y"
+                    },
+                    "BackgroundTransparency": 1
+                  },
+                  "children": [
+                    {
+                      "id": "offer-layout",
+                      "className": "UIGridLayout",
+                      "name": "UIGridLayout",
+                      "properties": {
+                        "SortOrder": {
+                          "$type": "Enum",
+                          "enum": "SortOrder",
+                          "value": "LayoutOrder"
+                        }
+                      }
+                    },
+                    {
+                      "id": "offer-card",
+                      "className": "ImageButton",
+                      "name": "Offer",
+                      "tags": [
+                        "Card"
+                      ],
+                      "repeat": {
+                        "$state": "items",
+                        "as": "item",
+                        "key": "id"
+                      },
+                      "events": {
+                        "Activated": [
+                          "select"
+                        ]
+                      },
+                      "children": [
+                        {
+                          "id": "offer-icon",
+                          "className": "ImageLabel",
+                          "name": "Icon",
+                          "properties": {
+                            "Image": {
+                              "$state": "item.icon"
+                            },
+                            "BackgroundTransparency": 1,
+                            "Size": {
+                              "$type": "UDim2",
+                              "value": [
+                                0.6,
+                                0,
+                                0.5,
+                                0
+                              ]
+                            },
+                            "Position": {
+                              "$type": "UDim2",
+                              "value": [
+                                0.5,
+                                0,
+                                0.06,
+                                0
+                              ]
+                            },
+                            "AnchorPoint": {
+                              "$type": "Vector2",
+                              "value": [
+                                0.5,
+                                0
+                              ]
+                            },
+                            "ScaleType": {
+                              "$type": "Enum",
+                              "enum": "ScaleType",
+                              "value": "Fit"
+                            }
+                          }
+                        },
+                        {
+                          "id": "offer-name",
+                          "className": "TextLabel",
+                          "name": "Name",
+                          "tags": [
+                            "Body"
+                          ],
+                          "properties": {
+                            "Text": {
+                              "$state": "item.name"
+                            },
+                            "Size": {
+                              "$type": "UDim2",
+                              "value": [
+                                1,
+                                -16,
+                                0,
+                                32
+                              ]
+                            },
+                            "Position": {
+                              "$type": "UDim2",
+                              "value": [
+                                0,
+                                8,
+                                1,
+                                -72
+                              ]
+                            },
+                            "TextScaled": false
+                          }
+                        },
+                        {
+                          "id": "offer-price",
+                          "className": "TextLabel",
+                          "name": "Price",
+                          "tags": [
+                            "Number"
+                          ],
+                          "properties": {
+                            "Text": {
+                              "$state": "item.price",
+                              "format": "{value}"
+                            },
+                            "Size": {
+                              "$type": "UDim2",
+                              "value": [
+                                1,
+                                -16,
+                                0,
+                                32
+                              ]
+                            },
+                            "Position": {
+                              "$type": "UDim2",
+                              "value": [
+                                0,
+                                8,
+                                1,
+                                -36
+                              ]
+                            }
+                          }
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "buy-btn",
+              "className": "TextButton",
+              "name": "BuyButton",
+              "tags": [
+                "ButtonPrimary"
+              ],
+              "properties": {
+                "Text": "Kaufen",
+                "Size": {
+                  "$type": "UDim2",
+                  "value": [
+                    1,
+                    0,
+                    0,
+                    72
+                  ]
+                },
+                "Position": {
+                  "$type": "UDim2",
+                  "value": [
+                    0.5,
+                    0,
+                    1,
+                    -36
+                  ]
+                },
+                "AnchorPoint": {
+                  "$type": "Vector2",
+                  "value": [
+                    0.5,
+                    0.5
+                  ]
+                }
+              },
+              "events": {
+                "Activated": [
+                  "buy"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,1067 @@
+{
+  "$schema": "../../schema/roblox-ui-document.schema.json",
+  "schemaVersion": 2,
+  "target": "roblox",
+  "meta": {
+    "name": "SettingsUI",
+    "description": "Genre-Vorlage Einstellungen: Schalter je Option, Speichern und Schliessen.",
+    "generator": "swissui-studio/templates",
+    "defaultLocale": "de-ch",
+    "designViewport": {
+      "$type": "Vector2",
+      "value": [
+        1920,
+        1080
+      ]
+    }
+  },
+  "imports": [
+    "../styles/cartoon-simulator.design.json"
+  ],
+  "brief": {
+    "purpose": "Spieler-Einstellungen aendern",
+    "primaryAction": "save-btn",
+    "inputs": [
+      "music",
+      "sfx",
+      "shadows",
+      "hints"
+    ],
+    "signals": [
+      "SettingsSaved",
+      "Closed"
+    ],
+    "devices": [
+      "desktop",
+      "phone",
+      "console"
+    ]
+  },
+  "stylesheets": [
+    {
+      "id": "design",
+      "name": "Design",
+      "role": "design",
+      "derives": [
+        {
+          "stylesheet": "tokens"
+        },
+        {
+          "activeTheme": true
+        },
+        {
+          "stylesheet": "library"
+        }
+      ],
+      "rules": [
+        {
+          "id": "settings-size",
+          "selector": ".SettingsPanel",
+          "properties": {
+            "Size": {
+              "$type": "UDim2",
+              "value": [
+                0.42,
+                0,
+                0.7,
+                0
+              ]
+            }
+          }
+        },
+        {
+          "id": "settings-touch",
+          "selector": "@Touch >> .SettingsPanel",
+          "priority": 10,
+          "properties": {
+            "Size": {
+              "$type": "UDim2",
+              "value": [
+                0.9,
+                0,
+                0.9,
+                0
+              ]
+            }
+          }
+        },
+        {
+          "id": "settings-toggle",
+          "selector": ".Toggle",
+          "properties": {
+            "TextSize": {
+              "$token": "TextM"
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "state": {
+    "variables": {
+      "settingsOpen": {
+        "type": "boolean",
+        "default": true,
+        "source": "local"
+      },
+      "music": {
+        "type": "boolean",
+        "default": true,
+        "source": "external"
+      },
+      "sfx": {
+        "type": "boolean",
+        "default": true,
+        "source": "external"
+      },
+      "shadows": {
+        "type": "boolean",
+        "default": false,
+        "source": "external"
+      },
+      "hints": {
+        "type": "boolean",
+        "default": true,
+        "source": "external"
+      }
+    }
+  },
+  "signals": {
+    "SettingsSaved": {
+      "fields": {
+        "music": "boolean",
+        "sfx": "boolean",
+        "shadows": "boolean",
+        "hints": "boolean"
+      }
+    },
+    "Closed": {}
+  },
+  "actions": [
+    {
+      "id": "close",
+      "kind": "setState",
+      "variable": "settingsOpen",
+      "value": false
+    },
+    {
+      "id": "report-close",
+      "kind": "fireSignal",
+      "signal": "Closed"
+    },
+    {
+      "id": "save",
+      "kind": "fireSignal",
+      "signal": "SettingsSaved",
+      "payload": {
+        "music": {
+          "$state": "music"
+        },
+        "sfx": {
+          "$state": "sfx"
+        },
+        "shadows": {
+          "$state": "shadows"
+        },
+        "hints": {
+          "$state": "hints"
+        }
+      }
+    },
+    {
+      "id": "flip-music",
+      "kind": "fireSignal",
+      "signal": "SettingsSaved",
+      "payload": {
+        "music": {
+          "$state": "music",
+          "map": {
+            "cases": [
+              {
+                "when": true,
+                "value": false
+              }
+            ],
+            "default": true
+          }
+        },
+        "sfx": {
+          "$state": "sfx"
+        },
+        "shadows": {
+          "$state": "shadows"
+        },
+        "hints": {
+          "$state": "hints"
+        }
+      }
+    },
+    {
+      "id": "flip-sfx",
+      "kind": "fireSignal",
+      "signal": "SettingsSaved",
+      "payload": {
+        "music": {
+          "$state": "music"
+        },
+        "sfx": {
+          "$state": "sfx",
+          "map": {
+            "cases": [
+              {
+                "when": true,
+                "value": false
+              }
+            ],
+            "default": true
+          }
+        },
+        "shadows": {
+          "$state": "shadows"
+        },
+        "hints": {
+          "$state": "hints"
+        }
+      }
+    },
+    {
+      "id": "flip-shadows",
+      "kind": "fireSignal",
+      "signal": "SettingsSaved",
+      "payload": {
+        "music": {
+          "$state": "music"
+        },
+        "sfx": {
+          "$state": "sfx"
+        },
+        "shadows": {
+          "$state": "shadows",
+          "map": {
+            "cases": [
+              {
+                "when": true,
+                "value": false
+              }
+            ],
+            "default": true
+          }
+        },
+        "hints": {
+          "$state": "hints"
+        }
+      }
+    },
+    {
+      "id": "flip-hints",
+      "kind": "fireSignal",
+      "signal": "SettingsSaved",
+      "payload": {
+        "music": {
+          "$state": "music"
+        },
+        "sfx": {
+          "$state": "sfx"
+        },
+        "shadows": {
+          "$state": "shadows"
+        },
+        "hints": {
+          "$state": "hints",
+          "map": {
+            "cases": [
+              {
+                "when": true,
+                "value": false
+              }
+            ],
+            "default": true
+          }
+        }
+      }
+    }
+  ],
+  "services": {
+    "GuiService": {
+      "TouchControlsEnabled": {
+        "$state": "settingsOpen",
+        "map": {
+          "cases": [
+            {
+              "when": true,
+              "value": false
+            }
+          ],
+          "default": true
+        }
+      }
+    }
+  },
+  "gamepad": {
+    "start": "toggle-music"
+  },
+  "effects": [
+    {
+      "effect": "pop",
+      "target": "settings-panel",
+      "trigger": "mount"
+    }
+  ],
+  "screens": [
+    {
+      "id": "scrim-gui",
+      "className": "ScreenGui",
+      "name": "Backdrop",
+      "styleLink": "design",
+      "properties": {
+        "ResetOnSpawn": false,
+        "ScreenInsets": {
+          "$type": "Enum",
+          "enum": "ScreenInsets",
+          "value": "None"
+        },
+        "IgnoreGuiInset": true,
+        "DisplayOrder": 0,
+        "Enabled": {
+          "$state": "settingsOpen"
+        }
+      },
+      "children": [
+        {
+          "id": "scrim",
+          "className": "Frame",
+          "name": "Scrim",
+          "tags": [
+            "Scrim"
+          ],
+          "properties": {
+            "Size": {
+              "$type": "UDim2",
+              "value": [
+                1,
+                0,
+                1,
+                0
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "settings-gui",
+      "className": "ScreenGui",
+      "name": "SettingsUI",
+      "styleLink": "design",
+      "properties": {
+        "ResetOnSpawn": false,
+        "ZIndexBehavior": {
+          "$type": "Enum",
+          "enum": "ZIndexBehavior",
+          "value": "Sibling"
+        },
+        "ScreenInsets": {
+          "$type": "Enum",
+          "enum": "ScreenInsets",
+          "value": "CoreUISafeInsets"
+        },
+        "DisplayOrder": 1,
+        "Enabled": {
+          "$state": "settingsOpen"
+        }
+      },
+      "children": [
+        {
+          "id": "settings-gui-q-touch",
+          "className": "StyleQuery",
+          "name": "Touch",
+          "conditions": {
+            "PreferredInput": {
+              "$type": "Enum",
+              "enum": "PreferredInput",
+              "value": "Touch"
+            }
+          }
+        },
+        {
+          "id": "settings-gui-q-gamepad",
+          "className": "StyleQuery",
+          "name": "Gamepad",
+          "conditions": {
+            "PreferredInput": {
+              "$type": "Enum",
+              "enum": "PreferredInput",
+              "value": "Gamepad"
+            }
+          }
+        },
+        {
+          "id": "settings-panel",
+          "className": "Frame",
+          "name": "Panel",
+          "tags": [
+            "Panel",
+            "SettingsPanel"
+          ],
+          "properties": {
+            "Position": {
+              "$type": "UDim2",
+              "value": [
+                0.5,
+                0,
+                0.5,
+                0
+              ]
+            },
+            "AnchorPoint": {
+              "$type": "Vector2",
+              "value": [
+                0.5,
+                0.5
+              ]
+            }
+          },
+          "children": [
+            {
+              "id": "settings-limit",
+              "className": "UISizeConstraint",
+              "name": "SizeLimit",
+              "properties": {
+                "MaxSize": {
+                  "$type": "Vector2",
+                  "value": [
+                    820,
+                    760
+                  ]
+                }
+              }
+            },
+            {
+              "id": "settings-title",
+              "className": "TextLabel",
+              "name": "Title",
+              "tags": [
+                "Heading"
+              ],
+              "properties": {
+                "Text": "Einstellungen",
+                "Size": {
+                  "$type": "UDim2",
+                  "value": [
+                    1,
+                    -72,
+                    0,
+                    48
+                  ]
+                },
+                "TextXAlignment": {
+                  "$type": "Enum",
+                  "enum": "TextXAlignment",
+                  "value": "Left"
+                }
+              }
+            },
+            {
+              "id": "close-btn",
+              "className": "TextButton",
+              "name": "CloseButton",
+              "tags": [
+                "IconButton"
+              ],
+              "properties": {
+                "Text": "X",
+                "Size": {
+                  "$type": "UDim2",
+                  "value": [
+                    0,
+                    56,
+                    0,
+                    56
+                  ]
+                },
+                "Position": {
+                  "$type": "UDim2",
+                  "value": [
+                    1,
+                    -20,
+                    0,
+                    20
+                  ]
+                },
+                "AnchorPoint": {
+                  "$type": "Vector2",
+                  "value": [
+                    0.5,
+                    0.5
+                  ]
+                }
+              },
+              "events": {
+                "Activated": [
+                  "close",
+                  "report-close"
+                ]
+              }
+            },
+            {
+              "id": "settings-list",
+              "className": "ScrollingFrame",
+              "name": "List",
+              "tags": [
+                "Stack"
+              ],
+              "properties": {
+                "Position": {
+                  "$type": "UDim2",
+                  "value": [
+                    0,
+                    0,
+                    0,
+                    64
+                  ]
+                },
+                "Size": {
+                  "$type": "UDim2",
+                  "value": [
+                    1,
+                    0,
+                    1,
+                    -152
+                  ]
+                },
+                "BackgroundTransparency": 1,
+                "BorderSizePixel": 0,
+                "ScrollBarThickness": 6,
+                "CanvasSize": {
+                  "$type": "UDim2",
+                  "value": [
+                    0,
+                    0,
+                    0,
+                    0
+                  ]
+                },
+                "AutomaticCanvasSize": {
+                  "$type": "Enum",
+                  "enum": "AutomaticSize",
+                  "value": "Y"
+                }
+              },
+              "children": [
+                {
+                  "id": "settings-layout",
+                  "className": "UIListLayout",
+                  "name": "Layout",
+                  "properties": {
+                    "FillDirection": {
+                      "$type": "Enum",
+                      "enum": "FillDirection",
+                      "value": "Vertical"
+                    },
+                    "SortOrder": {
+                      "$type": "Enum",
+                      "enum": "SortOrder",
+                      "value": "LayoutOrder"
+                    },
+                    "HorizontalAlignment": {
+                      "$type": "Enum",
+                      "enum": "HorizontalAlignment",
+                      "value": "Center"
+                    }
+                  }
+                },
+                {
+                  "id": "row-music",
+                  "className": "Frame",
+                  "name": "RowMusic",
+                  "tags": [
+                    "Card"
+                  ],
+                  "properties": {
+                    "Size": {
+                      "$type": "UDim2",
+                      "value": [
+                        1,
+                        -12,
+                        0,
+                        80
+                      ]
+                    },
+                    "LayoutOrder": 1
+                  },
+                  "children": [
+                    {
+                      "id": "row-music-label",
+                      "className": "TextLabel",
+                      "name": "Label",
+                      "tags": [
+                        "Body"
+                      ],
+                      "properties": {
+                        "Text": "Musik",
+                        "Size": {
+                          "$type": "UDim2",
+                          "value": [
+                            0.6,
+                            0,
+                            1,
+                            0
+                          ]
+                        },
+                        "TextXAlignment": {
+                          "$type": "Enum",
+                          "enum": "TextXAlignment",
+                          "value": "Left"
+                        }
+                      }
+                    },
+                    {
+                      "id": "toggle-music",
+                      "className": "TextButton",
+                      "name": "Toggle",
+                      "tags": [
+                        "Toggle",
+                        {
+                          "$state": "music",
+                          "map": {
+                            "cases": [
+                              {
+                                "when": true,
+                                "value": "ButtonPrimary"
+                              }
+                            ],
+                            "default": "ButtonSecondary"
+                          }
+                        }
+                      ],
+                      "properties": {
+                        "Text": {
+                          "$state": "music",
+                          "map": {
+                            "cases": [
+                              {
+                                "when": true,
+                                "value": "An"
+                              }
+                            ],
+                            "default": "Aus"
+                          }
+                        },
+                        "Size": {
+                          "$type": "UDim2",
+                          "value": [
+                            0,
+                            120,
+                            0,
+                            52
+                          ]
+                        },
+                        "Position": {
+                          "$type": "UDim2",
+                          "value": [
+                            1,
+                            0,
+                            0.5,
+                            0
+                          ]
+                        },
+                        "AnchorPoint": {
+                          "$type": "Vector2",
+                          "value": [
+                            1,
+                            0.5
+                          ]
+                        }
+                      },
+                      "events": {
+                        "Activated": [
+                          "flip-music"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row-sfx",
+                  "className": "Frame",
+                  "name": "RowSfx",
+                  "tags": [
+                    "Card"
+                  ],
+                  "properties": {
+                    "Size": {
+                      "$type": "UDim2",
+                      "value": [
+                        1,
+                        -12,
+                        0,
+                        80
+                      ]
+                    },
+                    "LayoutOrder": 2
+                  },
+                  "children": [
+                    {
+                      "id": "row-sfx-label",
+                      "className": "TextLabel",
+                      "name": "Label",
+                      "tags": [
+                        "Body"
+                      ],
+                      "properties": {
+                        "Text": "Soundeffekte",
+                        "Size": {
+                          "$type": "UDim2",
+                          "value": [
+                            0.6,
+                            0,
+                            1,
+                            0
+                          ]
+                        },
+                        "TextXAlignment": {
+                          "$type": "Enum",
+                          "enum": "TextXAlignment",
+                          "value": "Left"
+                        }
+                      }
+                    },
+                    {
+                      "id": "toggle-sfx",
+                      "className": "TextButton",
+                      "name": "Toggle",
+                      "tags": [
+                        "Toggle",
+                        {
+                          "$state": "sfx",
+                          "map": {
+                            "cases": [
+                              {
+                                "when": true,
+                                "value": "ButtonPrimary"
+                              }
+                            ],
+                            "default": "ButtonSecondary"
+                          }
+                        }
+                      ],
+                      "properties": {
+                        "Text": {
+                          "$state": "sfx",
+                          "map": {
+                            "cases": [
+                              {
+                                "when": true,
+                                "value": "An"
+                              }
+                            ],
+                            "default": "Aus"
+                          }
+                        },
+                        "Size": {
+                          "$type": "UDim2",
+                          "value": [
+                            0,
+                            120,
+                            0,
+                            52
+                          ]
+                        },
+                        "Position": {
+                          "$type": "UDim2",
+                          "value": [
+                            1,
+                            0,
+                            0.5,
+                            0
+                          ]
+                        },
+                        "AnchorPoint": {
+                          "$type": "Vector2",
+                          "value": [
+                            1,
+                            0.5
+                          ]
+                        }
+                      },
+                      "events": {
+                        "Activated": [
+                          "flip-sfx"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row-shadows",
+                  "className": "Frame",
+                  "name": "RowShadows",
+                  "tags": [
+                    "Card"
+                  ],
+                  "properties": {
+                    "Size": {
+                      "$type": "UDim2",
+                      "value": [
+                        1,
+                        -12,
+                        0,
+                        80
+                      ]
+                    },
+                    "LayoutOrder": 3
+                  },
+                  "children": [
+                    {
+                      "id": "row-shadows-label",
+                      "className": "TextLabel",
+                      "name": "Label",
+                      "tags": [
+                        "Body"
+                      ],
+                      "properties": {
+                        "Text": "Schatten",
+                        "Size": {
+                          "$type": "UDim2",
+                          "value": [
+                            0.6,
+                            0,
+                            1,
+                            0
+                          ]
+                        },
+                        "TextXAlignment": {
+                          "$type": "Enum",
+                          "enum": "TextXAlignment",
+                          "value": "Left"
+                        }
+                      }
+                    },
+                    {
+                      "id": "toggle-shadows",
+                      "className": "TextButton",
+                      "name": "Toggle",
+                      "tags": [
+                        "Toggle",
+                        {
+                          "$state": "shadows",
+                          "map": {
+                            "cases": [
+                              {
+                                "when": true,
+                                "value": "ButtonPrimary"
+                              }
+                            ],
+                            "default": "ButtonSecondary"
+                          }
+                        }
+                      ],
+                      "properties": {
+                        "Text": {
+                          "$state": "shadows",
+                          "map": {
+                            "cases": [
+                              {
+                                "when": true,
+                                "value": "An"
+                              }
+                            ],
+                            "default": "Aus"
+                          }
+                        },
+                        "Size": {
+                          "$type": "UDim2",
+                          "value": [
+                            0,
+                            120,
+                            0,
+                            52
+                          ]
+                        },
+                        "Position": {
+                          "$type": "UDim2",
+                          "value": [
+                            1,
+                            0,
+                            0.5,
+                            0
+                          ]
+                        },
+                        "AnchorPoint": {
+                          "$type": "Vector2",
+                          "value": [
+                            1,
+                            0.5
+                          ]
+                        }
+                      },
+                      "events": {
+                        "Activated": [
+                          "flip-shadows"
+                        ]
+                      }
+                    }
+                  ]
+                },
+                {
+                  "id": "row-hints",
+                  "className": "Frame",
+                  "name": "RowHints",
+                  "tags": [
+                    "Card"
+                  ],
+                  "properties": {
+                    "Size": {
+                      "$type": "UDim2",
+                      "value": [
+                        1,
+                        -12,
+                        0,
+                        80
+                      ]
+                    },
+                    "LayoutOrder": 4
+                  },
+                  "children": [
+                    {
+                      "id": "row-hints-label",
+                      "className": "TextLabel",
+                      "name": "Label",
+                      "tags": [
+                        "Body"
+                      ],
+                      "properties": {
+                        "Text": "Tasten-Hinweise",
+                        "Size": {
+                          "$type": "UDim2",
+                          "value": [
+                            0.6,
+                            0,
+                            1,
+                            0
+                          ]
+                        },
+                        "TextXAlignment": {
+                          "$type": "Enum",
+                          "enum": "TextXAlignment",
+                          "value": "Left"
+                        }
+                      }
+                    },
+                    {
+                      "id": "toggle-hints",
+                      "className": "TextButton",
+                      "name": "Toggle",
+                      "tags": [
+                        "Toggle",
+                        {
+                          "$state": "hints",
+                          "map": {
+                            "cases": [
+                              {
+                                "when": true,
+                                "value": "ButtonPrimary"
+                              }
+                            ],
+                            "default": "ButtonSecondary"
+                          }
+                        }
+                      ],
+                      "properties": {
+                        "Text": {
+                          "$state": "hints",
+                          "map": {
+                            "cases": [
+                              {
+                                "when": true,
+                                "value": "An"
+                              }
+                            ],
+                            "default": "Aus"
+                          }
+                        },
+                        "Size": {
+                          "$type": "UDim2",
+                          "value": [
+                            0,
+                            120,
+                            0,
+                            52
+                          ]
+                        },
+                        "Position": {
+                          "$type": "UDim2",
+                          "value": [
+                            1,
+                            0,
+                            0.5,
+                            0
+                          ]
+                        },
+                        "AnchorPoint": {
+                          "$type": "Vector2",
+                          "value": [
+                            1,
+                            0.5
+                          ]
+                        }
+                      },
+                      "events": {
+                        "Activated": [
+                          "flip-hints"
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "save-btn",
+              "className": "TextButton",
+              "name": "SaveButton",
+              "tags": [
+                "ButtonPrimary"
+              ],
+              "properties": {
+                "Text": "Fertig",
+                "Size": {
+                  "$type": "UDim2",
+                  "value": [
+                    1,
+                    0,
+                    0,
+                    72
+                  ]
+                },
+                "Position": {
+                  "$type": "UDim2",
+                  "value": [
+                    0.5,
+                    0,
+                    1,
+                    -36
+                  ]
+                },
+                "AnchorPoint": {
+                  "$type": "Vector2",
+                  "value": [
+                    0.5,
+                    0.5
+                  ]
+                }
+              },
+              "events": {
+                "Activated": [
+                  "save",
+                  "close",
+                  "report-close"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
