@@ -35,6 +35,8 @@ Regeln
   P1-P7 Regel-Pruefungen (nur mit rui validate --policy): Zufallskaeufe, Preis, Schliessen, Countdown,
       externe Verweise, Handel, Freitext; siehe POLICY_RULES
   W13 Instanz-Budget: mehr als 1500 Instanzen pro UI (Listen mit Mock-Daten gezaehlt) oder mehr als 25 pro Listeneintrag
+  V14 repeat.virtual: nur in einem ScrollingFrame (direkt oder in einem Frame darin) mit UIGridLayout oder vertikalem UIListLayout, auf einer
+      Variable des States (nicht in einer anderen Liste)
   W10 Geschwister ohne Layout ueberlappen sich mit gleichem ZIndex, eines deckt: Stapelung haengt nur an der Reihenfolge im Baum
   W14 ScreenGui ohne ResetOnSpawn = false: Roblox baut die UI bei jedem Respawn neu, Zustand geht verloren
   W16 Verschachtelte Ecken: innerer UICorner-Radius weicht von (aeusserer Radius - Abstand) ab (Tipp von Uno)
@@ -564,6 +566,7 @@ def semantic(ctx):
     ctx.rule_list, ctx.theme0 = rule_list, themes[0]
     design_checks(ctx, rule_list, themes)
     token_hints(ctx, themes[0])
+    virtual_checks(ctx)
     instance_budget(ctx)
     engine_traps(ctx, rule_list, themes[0])
     design_tips(ctx, rule_list, themes[0])
@@ -780,6 +783,8 @@ def _count(ctx, node, entries):
         sub = _count(ctx, ch, entries)
         if "repeat" in ch:
             n = _list_len(ctx, ch)
+            if ch["repeat"].get("virtual"):
+                n = min(n, VIRTUAL_WINDOW)
             entries.append((ch["id"], sub, n))
             own += sub * n
         else:
@@ -787,6 +792,50 @@ def _count(ctx, node, entries):
     if node.get("styleLink"):
         own += 1  # StyleLink
     return own
+
+
+VIRTUAL_WINDOW = 30  # W13 zaehlt virtuelle Listen mit hoechstens so vielen gebauten Eintraegen
+
+
+def virtual_checks(ctx):
+    """V14: Voraussetzungen fuer repeat.virtual (Ausbaustufe 6)."""
+    variables = ctx.doc.get("state", {}).get("variables", {})
+    for n in ctx.nodes.values():
+        r = n.get("repeat")
+        if not r or not r.get("virtual"):
+            continue
+        parent = ctx.parent.get(n["id"]) if hasattr(ctx, "parent") else None
+        where = f"{n['id']}.repeat.virtual"
+        grand = ctx.parent.get(parent["id"]) if parent else None
+        if not parent or not (parent.get("className") == "ScrollingFrame"
+                              or (parent.get("className") == "Frame" and grand and grand.get("className") == "ScrollingFrame")):
+            ctx.err("V14", f"{where}: virtuelle Liste muss in einem ScrollingFrame liegen (direkt oder in einem Frame darin)")
+            continue
+        if r["$state"] not in variables:
+            ctx.err("V14", f"{where}: nur auf einer Variable des States, nicht auf einem Feld eines Eintrags ({r['$state']})")
+        for a in _ancestors(ctx, parent):
+            if "repeat" in a:
+                ctx.err("V14", f"{where}: virtuelle Liste innerhalb der Liste {a['id']} nicht moeglich")
+                break
+        lays = [c for c in parent.get("children", []) if c["className"] in ("UIGridLayout", "UIListLayout")]
+        if not lays:
+            ctx.err("V14", f"{where}: {parent['id']} braucht ein UIGridLayout oder UIListLayout (Zellen gleich gross)")
+            continue
+        fd = (lays[0].get("properties") or {}).get("FillDirection")
+        if lays[0]["className"] == "UIListLayout" and isinstance(fd, dict) and fd.get("value") == "Horizontal":
+            ctx.err("V14", f"{where}: nur vertikale Listen (UIListLayout.FillDirection Vertical)")
+        others = [c for c in parent.get("children", []) if "repeat" in c and c is not n]
+        if others:
+            ctx.err("V14", f"{where}: {parent['id']} darf neben der virtuellen Liste keine weitere Liste haben")
+
+
+def _ancestors(ctx, node):
+    out = []
+    p = ctx.parent.get(node["id"])
+    while p:
+        out.append(p)
+        p = ctx.parent.get(p["id"])
+    return out
 
 
 def instance_budget(ctx):

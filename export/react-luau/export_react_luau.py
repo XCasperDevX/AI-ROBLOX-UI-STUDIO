@@ -206,6 +206,26 @@ class Exporter:
                     self.ref_nodes.add(v["node"])
         self.ref_local = {nid: self.alloc("ref" + pascal(nid)) for nid in sorted(self.ref_nodes)}
         self.init_fns = {}
+        self.memo_rows = False
+        self.memo_defs = []
+        # Ausbaustufe 6: virtuelle Listen (repeat.virtual) -> Fenster und ref pro ScrollingFrame
+        self.virtual = {}  # repeat-Knoten-id -> (fenster, ref, scroller-id)
+        self.virtual_scroller = {}  # scroller-id -> ref
+        for nid in sorted(self.nodes):
+            n = self.nodes[nid]
+            if (n.get("repeat") or {}).get("virtual"):
+                parent = self.parent.get(nid)
+                grand = self.parent.get(parent["id"]) if parent else None
+                if not parent or not (parent.get("className") == "ScrollingFrame" or (
+                        parent.get("className") == "Frame" and grand and grand.get("className") == "ScrollingFrame")):
+                    raise ExportError(f"{nid}: repeat.virtual braucht einen ScrollingFrame (direkt oder Frame darin, V14)")
+                var = n["repeat"]["$state"]
+                if var not in self.vars:
+                    raise ExportError(f"{nid}: repeat.virtual nur auf einer Variable des States (V14)")
+                win = self.alloc(camel(var) + "Window")
+                ref = self.alloc(camel(var) + "Container")
+                self.virtual[nid] = (win, ref, parent["id"])
+                self.virtual_scroller[parent["id"]] = ref
         self.repeat_ids = set()
         for s in self.screens:
             self._mark_repeats(s, False)
@@ -657,9 +677,14 @@ class Exporter:
         # Render-Teil zuerst erzeugen, damit Init-Funktionen bekannt sind
         body = Code()
         body.level = 1
+        self.memo_rows = True
         self.gen_app_body(body)
+        self.memo_rows = False
         for name in sorted(self.init_fns):
             c.lines.extend(self.init_fns[name])
+            c.line()
+        for d in self.memo_defs:
+            c.lines.extend(d)
             c.line()
         c.line("local function App(props: Props)")
         c.lines.extend(body.lines)
@@ -809,6 +834,13 @@ class Exporter:
             c.line("-- Externer State (vom Spiel uebergeben, sonst Default)")
             for n in ext:
                 c.line(f"local {self.var_local[n]}: {self.var_type(n)} = if props.{n} ~= nil then props.{n} else {self.var_default(n)}")
+        if self.virtual:
+            c.line()
+            c.line("-- Virtuelle Listen: nur sichtbare Eintraege (plus Rand) werden gebaut")
+            for nid in sorted(self.virtual):
+                win, ref, _ = self.virtual[nid]
+                r = self.nodes[nid]["repeat"]
+                c.line(f"local {win}, {ref} = Runtime.useVirtual(React, #{self.var_local[r['$state']]}, {int(r.get('overscan', 2))})")
         if self.ref_nodes:
             c.line()
             c.line("-- Referenzen auf Instances (Animationsziele, Ref-Werte)")
@@ -1093,10 +1125,50 @@ class Exporter:
             keyexpr = idx_var
         part = f'"[" .. tostring({keyexpr}) .. "]"'
         inner["$suffix"] = f"{scope['$suffix']} .. {part}" if "$suffix" in scope else part
-        c.line(f"{lead}Runtime.list({self.var_local[r['$state']]}, function({item_var}: {self.item_types.get(r['$state'], 'any')}, {idx_var}: number)")
+        item_type = self.item_types.get(r['$state'], 'any')
+        if node["id"] in self.virtual:
+            if not self.memo_rows:
+                raise ExportError(f"{node['id']}: repeat.virtual in Komponenten der Design-Datei nicht unterstuetzt")
+            c.line(f"{lead}Runtime.range({self.var_local[r['$state']]}, {self.virtual[node['id']][0]}, function({item_var}: {item_type}, {idx_var}: number)")
+        else:
+            c.line(f"{lead}Runtime.list({self.var_local[r['$state']]}, function({item_var}: {item_type}, {idx_var}: number)")
         c.indent()
         key_expr = f"{lstr(node['name'] + '_')} .. tostring({keyexpr})"
-        self.gen_host(c, node, inner, key_expr, True, "", item=(keyexpr, idx_var), lead="return ")
+        if not self.memo_rows:
+            self.gen_host(c, node, inner, key_expr, True, "", item=(keyexpr, idx_var), lead="return ")
+            c.dedent()
+            return
+        # Ausbaustufe 6: jeder Eintrag ist eine eigene Komponente mit React.memo. Sie bekommt den Eintrag,
+        # den Index und genau die Werte aus App, die sie liest; aendert sich etwas anderes (z. B. coins),
+        # ueberspringt React den Eintrag.
+        body = Code()
+        body.level = 1
+        self.gen_host(body, node, inner, key_expr, True, "", item=(keyexpr, idx_var), lead="return ")
+        text = re.sub(r'"(?:[^"\\]|\\.)*"', '""', "\n".join(body.lines))
+        tokens = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text))
+        outer = {v[0] for k, v in scope.items() if k != "$suffix" and isinstance(v, tuple)}
+        app_names = set(self.var_local.values()) | set(self.var_setter.values()) | outer | {"playAnimation"}
+        caps = sorted((tokens & app_names) - {item_var, idx_var})
+        prop_fields = sorted(set(re.findall(r"\bprops\.([A-Za-z_][A-Za-z0-9_]*)", text)))
+        comp = self.alloc("Row" + pascal(node["name"]))
+        d = Code()
+        d.line(f"-- Eintrag der Liste {node['id']} ({r['$state']}): React.memo ueberspringt unveraenderte Eintraege")
+        d.line(f"local {comp} = React.memo(function(p: any)")
+        d.indent()
+        d.line(f"local {item_var}: {item_type}, {idx_var}: number = p.item, p.index")
+        for n in caps:
+            d.line(f"local {n} = p.{n}")
+        if prop_fields:
+            d.line("local props = { " + ", ".join(f"{f} = p.props_{f}" for f in prop_fields) + " }")
+        if self.debug_ids:
+            d.line(f"Runtime.countRender({lstr(node['id'])})")
+        d.lines.extend(body.lines)
+        d.dedent()
+        d.line("end)")
+        self.memo_defs.append(d.lines)
+        fields = [f"key = {key_expr}", f"item = {item_var}", f"index = {idx_var}"]
+        fields += [f"{n} = {n}" for n in caps] + [f"props_{f} = props.{f}" for f in prop_fields]
+        c.line(f"return e({comp}, {{ " + ", ".join(fields) + " })")
         c.dedent()
 
     def gen_host(self, c, node, scope, key, explicit_name, trailing, item=None, lead=""):
@@ -1197,6 +1269,27 @@ class Exporter:
                 c.line("end)")
             c.dedent()
             c.line("end,")
+        vref = self.virtual_scroller.get(node["id"])
+        if vref and ref_expr is None:
+            ref_expr = vref
+        elif vref:
+            c.line("ref = function(instance: Instance?)")
+            c.indent()
+            c.line(f"{vref}(instance)")
+            if isinstance(ref_expr, tuple):
+                c.line("if instance then")
+                c.indent()
+                for ln in ref_expr[1]:
+                    c.line(ln)
+                c.dedent()
+                c.line("end")
+            elif ref_expr in self.ref_local.values():
+                c.line(f"{ref_expr}.current = instance")
+            else:
+                c.line(f"{ref_expr}(instance)")
+            c.dedent()
+            c.line("end,")
+            ref_expr = None
         if isinstance(ref_expr, tuple):
             c.line("ref = function(instance: Instance?)")
             c.indent()
