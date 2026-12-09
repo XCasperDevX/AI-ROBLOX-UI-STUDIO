@@ -43,6 +43,11 @@ SLICE_C = 6                # Breite des gestreckten Mittelstreifens beim 9-Slice
 OPAQUE_SLOTS = ("figure", "portrait", "background", "decor", "effect")
 HALO = 7                   # Hof um die Form eines Containers (Schein, weiche Kante): Loch im Baustein darunter
 TEXT_HALO = 11             # Durchmesser, um den die Tinte eines Textes erweitert wird (Kontur, Schatten)
+DESIGN = False                # Design-Datei mit Komponenten-Definitionen (in Arbeit: feste Kinder-Lage kostet noch Treue)
+LAYERED = True                # Bausteine als funktionale Ebenen per Code nachbauen (ref2ui/layers.py), wo es genau genug ist
+LAYER_MIN = 0.97              # Mindest-Treue (weicher Vergleich, nur sichtbare Stellen) für die Übernahme
+LAYER_MIN_STRICT = 0.90       # und streng (dE < 8 je Pixel)
+LAYER_SEEN = 0.5              # mindestens so viel der Textur muss in der Vorlage sichtbar sein              # geeignete Bausteine als echte Komponenten (Design-Datei) ausgeben
 COMPENSATE = "all"         # all: einmalige Flächen gleichen aus, plate: nur der Hintergrund, none: nichts
 RING_SIGMA = 1.5           # Glättung des Hofs um die Form (nur der weiche Schein bleibt)
 VEIL_MAX = 0.6             # unter einem Schleier gilt ein Pixel bis zu dieser Deckung als gemessen (sonst zu viel Rauschen)
@@ -1078,6 +1083,50 @@ def _quantize(t):
     return rgb.astype(np.float32), a.astype(np.float32)
 
 
+def functional_layers(textures, adir, log=print):
+    """Bausteine, die sich per Code genau genug nachbauen lassen, werden zu funktionalen Ebenen
+    (Grund, Füllung mit Wert, Punktraster-Kachel, Rahmen). Die Textur des Bausteins wird für das Zusammensetzen
+    durch die neu gezeichnete Fassung ersetzt; die herausgelöste bleibt als Datei daneben liegen.
+    Was die Schwelle nicht erreicht (Figuren, Karten, gemalte Flächen), bleibt ein herausgelöstes Bild."""
+    from . import layers as L
+    done = []
+    for t in textures:
+        if t["kind"] not in ("panel", "bar") or t.get("slice") or t.get("veil") or t.get("seen", 1.0) < LAYER_SEEN:
+            continue
+        h, w = t["a"].shape
+        if w * h > 200000 or w < 24 or h < 16:
+            continue
+        tex = np.dstack([t["rgb"], t["a"]]).astype(np.float32) * 255.0
+        seen = t.get("seen_mask")
+        seen = np.ones((h, w), bool) if seen is None or seen.shape != (h, w) else seen.astype(bool)
+        try:
+            model = L.fit(tex, seen)
+            comp = L.composite(model)
+            strict, _ = L.compare(comp, tex, seen)
+            soft, _ = L.compare(comp, tex, seen, soft=1.0)
+        except Exception as e:                                   # nicht jede Form ist ein Viereck: dann bleibt das Bild
+            log(f"[components] Ebenen {t['name']}: nicht messbar ({type(e).__name__})")
+            continue
+        info = {"strict": round(strict["fidelity"], 4), "soft": round(soft["fidelity"], 4)}
+        if soft["fidelity"] < LAYER_MIN or strict["fidelity"] < LAYER_MIN_STRICT:
+            done.append({"name": t["name"], "accepted": False, **info})
+            continue
+        exp = L.save_layers(L.export(model), t["name"], adir)
+        pat = model.get("pattern")
+        info.update({"value": None if L.value_of(model) is None else round(L.value_of(model), 4),
+                     "pattern": [round(v, 3) for v in pat["period"]] if pat else None,
+                     "layers": [{"name": lay["name"], "role": lay["role"], "file": f"assets/components/layers/{lay['file'].name}",
+                                 "size": lay["px"]} for lay in exp["layers"]]})
+        t["layered"] = {"export": exp, "info": info}
+        t["rgb"], t["a"] = (comp[..., :3] / 255.0).astype(np.float32), (comp[..., 3] / 255.0).astype(np.float32)
+        t["rgb"], t["a"] = _quantize(t)
+        done.append({"name": t["name"], "accepted": True, **info})
+    ok = [d for d in done if d["accepted"]]
+    log(f"[components] funktionale Ebenen: {len(ok)} von {len(done)} geprüften Bausteinen per Code nachgebaut"
+        + (": " + ", ".join(d["name"] for d in ok) if ok else ""))
+    return done
+
+
 def run(ref, plate, scene, params, out: Path, own_assets: bool, log=print, render=False, name="RefUI"):
     if not own_assets:
         return {"active": False, "reason": "fremde Grafik: keine Komponenten aus der Vorlage"}
@@ -1092,6 +1141,9 @@ def run(ref, plate, scene, params, out: Path, own_assets: bool, log=print, rende
     textures = share(layers)
     for t in textures:
         t["rgb"], t["a"] = _quantize(t)
+    # echte Komponenten: Kinder an fester Stelle relativ zur Wurzel (verändert die Platzierung, danach wird gemessen)
+    from . import component_design
+    plan = component_design.plan(scene, layers, textures) if DESIGN else None
     plate = np.round(plate * 255) / 255
     fixed = compensate(ref, layers, textures, plate)
     (adir / "masks").mkdir(exist_ok=True)
@@ -1108,6 +1160,7 @@ def run(ref, plate, scene, params, out: Path, own_assets: bool, log=print, rende
             Image.fromarray((t["shape"] * 255).astype(np.uint8)).save(adir / "masks" / f"{t['name']}.shape.png")
             t["shape_file"] = f"assets/components/masks/{t['name']}.shape.png"
     Image.fromarray((np.clip(plate, 0, 1) * 255).round().astype(np.uint8)).save(adir / "Background.png")
+    layered = functional_layers(textures, adir, log) if LAYERED else []
     img = assemble(np.round(plate * 255) / 255, layers, textures)
     Image.fromarray((np.clip(img, 0, 1) * 255).round().astype(np.uint8)).save(out / "assembled.png")
     de = delta_e(srgb_to_lab(ref), srgb_to_lab(img))
@@ -1135,8 +1188,8 @@ def run(ref, plate, scene, params, out: Path, own_assets: bool, log=print, rende
         t["fidelity"] = f
         if t["component"]:
             comps.setdefault(t["component"], []).append(t)
-    for name, ts in comps.items():
-        res["components"].append({"name": name, "variants": [
+    for cname, ts in comps.items():
+        res["components"].append({"name": cname, "variants": [
             {"variant": t["variant"], "texture": t["file"], "size": [t["a"].shape[1], t["a"].shape[0]], "instances": len(t["uses"]),
              "slice": t.get("slice"), "ids": [u["id"] for u in t["uses"]], "fidelity": (t["fidelity"] or {}).get("fidelity"),
              "mean_de": (t["fidelity"] or {}).get("mean_de")} for t in ts]})
@@ -1149,18 +1202,35 @@ def run(ref, plate, scene, params, out: Path, own_assets: bool, log=print, rende
                             "instances": len(t["uses"]), "fidelity": (t.get("fidelity") or {}).get("fidelity"),
                             "seen": t.get("seen", 1.0), **({"mask": t["mask"]} if t.get("mask") else {}),
                             **({"shape": t["shape_file"]} if t.get("shape_file") else {}),
-                            **({"veil": t["veil"]} if t.get("veil") else {})} for t in textures]
+                            **({"veil": t["veil"]} if t.get("veil") else {}),
+                            **({"layered": t["layered"]["info"]} if t.get("layered") else {})} for t in textures]
+    res["layered"] = layered
     res["placement"] = [{"id": u["id"], "texture": t["name"], "x": u["x"], "y": u["y"], "w": int(u["w"]), "h": int(u["h"]),
                          **({"clip": u["clip"]} if u.get("clip") else {})} for t in textures for u in t["uses"]]
-    doc = build_doc(scene, layers, textures, out, name=name)
+    doc, design = build_doc(scene, layers, textures, out, name=name, plan=plan)
     (out / "ui-components.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False), encoding="utf8")
+    shown = "ui-components.json"
+    if design:
+        (out / "design").mkdir(exist_ok=True)
+        (out / "design" / f"{name}.design.json").write_text(json.dumps(design, indent=1, ensure_ascii=False), encoding="utf8")
+        res["design"] = {"file": f"design/{name}.design.json", "components": plan["summary"], "moved": plan["moved"],
+                         "instances": len(plan["instances"])}
+        # aufgelöst (Komponenten eingesetzt): das zeigt der Renderer, und so prüft es der Validator
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "schema"))
+        import design as rui_design  # noqa: E402
+        merged, errs = rui_design.resolve(doc, str(out / "ui-components.json"))
+        res["design"]["errors"] = errs
+        if not errs:
+            shown = "ui-components.resolved.json"
+            (out / shown).write_text(json.dumps(merged, indent=1, ensure_ascii=False), encoding="utf8")
     if render:
         # Gegenprobe im echten Renderer: dasselbe Dokument, wie es exportiert wird
         from .render import Renderer
         from .imageops import to_float
         r = Renderer("")
         try:
-            r.render(out / "ui-components.json", out / "rendered.png", W, H)
+            r.render(out / shown, out / "rendered.png", W, H)
         finally:
             r.close()
         with Image.open(out / "rendered.png") as im_:
@@ -1172,13 +1242,14 @@ def run(ref, plate, scene, params, out: Path, own_assets: bool, log=print, rende
     return res
 
 
-def build_doc(scene, layers, textures, out: Path, name="RefUI"):
+def build_doc(scene, layers, textures, out: Path, name="RefUI", plan=None):
     """UI-Dokument nur aus den Komponenten-Texturen: jeder Baustein ein ImageLabel mit seiner (geteilten) Textur,
     Kinder darin. Texte sind in dieser Stufe Bild-Stücke; der Wortlaut steht im Attribut RuiText."""
     from . import build
     from .slots import file_url
     W, H = scene["image"]["width"], scene["image"]["height"]
     by_id = {u["id"]: (t, u) for t in textures for u in t["uses"]}
+    by_name = {t["name"]: t for t in textures}
     kids = {}
     for i, n in enumerate(scene["nodes"]):
         kids.setdefault(n["parent"], []).append((n.get("z", 1), i, n))
@@ -1196,9 +1267,39 @@ def build_doc(scene, layers, textures, out: Path, name="RefUI"):
             assets.append(a)
         return aid
 
+    def asset_of(tex_name):
+        return asset(by_name[tex_name])
+
+    def layer_asset(t, lay):
+        aid = f"cmp-{t['name']}-{lay['name']}".lower()
+        if aid not in seen:
+            seen.add(aid)
+            rel = f"assets/components/layers/{lay['file'].name}"
+            assets.append({"id": aid, "kind": "image", "name": f"{t['name']}{lay['name']}",
+                           "source": {"file": rel, "preview": file_url(out / rel), "generatedBy": "ref2ui/layers"},
+                           "size": {"$type": "Vector2", "value": lay["px"]}})
+        return aid
+
     def make(n, origin, zi):
         nid = n["id"]
-        if nid in by_id:
+        if plan and nid in plan["instances"]:
+            # Instanz einer Komponente: Aufbau und Kinder kommen aus der Design-Datei
+            from . import component_design
+            t, u = by_id[nid]
+            x, y = int(round(u["x"])), int(round(u["y"]))
+            node = {"id": nid, "name": build._inst_name(nid), "className": "ImageLabel",
+                    "component": component_design.instance_node(nid, plan["instances"][nid], plan, asset_of),
+                    "properties": {"Position": build.U2(x - origin[0], y - origin[1]), "ZIndex": zi}}
+            return node
+        lay_nodes = []
+        if nid in by_id and by_id[nid][0].get("layered"):
+            # funktionale Ebenen statt eines flachen Bildes: Grund, Füllung (Breite = Wert), Muster, Rahmen
+            from . import layers as L
+            t, u = by_id[nid]
+            x, y, w, h = int(round(u["x"])), int(round(u["y"])), int(u["w"]), int(u["h"])
+            lay_nodes = L.nodes(t["layered"]["export"], nid, lambda lay, t=t: layer_asset(t, lay))
+            props, cls = {}, "Frame"
+        elif nid in by_id:
             t, u = by_id[nid]
             x, y, w, h = int(round(u["x"])), int(round(u["y"])), int(u["w"]), int(u["h"])
             props = {"Image": {"$type": "Content", "asset": asset(t)}}
@@ -1222,6 +1323,11 @@ def build_doc(scene, layers, textures, out: Path, name="RefUI"):
                 at["RuiVariant"] = n["variant"]
         if nid in by_id:
             at["RuiTexture"] = by_id[nid][0]["name"]
+        if lay_nodes:
+            info = by_id[nid][0]["layered"]["info"]
+            at["RuiLayers"] = ",".join(lay["role"] for lay in info["layers"])
+            if info.get("value") is not None:
+                at["RuiValue"] = info["value"]
         if n["kind"] == "text":
             at["RuiText"] = n.get("text", "")
             if n.get("font_role"):
@@ -1230,9 +1336,9 @@ def build_doc(scene, layers, textures, out: Path, name="RefUI"):
             at["RuiSlot"] = n.get("slot_kind", "")
         if at:
             node["attributes"] = at
-        ch = [make(c, (x, y), j + 1) for j, (_, _, c) in enumerate(sorted(kids.get(nid, []), key=lambda t: (t[0], t[1])))]
-        if ch:
-            node["children"] = ch
+        ch = [make(c, (x, y), j + 1 + len(lay_nodes)) for j, (_, _, c) in enumerate(sorted(kids.get(nid, []), key=lambda t: (t[0], t[1])))]
+        if ch or lay_nodes:
+            node["children"] = lay_nodes + ch
         return node
 
     top = [{"id": "background", "name": "Background", "className": "ImageLabel", "properties": {
@@ -1254,7 +1360,12 @@ def build_doc(scene, layers, textures, out: Path, name="RefUI"):
                     "generator": f"swissui-studio/ref2ui-{config.VERSION}",
                     "designViewport": {"$type": "Vector2", "value": [W, H]}},
            "stylesheets": sheets, "assets": assets, "root": root}
-    return build._order(doc)
+    design = None
+    if plan and plan["components"]:
+        from . import component_design
+        design = component_design.design_file(plan, name, asset_of)      # legt auch die Assets der Definitionen an
+        doc["imports"] = [f"design/{name}.design.json"]
+    return build._order(doc), design
 
 
 def run_file(image, scene_file, out, own_assets, log=print, render=True):

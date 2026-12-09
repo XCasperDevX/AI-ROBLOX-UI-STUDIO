@@ -116,3 +116,13 @@ Heatmap) → critic (feste Prüfliste) → report + Gate.
   nicht im Baustein darunter (ein Fenster enthält keine Schatten seiner Karten). `masks/<Name>.png` zeigt, was von einer
   Textur in der Vorlage wirklich zu sehen war; der Rest ist verdeckt und nur ruhig gefüllt. Das kostet etwas gemessene
   Treue gegenüber Texturen mit eingebackenen Resten; nenne beide Sachverhalte ehrlich.
+- **Funktionale Ebenen statt flacher Bilder** (`ref2ui/layers.py`, in `components` eingebaut): Ein Balken als ein Bild
+  lässt sich nicht füllen. Viereckige Bausteine (Balken, Felder) werden darum aus der Textur gemessen und per Code neu
+  gezeichnet: `Ground` und `Frame` als 9-Slice, `Fill` als eigener ImageLabel (9-Slice, UIGradient), dessen Breite dem
+  Wert folgt (`Size.X.Scale = RuiValueBase + Wert * RuiValueSpan`), `Dots` als kleine Kachel (ScaleType Tile, UIGradient
+  für Farbe und Deckung) in einem Schnitt-Frame. Der gemessene Wert steht in `RuiValue`. Übernommen wird nur, was
+  gegen die herausgelöste Textur mindestens 97 % (weicher Vergleich) und 90 % (streng) erreicht; alles andere
+  (Figuren, Karten, gemalte Flächen) bleibt ein herausgelöstes Bild. `components.json` nennt unter `layered` je
+  Baustein beide Werte und ob er übernommen wurde. Nenne der Person die Zahl der übernommenen Bausteine.
+- **Kontaktbögen**: `python -m ref2ui contact <lauf> --out <ordner>` legt Übersicht, Bausteine (Textur, sichtbare
+  Stellen, Form) und alle übrigen Texturen beschriftet auf wenige Blätter. Zeig sie der Person bei jedem Schritt.

@@ -609,8 +609,75 @@
     return out.join(", ");
   }
 
+  // Bildebene mit UIGradient oder ImageColor3: Roblox multipliziert Farbe und Deckung des Bildes je Pixel
+  // mit dem Verlauf. CSS-Mischmodi stimmen an halbtransparenten Kanten nicht, darum exakt auf einem Canvas.
+  let PENDING = [];
+  function gradientLut(g, tint, baseT) {
+    const N = 1024, lut = new Float32Array(N * 4), tc = hexToRgb(tint || "#FFFFFF");
+    const cs = (g && g.Color) || [{ t: 0, c: "#FFFFFF" }, { t: 1, c: "#FFFFFF" }], ts = (g && g.Transparency) || [{ t: 0, v: 0 }, { t: 1, v: 0 }];
+    for (let i = 0; i < N; i++) {
+      const t = i / (N - 1), c = hexToRgb(seqAt(cs, t, "c", lerpHex)), tr = seqAt(ts, t, "v", (a, b, f) => a + (b - a) * f);
+      lut[i * 4] = (c[0] * tc[0]) / 65025; lut[i * 4 + 1] = (c[1] * tc[1]) / 65025; lut[i * 4 + 2] = (c[2] * tc[2]) / 65025;
+      lut[i * 4 + 3] = (1 - (baseT || 0)) * (1 - tr);
+    }
+    return lut;
+  }
+  function drawImageScaled(ctx, im, n, p, W, H) {
+    const st = p.ScaleType || "Stretch", iw = im.naturalWidth, ih = im.naturalHeight;
+    if (st === "Slice") {
+      const c = p.SliceCenter || [0, 0, iw, ih], k = (p.SliceScale || 1) * (n.uiScale || 1);
+      const sx = [0, c[0], c[2], iw], sy = [0, c[1], c[3], ih];
+      const l = Math.min(c[0] * k, W / 2), r = Math.min((iw - c[2]) * k, W / 2), t = Math.min(c[1] * k, H / 2), b = Math.min((ih - c[3]) * k, H / 2);
+      const dx = [0, l, W - r, W], dy = [0, t, H - b, H];
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
+        const sw = sx[i + 1] - sx[i], sh = sy[j + 1] - sy[j], dw = dx[i + 1] - dx[i], dh = dy[j + 1] - dy[j];
+        if (sw > 0 && sh > 0 && dw > 0 && dh > 0) ctx.drawImage(im, sx[i], sy[j], sw, sh, dx[i], dy[j], dw, dh);
+      }
+    } else if (st === "Tile") {
+      const t = p.TileSize || [1, 0, 1, 0], tw = t[0] * W + t[1], th = t[2] * H + t[3];
+      const pat = ctx.createPattern(im, "repeat");
+      pat.setTransform(new DOMMatrix().scale(tw / iw, th / ih));
+      ctx.fillStyle = pat; ctx.fillRect(0, 0, W, H);
+    } else if (st === "Fit" || st === "Crop") {
+      const k = st === "Fit" ? Math.min(W / iw, H / ih) : Math.max(W / iw, H / ih);
+      ctx.drawImage(im, (W - iw * k) / 2, (H - ih * k) / 2, iw * k, ih * k);
+    } else ctx.drawImage(im, 0, 0, W, H);
+  }
+  function canvasImageLayer(n, p, grad) {
+    const a = n.abs, W = Math.max(1, Math.round(a.w)), H = Math.max(1, Math.round(a.h));
+    const cv = document.createElement("canvas");
+    cv.width = W; cv.height = H; cv.className = "img"; cv.dataset.layer = "image";
+    Object.assign(cv.style, { position: "absolute", left: "0", top: "0", width: "100%", height: "100%", pointerEvents: "none" });
+    const im = new Image();
+    PENDING.push(new Promise((done) => {
+      im.onerror = () => done();
+      im.onload = () => {
+        try {
+          const ctx = cv.getContext("2d");
+          ctx.imageSmoothingQuality = "high";
+          drawImageScaled(ctx, im, n, p, W, H);
+          const d = ctx.getImageData(0, 0, W, H), px = d.data, lut = gradientLut(grad, p.ImageColor3, p.ImageTransparency);
+          const ang = ((90 + ((grad && grad.Rotation) || 0)) * Math.PI) / 180, vx = Math.sin(ang), vy = -Math.cos(ang);
+          const len = Math.abs(W * vx) + Math.abs(H * vy) || 1;
+          for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
+            let t = ((x + 0.5 - W / 2) * vx + (y + 0.5 - H / 2) * vy) / len + 0.5;
+            t = t < 0 ? 0 : t > 1 ? 1 : t;
+            const k = Math.round(t * 1023) * 4;
+            px[i] *= lut[k]; px[i + 1] *= lut[k + 1]; px[i + 2] *= lut[k + 2]; px[i + 3] *= lut[k + 3];
+          }
+          ctx.putImageData(d, 0, 0);
+        } catch (e) { log(`Bild ${n.id}: UIGradient/ImageColor3 nicht darstellbar (${e.name}); Bild ohne Einfaerbung`); }
+        done();
+      };
+    }));
+    im.src = p.Image;
+    return cv;
+  }
+
   // Bildebene fuer ImageLabel/ImageButton: liegt ueber dem Hintergrund, unter Text und Kindern
   function imageLayer(n, p, radius) {
+    const g = gradOf(n);
+    if (g || String(p.ImageColor3).toUpperCase() !== "#FFFFFF") return canvasImageLayer(n, p, g);
     const img = document.createElement("div");
     img.className = "img"; img.dataset.layer = "image";
     const url = `url("${p.Image.replace(/"/g, '\\"')}")`;
@@ -823,6 +890,7 @@
   // gezeichnet wird nach DisplayOrder (bei Gleichstand in Dokumentreihenfolge).
   const SUPPORTED = ["StyleQuery", "UISizeConstraint", "UIListLayout", "UIGridLayout", "UIPadding", "UICorner", "UIStroke", "UIGradient", "UITextSizeConstraint", "UIScale", "ParticleEmitter2D", "ScreenGui", "UIShadow", "LocalScript", "UIAspectRatioConstraint"];
   function render(doc, host, opts) {
+    PENDING = [];
     OPTS = opts; LOG.length = 0; TEXT_BOUNDS.clear();
     const ctx = makeCtx(doc);
     const screenDocs = doc.screens || (doc.root ? [doc.root] : []);
@@ -988,5 +1056,6 @@
     }
     await Promise.all(faces);
   }
-  window.RobloxUIRenderer = { render, ensureFonts };
+  // settled(): wartet, bis nachtraeglich gezeichnete Bildebenen (Verlauf/Einfaerbung auf Bildern) fertig sind
+  window.RobloxUIRenderer = { render, ensureFonts, settled: () => Promise.all(PENDING) };
 })();
