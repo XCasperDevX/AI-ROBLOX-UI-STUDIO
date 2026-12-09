@@ -35,13 +35,13 @@ Das **Roblox UI Document** ist ein eigenes Format dieses Projekts, kein offiziel
 | `e2e/` | Vergleich Browser gegen Roblox Studio, Schrift-Kalibrierung | teilweise |
 | `ref2ui/` | Reference-to-UI: baut eine Roblox-UI aus einem Bild nach (CLI und MCP-Tool) | Prototyp |
 | `docs/e2e-reports/` | Berichte der bisherigen E2E-Läufe | |
+| `studio-plugin/` | Roblox-Studio-Plugin: Dokumente importieren, Live-Sync, KI folgen, Änderungen zurück ins Dokument | Version 0.1 |
 | `export/react-luau/` | Deterministischer React-Luau-Export (jsdotlua/react 17), Snapshot, Studio-Ladeskripte | aktiv |
 | `ai/` | Schnittstelle für jede KI: MCP-Server, Befehlszeile, fester Ablauf (`GUIDE.md`), Vorschaubilder | aktiv |
 | `documents/` | Von KIs erzeugte UI-Dokumente | |
 | `tests/` | pytest-Tests für Schema, Validator und Registry | |
 | `.github/workflows/` | CI und täglicher API-Dump-Sync | |
 
-Geplant: `studio-plugin/`.
 
 ## Mit deiner KI
 

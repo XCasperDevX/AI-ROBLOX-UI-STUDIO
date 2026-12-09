@@ -27,6 +27,7 @@ DOCS_DIR = os.path.join(ROOT, "documents")
 OUT_DIR = os.path.join(ROOT, "out")
 TEMPLATES_DIR = os.path.join(HERE, "templates")
 LIVE_DIR = os.path.join(ROOT, ".rui-live")
+STUDIO_DIR = os.path.join(ROOT, ".rui-studio")  # Befehle an das Studio-Plugin, siehe studio()
 
 # Geraete wie in der Web-App und den E2E-Szenarien
 DEVICES = {
@@ -646,6 +647,80 @@ def live(thread, path=None, focus=None, note=None, done=False):
             "hint": "Die Web-App zeigt das jetzt unter 'KI arbeitet'. Spaetestens alle 60 s erneut melden, am Ende done."}
 
 
+# ---------------------------------------------------------------- Studio-Plugin
+
+STUDIO_ACTIONS = ("status", "import", "push", "measure", "select", "remove")
+STUDIO_ONLINE_S = 10
+
+
+def studio_status():
+    try:
+        st = _load_json(os.path.join(STUDIO_DIR, "status.json"))
+    except Exception:
+        st = None
+    import time
+    age = (time.time() * 1000 - st.get("seenAtMs", 0)) / 1000 if st else None
+    online = bool(st) and age is not None and age < STUDIO_ONLINE_S
+    return {"online": online, "lastSeenSecondsAgo": round(age, 1) if age is not None else None, "plugin": st}
+
+
+def studio(action, path=None, target=None, timeout=30):
+    """Roblox Studio ueber das Studio-Plugin steuern (Weg: Datei in .rui-studio/commands -> Web-App -> Plugin).
+
+    action:
+      status   Ist das Plugin verbunden? Welche Place, darf die KI sie aendern, was ist importiert?
+      import   Dokument (path) in Studio als native Instances aufbauen (StarterGui + StyleSheets). Live-Sync haelt es aktuell.
+      push     Aenderungen, die die Person in Studio gemacht hat, ins Dokument zurueckschreiben (Diff -> Patch, Validator).
+      measure  Geometrie, Farben und TextBounds der importierten UI in Studio (AbsolutePosition/Size je rui_id).
+      select   Objekt mit rui_id = target im Explorer auswaehlen.
+      remove   Importierte UI aus der Place entfernen.
+    import/remove nur in ungespeicherten Places oder wenn die Person die Place im Plugin freigegeben hat.
+    Voraussetzungen: Web-App laeuft (start.cmd / start.sh), Plugin installiert (python studio-plugin/build.py --install).
+    """
+    import time
+    import uuid
+    if action not in STUDIO_ACTIONS:
+        raise RuiError(f"action muss eine von {list(STUDIO_ACTIONS)} sein")
+    st = studio_status()
+    if action == "status":
+        hint = ("Plugin verbunden." if st["online"] else
+                "Plugin nicht verbunden. Pruefen: Web-App laeuft (start.cmd/start.sh, http://127.0.0.1:5173), Roblox Studio offen, "
+                "Plugin installiert (python studio-plugin/build.py --install), HTTP-Erlaubnis fuer 127.0.0.1 erteilt.")
+        return {**st, "hint": hint}
+    if not st["online"]:
+        raise RuiError("Studio-Plugin nicht verbunden (rui_studio status zeigt warum). Web-App starten, Studio mit Plugin oeffnen.")
+    cmd = {"action": action}
+    if action == "import":
+        cmd["doc"] = resolve(path)
+        cmd["label"] = rel(cmd["doc"])
+    elif action == "select":
+        if not target:
+            raise RuiError("target (rui_id) fehlt")
+        cmd["target"] = target
+    cid = time.strftime("%Y%m%d%H%M%S") + "-" + uuid.uuid4().hex[:8]
+    cmd["id"] = cid
+    cmd_file = os.path.join(STUDIO_DIR, "commands", cid + ".json")
+    res_file = os.path.join(STUDIO_DIR, "results", cid + ".json")
+    _write_atomic(cmd_file, json.dumps(cmd, ensure_ascii=False))
+    end = time.time() + timeout
+    while time.time() < end:
+        if os.path.exists(res_file):
+            try:
+                r = _load_json(res_file)
+            except Exception:
+                time.sleep(0.1)
+                continue
+            os.remove(res_file)
+            if isinstance(r, dict) and r.get("ok") is False:
+                raise RuiError(f"Studio: {r.get('error')}")
+            return {"action": action, **(r if isinstance(r, dict) else {"result": r})}
+        time.sleep(0.2)
+    if os.path.exists(cmd_file):
+        os.remove(cmd_file)
+        raise RuiError("Studio hat den Befehl nicht abgeholt (Plugin-Fenster/Place pruefen). Nichts geaendert.")
+    raise RuiError("Studio hat nicht rechtzeitig geantwortet; der Befehl laeuft eventuell noch. rui_studio status pruefen.")
+
+
 # ---------------------------------------------------------------- Patch
 
 def _find_by_id(obj, target, parent=None, key=None):
@@ -680,6 +755,9 @@ def _pointer(doc, pointer, create=False):
     return cur, (parts[-1] if parts else None)
 
 
+ATTR_KEYS = {"name", "className", "styleLink", "selector", "priority"}
+
+
 def patch(path, ops):
     """Kleine Aenderungen ohne das ganze Dokument neu zu schreiben, danach automatisch pruefen.
 
@@ -687,6 +765,7 @@ def patch(path, ops):
       {"op":"set",    "id":"<id>", "property":"Text", "value":"Kaufen"}   Property auf Knoten/Regel setzen
                        (Feld "field":"tokens" fuer Tokens eines StyleSheets)
       {"op":"unset",  "id":"<id>", "property":"Size"}
+      {"op":"attr",   "id":"<id>", "key":"name", "value":"Titel"}          Feld des Knotens selbst (name, className, styleLink)
       {"op":"add",    "parent":"<id>", "node":{...}, "index":0}          Kindknoten (oder Regel unter "rules") anfuegen
       {"op":"remove", "id":"<id>"}
       {"op":"replace","id":"<id>", "node":{...}}
@@ -702,7 +781,7 @@ def patch(path, ops):
     for i, op in enumerate(ops):
         kind = op.get("op")
         try:
-            if kind in ("set", "unset", "remove", "replace"):
+            if kind in ("set", "unset", "remove", "replace", "attr"):
                 hit = _find_by_id(doc, op.get("id"))
                 if not hit:
                     raise RuiError(f"id '{op.get('id')}' nicht gefunden")
@@ -711,6 +790,13 @@ def patch(path, ops):
                     obj.setdefault(op.get("field", "properties"), {})[op["property"]] = op["value"]
                 elif kind == "unset":
                     obj.get(op.get("field", "properties"), {}).pop(op["property"], None)
+                elif kind == "attr":
+                    if op["key"] not in ATTR_KEYS:
+                        raise RuiError(f"key '{op['key']}' nicht erlaubt, nur {sorted(ATTR_KEYS)}")
+                    if op.get("value") is None:
+                        obj.pop(op["key"], None)
+                    else:
+                        obj[op["key"]] = op["value"]
                 elif kind == "remove":
                     del container[key]
                 else:

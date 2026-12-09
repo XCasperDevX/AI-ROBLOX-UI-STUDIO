@@ -19,6 +19,7 @@ Gleiche Funktionen wie der MCP-Server. Ausgabe als JSON (ausser guide).
   python ai/rui.py remove <Name> --into <Spielprojekt>     Export entfernen (erst Dateien, dann leerer Ordner)
   python ai/rui.py live <dok.json> --thread "<KI und Aufgabe>" [--focus id] [--note "..."]
   python ai/rui.py live --thread "<...>" --done
+  python ai/rui.py studio status|import|push|measure|select|remove [<dok.json>] [--target id]   Roblox Studio ueber das Plugin
   python ai/rui.py prompt                                  Komplett-Prompt zum Einfuegen in Chat-KIs ohne Dateizugriff
 """
 import json
@@ -105,6 +106,8 @@ def main(argv):
                             packages=opt.get("packages"), asset_map=opt.get("asset-map"),
                             debug_ids=True if opt.get("debug-ids") else None,
                             fail_on_contract_change=bool(opt.get("fail-on-contract-change")))
+        elif cmd == "studio":
+            r = core.studio(pos[0], pos[1] if len(pos) > 1 else None, opt.get("target"))
         elif cmd == "project":
             sub = pos[0] if pos else "list"
             if sub == "add":

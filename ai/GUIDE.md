@@ -15,12 +15,14 @@ Du baust **native Roblox-UIs**, keine Webseiten. Du schreibst dafür ein **Roblo
 | 7. Ansehen: mindestens `desktop` und `phone`, bei Themes auch das zweite Theme | `rui_render` | `python ai/rui.py render <dok> --devices desktop,phone` (PNG unter `out/render/`) |
 | 8. Selbstkritik: Bilder anschauen, Mängel beheben, zurück zu 5 | | |
 | 9. Export nur, wenn die Person es will | `rui_export` | `python ai/rui.py export <dok> --format instances` |
+| 9b. In Roblox Studio prüfen (wenn das Studio-Plugin verbunden ist) | `rui_studio` `status`, dann `import`, `measure` | `python ai/rui.py studio status`, `studio import <dok>`, `studio measure` |
 | 10. Fertig melden | `rui_live` mit `done: true` | `python ai/rui.py live --thread "..." --done` |
 
 - Neue Dokumente gehören nach `documents/<name>.json`. Beispiele unter `schema/examples/` nicht ändern, sondern als Vorlage nehmen.
 - Unsicher, ob es eine Property oder einen Enum-Wert gibt? `rui_lookup` / `python ai/rui.py lookup UIListLayout`. Nichts erfinden.
 - Die Web-App (http://127.0.0.1:5173, falls sie läuft) lädt jede Änderung sofort neu. Melde dich mit `rui_live` spätestens alle 60 s, sonst gilt deine Arbeit als beendet.
 - Roblox Studio: Instances-Export nur in einer leeren Test-Place ausführen, nie in einem echten Spiel der Person, ausser sie sagt es ausdrücklich.
+- Studio-Plugin (`studio-plugin/`): `rui_studio import` baut das Dokument in Studio auf, Live-Sync hält es danach bei jeder Änderung aktuell. `measure` liefert echte Studio-Werte (AbsolutePosition/Size, TextBounds) je `rui_id`. Hat die Person in Studio etwas verschoben oder umgefärbt, holt `rui_studio push` das als Patch ins Dokument. Import/Entfernen gehen nur in ungespeicherten Places oder in Places, die die Person im Plugin freigegeben hat; meldet das Plugin „nicht freigegeben“, die Person fragen, nicht umgehen.
 
 ## Aufbau des Dokuments
 
