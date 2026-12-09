@@ -28,17 +28,17 @@ Für ein eigenes Spiel den ganzen Ordner kopieren (das Dokument verweist relativ
 
 | Bereich | gleiche Pixel (dE < 8) |
 |---|---|
-| UI gewertet (Export, gebackene Titel) | 91.1 % |
-| davon Texte | 67.3 % |
-| davon Flächen ohne Text | 94.7 % |
+| UI gewertet (Export, gebackene Titel) | 91.2 % |
+| davon Texte | 66.4 % |
+| davon Flächen ohne Text | 94.8 % |
 | Inhaltspanel | 91.7 % |
 | Fusszeile | 90.2 % |
 | Reiter (Texte und Ränder, Texturen sind Bild-Slots) | 83.1 % |
-| Bild-Slots mit Ersatzbildern | 71.7 % |
-| Gesamtbild (Export) | 94.0 % |
+| Bild-Slots mit Ersatzbildern | 72.2 % |
+| Gesamtbild (Export) | 94.2 % |
 
 Geometrie: Median 1.0 px. Titel und Abschnitts-Überschriften sind als Bild gebacken (`assets/text-*.png`, EB Garamond 700/800
-und Cinzel 800 für die Initiale, SIL OFL, mit gemessenem senkrechtem Farbverlauf). Schriften der übrigen Texte: Zeilen Guru,
+und Cinzel 800 für die Initiale, SIL OFL, mit gemessenem senkrechtem Farbverlauf). Schriften der übrigen Texte: Zeilen Merriweather Bold,
 Reiter und Fusszeile Roboto Condensed Bold Italic, Aufklappliste Arimo Bold.
 
 ## Grenzen
@@ -51,5 +51,8 @@ Reiter und Fusszeile Roboto Condensed Bold Italic, Aufklappliste Arimo Bold.
   (zerschnitten mit `assets/tools/cut_sheet.py`, Band und Reiter im Ton an die Messung angeglichen). Die Goldlinien senken
   das Gesamtbild um 0.2 Punkte (dünne Linien, 1 px Versatz zählt voll), sehen dem Original aber deutlich ähnlicher.
   Weitere Grafiken: `SPRITESHEET-PROMPTS.md`.
-- Die Bühne skaliert per `UIScale` in 5-%-Schritten (StyleQuery-Regeln `RefStage`). Auf Telefonen wird alles
-  entsprechend klein (Faktor 0.35 bei 844×390). Für Telefone wäre ein eigenes Layout nötig.
+- Die Bühne skaliert per `UIScale` in 5-%-Schritten (StyleQuery-Regeln `RefStage`). Auf Telefonen (quer, bis
+  1000×500) greift die Abfrage `Phone`: Zoom 0.75, Reiter oben, Inhalt als ScrollingFrame, Kopf, Fusszeile,
+  Seitenknöpfe und offene Auswahllisten ausgeblendet. Nach einem Neuaufbau aus ref2ui wieder einfügen mit
+  `python templates/settings-fantasy/tools/phone_layout.py templates/settings-fantasy/settings-fantasy.json`.
+  Hochformat ist nicht vorgesehen.

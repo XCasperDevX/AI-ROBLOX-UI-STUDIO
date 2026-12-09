@@ -14,14 +14,7 @@
    "PlayfairDisplay",
    "Guru"
   ],
-  "label": [
-   "Merriweather",
-   "LibreBaskerville",
-   "Lora",
-   "PTSerif",
-   "PlayfairDisplay",
-   "Guru"
-  ],
+  "label": "Merriweather",
   "tab": "RobotoCondensed",
   "small": "Arimo"
  },
@@ -581,19 +574,6 @@
    "font_role": "label"
   },
   {
-   "id": "audio-row2-bar-frame",
-   "kind": "panel",
-   "box": [
-    1062,
-    393,
-    187,
-    15
-   ],
-   "parent": "audio-row2",
-   "z": 3,
-   "description": "dünner hellgrauer Rahmen um die Spur, innen durchsichtig"
-  },
-  {
    "id": "audio-row2-bar",
    "kind": "bar",
    "box": [
@@ -690,19 +670,6 @@
    "text": "100",
    "align": "center",
    "font_role": "label"
-  },
-  {
-   "id": "audio-row3-bar-frame",
-   "kind": "panel",
-   "box": [
-    1062,
-    447,
-    187,
-    15
-   ],
-   "parent": "audio-row3",
-   "z": 3,
-   "description": "dünner hellgrauer Rahmen um die Spur, innen durchsichtig"
   },
   {
    "id": "audio-row3-bar",
@@ -1183,19 +1150,6 @@
    "font_role": "label"
   },
   {
-   "id": "graphics-row2-bar-frame",
-   "kind": "panel",
-   "box": [
-    1062,
-    696,
-    187,
-    15
-   ],
-   "parent": "graphics-row2",
-   "z": 3,
-   "description": "dünner hellgrauer Rahmen um die Spur, innen durchsichtig"
-  },
-  {
    "id": "graphics-row2-bar",
    "kind": "bar",
    "box": [
@@ -1292,19 +1246,6 @@
    "text": "100",
    "align": "center",
    "font_role": "label"
-  },
-  {
-   "id": "graphics-row3-bar-frame",
-   "kind": "panel",
-   "box": [
-    1062,
-    750,
-    187,
-    15
-   ],
-   "parent": "graphics-row3",
-   "z": 3,
-   "description": "dünner hellgrauer Rahmen um die Spur, innen durchsichtig"
   },
   {
    "id": "graphics-row3-bar",
