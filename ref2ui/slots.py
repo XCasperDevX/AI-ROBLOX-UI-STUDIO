@@ -229,7 +229,8 @@ def export_assets(ref_rgb, plate_rgb, scene, meas, params, outdir: Path, own_ass
             _cutout(u8, (x0, y0, x1, y1), p)
             method = "cutout"
         elif sk == "icon":
-            method = icons.render_icon(n.get("description", ""), pal, w, h, p, renderer)
+            sw = icons.stroke_width(ref_rgb, plate_rgb, (x0, y0, w, h))
+            method = icons.render_icon(n.get("description", ""), pal, w, h, p, renderer, stroke=sw)
         elif sk == "portrait":
             _portrait_placeholder(w, h, pal, p)
             method = "placeholder-bust"

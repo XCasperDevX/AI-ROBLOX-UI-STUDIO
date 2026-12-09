@@ -65,12 +65,12 @@ def _darker(hexs, f=0.45):
     return tuple(int(c * 255) for c in r) + (255,)
 
 
-def draw(name, w, h, color, outline):
+def draw(name, w, h, color, outline, stroke=None):
     im = Image.new("RGBA", (w * S, h * S), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     W, H = w * S, h * S
     cx, cy, r = W / 2, H / 2, min(W, H) / 2 * 0.9
-    lw = max(S, int(min(W, H) * 0.08))
+    lw = max(S, int(min(W, H) * 0.08)) if not stroke else max(S, int(round(stroke * S)))
     if name == "star4":
         pts = []
         for i in range(8):
@@ -133,10 +133,10 @@ def draw(name, w, h, color, outline):
         for o in offs:
             ox = cx + o * rx * 1.6
             d.line([(ox - sgn * rx * 0.35, cy - ry * 0.8), (ox + sgn * rx * 0.35, cy), (ox - sgn * rx * 0.35, cy + ry * 0.8)],
-                   fill=color, width=int(lw * 1.3), joint="curve")
+                   fill=color, width=int(lw * (1.0 if stroke else 1.3)), joint="curve")
     elif name in ("arrow-left", "arrow-right"):
         sgn = 1 if name.endswith("right") else -1
-        d.line([(cx - sgn * r * 0.85, cy), (cx + sgn * r * 0.8, cy)], fill=color, width=int(lw * 1.2))
+        d.line([(cx - sgn * r * 0.85, cy), (cx + sgn * r * 0.8, cy)], fill=color, width=int(lw * (1.0 if stroke else 1.2)))
         d.line([(cx + sgn * r * 0.15, cy - r * 0.6), (cx + sgn * r * 0.85, cy), (cx + sgn * r * 0.15, cy + r * 0.6)],
                fill=color, width=int(lw * 1.2), joint="curve")
     elif name in ("tri-down", "tri-up"):
@@ -169,12 +169,38 @@ def draw(name, w, h, color, outline):
     return im.resize((w, h), Image.LANCZOS)
 
 
-def render_icon(description, palette, w, h, path, renderer=None):
+LINE_ICONS = ("chev-", "dchev-", "arrow-", "cross", "return", "refresh")
+
+
+def stroke_width(ref, plate, box):
+    """Strichstärke eines Linien-Icons im Bild: Tintenfläche / Skelettlänge (Pixel)."""
+    import numpy as np
+    from .imageops import delta_e, srgb_to_lab
+    from .lines import _thin
+    x, y, w, h = (int(v) for v in box)
+    sub, bg = ref[y:y + h, x:x + w], plate[y:y + h, x:x + w]
+    if sub.size == 0:
+        return None
+    ink = delta_e(srgb_to_lab(sub), srgb_to_lab(bg)) > 15
+    if ink.sum() < 8:
+        return None
+    sk = _thin(ink) > 0
+    import cv2
+    dist = cv2.distanceTransform(np.pad(ink, 1).astype(np.uint8), cv2.DIST_L2, 3)[1:-1, 1:-1]
+    if sk.sum() < 3:
+        return None
+    # Breite = 2 x Abstand Mitte-Rand auf dem Skelett (Median), minus 1 px Kantenglättung
+    return round(max(1.0, float(2 * np.median(dist[sk]) - 1)), 2)
+
+
+def render_icon(description, palette, w, h, path, renderer=None, stroke=None):
     name = pick(description or "")
     col = palette[0] if palette else "#FFFFFF"
     # hellste Palettenfarbe als Füllung (Icons sind meist hell auf dunkel oder farbig)
     if palette:
         col = max(palette[:3], key=lambda c: rgb_of(c).sum() + 0.5 * (rgb_of(c).max() - rgb_of(c).min()))
-    im = draw(name, max(4, w), max(4, h), _rgba(col), _darker(col))
+    if not name.startswith(LINE_ICONS):
+        stroke = None  # gefüllte Formen: Strichstärke nur für die Kontur, nicht übernehmen
+    im = draw(name, max(4, w), max(4, h), _rgba(col), _darker(col), stroke)
     im.save(path)
     return f"icon-library:{name}"
