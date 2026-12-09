@@ -19,10 +19,12 @@ Die Web-App (`app/`, http://127.0.0.1:5173) zeigt der Person, welches Dokument e
 
 ## Einrichtung auf einem neuen Rechner: Bilder
 
-Beim Einrichten (README, „Auf einem neuen Rechner“) fragst du die Person **einmal**, wie Bilder erzeugt werden sollen, und erklärst beide Wege kurz:
+Beim Einrichten (README, „Auf einem neuen Rechner“) fragst du die Person **einmal**, wie Bilder erzeugt werden sollen, und erklärst die drei Wege kurz:
 
 1. **Selbst mit ChatGPT**: gratis im Rahmen ihres Abos, Handarbeit. Prompts stehen in `assets/PROMPTS.md`, Bilder kommen nach `assets/raw/<id>.png`. Einrichten: `python assets/tools/generate.py --set-backend manual`.
 2. **OpenAI-API**: automatisch, kostet pro Bild (grob 0.03 bis 0.10 USD pro Icon), braucht API-Guthaben auf platform.openai.com (ChatGPT Plus enthält keins). Einrichten: `python assets/tools/generate.py --set-backend openai`, dann die Person durch [`docs/openai-bilder.md`](docs/openai-bilder.md) führen. Den Schlüssel trägt die Person **selbst** mit `python assets/tools/generate.py --set-key` im Terminal ein.
+
+3. **Lokaler Bildgenerator**: gratis pro Bild, aber die Person muss ihn **selbst auf ihrem PC installieren** (Grafikkarte mit genug Speicher, Einrichtungszeit, Qualität je nach Modell schwächer als die API). Das Projekt liefert nur die Anbindung. Sag das deutlich, bevor die Person diesen Weg wählt. Einrichten: `python assets/tools/generate.py --set-backend local`.
 
 Den Schlüssel nie im Chat erfragen, nie ausgeben, nie in Dateien ausser `.env.local` schreiben, nie committen. Die ChatGPT-Webseite nie fernsteuern (Nutzungsbedingungen von OpenAI). Vor dem ersten bezahlten Lauf `--dry-run` zeigen; das Kostenlimit (`--max-usd`, Standard 2 USD) nur mit Zustimmung der Person erhöhen.
 

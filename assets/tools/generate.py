@@ -2,11 +2,12 @@
 
 Bild-Baustein mit austauschbarem Backend:
     openai   offizielle OpenAI-Bild-API, eigener Schlüssel, Kostenlimit pro Lauf (Standard)
+    local    eigener Bildgenerator auf dem eigenen PC (selbst installieren, Grafikkarte nötig)
     manual   nichts erzeugen: listet, welche Bilder fehlen, und wo die Prompts zum
              Einfügen in ChatGPT stehen (assets/PROMPTS.md). Bilder dann selbst nach assets/raw/<id>.png.
 Die Wahl steht in .env.local (SWISSUI_IMAGE_BACKEND), --backend überschreibt sie für einen Lauf.
 
-    python assets/tools/generate.py --set-backend openai      # Wahl bei der Einrichtung (openai oder manual)
+    python assets/tools/generate.py --set-backend openai      # Wahl bei der Einrichtung (openai, local oder manual)
     python assets/tools/generate.py --set-key                 # Schlüssel einmalig lokal speichern
     python assets/tools/generate.py --dry-run                 # zeigt, was erzeugt würde, mit Kostenschätzung
     python assets/tools/generate.py --only icon-atk           # ein einzelnes Asset
@@ -95,13 +96,20 @@ def backend_manual(todo, manifest, raw_dir, args) -> int:
     return 0
 
 
-BACKENDS = {"openai": backend_openai, "manual": backend_manual}
+def backend_local(todo, manifest, raw_dir, args) -> int:
+    """Platzhalter: eigener Bild-Server auf dem PC der Person (selbst installiert, Grafikkarte nötig).
+    Die Anbindung ersetzt diese Funktion."""
+    raise SystemExit("Lokaler Bildgenerator ist auf diesem Rechner nicht eingebunden. Er muss selbst installiert "
+                     "werden (eigene Grafikkarte nötig). Bis dahin: --backend openai oder manual.")
+
+
+BACKENDS = {"openai": backend_openai, "manual": backend_manual, "local": backend_local}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--backend", choices=sorted(BACKENDS),
-                    help="openai oder manual; Standard aus .env.local (SWISSUI_IMAGE_BACKEND), sonst openai")
+                    help="openai, local oder manual; Standard aus .env.local (SWISSUI_IMAGE_BACKEND), sonst openai")
     ap.add_argument("--set-backend", choices=sorted(BACKENDS), help="Wahl dauerhaft in .env.local speichern")
     ap.add_argument("--only", nargs="*", help="nur diese Asset-IDs")
     ap.add_argument("--kind", nargs="*", help="nur diese Arten (icon, rarity, frame, background)")
