@@ -116,7 +116,8 @@ def text_nodes(t, origin):
     return text_label(text_style(t), t["id"], B._inst_name(t["id"]), origin, t.get("text") or "")
 
 
-BAR_EXTRA = 64                               # so viel länger wird der Balken gezeichnet, damit das Ende der Füllung frei steht
+BAR_EXTRA = 64
+ICON_SCALE = 2                               # Icons doppelt so gross zeichnen wie ihr Kasten                               # so viel länger wird der Balken gezeichnet, damit das Ende der Füllung frei steht
 
 
 def bar_groups(comps):
@@ -262,12 +263,22 @@ def build_doc(spec, out, name="SpecUI", components=True, info=None):
             cprops[role] = {"$type": "Content", "asset": asset(tex, role, lambda role=role: lay[role])}
         return g["name"], cprops, int(round(sp["capsule"]["yc"] - g["capsule"]["yc"]))
 
+    icons = spec.get("icons") or {}
+
+    def icon_use(it):
+        """Icon eines Bild-Eintrags als Content-Wert: allein aus den Vielecken der Spez gezeichnet (doppelt so gross, bleibt scharf)."""
+        ic = icons.get(it.get("icon") or "")
+        if not ic:
+            return None
+        from . import icon_spec
+        return {"$type": "Content", "asset": asset("icon-" + it["icon"], "", lambda: icon_spec.draw(ic, ICON_SCALE))}
+
     plan = None
     if components:
         from .spec_components import Planner
         ordered = {p: [(k, it) for _, _, k, it in sorted(lst, key=lambda q: (q[0], q[1]))] for p, lst in kids.items()}
         plan = Planner(spec, ordered, bar_use, lambda tex: {"$type": "Content", "asset": asset(tex, "", lambda: S.draw(comps[tex]["spec"]))},
-                       design).plan()
+                       design, icon_use).plan()
         if info is not None:
             info["skipped"] = plan.skipped
 
@@ -293,9 +304,14 @@ def build_doc(spec, out, name="SpecUI", components=True, info=None):
         node = {"id": nid, "name": B._inst_name(nid), "className": "Frame", "properties": props}
         at, own = {}, []
         if kind == "image":
-            # Bild oder Icon: nicht aus Zahlen baubar. Sichtbarer Platzhalter, bis ein eigenes Bild eingesetzt ist.
-            props.update({"BackgroundTransparency": 0.86, "BackgroundColor3": B.C3(SLOT_COLOR)})
             at = {"RuiSlot": it.get("slot") or "image", "RuiDescription": it.get("description") or ""}
+            img = icon_use(it)
+            if img:                                              # Icon: aus den Vielecken der Spez gezeichnet
+                node["className"] = "ImageLabel"
+                props["Image"] = img
+                at["RuiIcon"] = it["icon"]
+            else:                                                # Bild: nicht aus Zahlen baubar. Sichtbarer Platzhalter
+                props.update({"BackgroundTransparency": 0.86, "BackgroundColor3": B.C3(SLOT_COLOR)})
             if it.get("component"):
                 at["RuiComponent"] = it["component"]
                 if it.get("variant"):

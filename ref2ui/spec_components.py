@@ -71,10 +71,12 @@ def _common(vals):
 
 
 class Planner:
-    def __init__(self, spec, kids, bar_use, tex, design):
+    def __init__(self, spec, kids, bar_use, tex, design, icon_use=None):
         """kids: Elter-id -> [(art, eintrag)] in Zeichenreihenfolge. bar_use(eintrag) -> (Komponente, Eingaben, dy),
-        legt die Definition des Balkens in design an. tex(name der Spez-Textur) -> Content-Wert."""
+        legt die Definition des Balkens in design an. tex(name der Spez-Textur) -> Content-Wert.
+        icon_use(bild-eintrag) -> Content-Wert des per Code gezeichneten Icons oder None."""
         self.spec, self.kids, self.bar_use, self.tex, self.design = spec, kids, bar_use, tex, design
+        self.icon_use = icon_use or (lambda it: None)
         self.comps = spec["components"]
         self.defs, self.binds, self.member, self.skipped = {}, {}, {}, {}
         self.parent = {it["id"]: it.get("parent") for lst in kids.values() for _, it in lst}
@@ -217,11 +219,13 @@ class Planner:
         if kind == "image":
             w, h = _med([it["box"][2] for _, it in present]), _med([it["box"][3] for _, it in present])
             first = present[0][1]
-            self._input(ctx, key + "Image", {"type": "Content", "description": f"Bild für {'-'.join(path)} (eigenes Bild; ohne: Platzhalter)"},
-                        lambda it: None)
+            drawn = all(it.get("icon") for _, it in present)     # Icons aus der Spez: je Instanz als Eingabe, kein Platzhalter
+            self._input(ctx, key + "Image", {"type": "Content", "description": f"Icon für {'-'.join(path)} (aus der Spez gezeichnet oder eigenes Bild)"
+                                             if drawn else f"Bild für {'-'.join(path)} (eigenes Bild; ohne: Platzhalter)"},
+                        (lambda it: self.icon_use(find(it)) if find(it) else None) if drawn else (lambda it: None))
+            look = {"BackgroundTransparency": 1} if drawn else {"BackgroundTransparency": 0.86, "BackgroundColor3": B.C3(SB.SLOT_COLOR)}
             return finish([{"id": lid, "name": name, "className": "ImageLabel", "properties": {
-                "Position": B.U2(x, y), "Size": B.U2(w, h), "BorderSizePixel": 0, "BackgroundTransparency": 0.86,
-                "BackgroundColor3": B.C3(SB.SLOT_COLOR), "Image": {"$input": key + "Image"}},
+                "Position": B.U2(x, y), "Size": B.U2(w, h), "BorderSizePixel": 0, **look, "Image": {"$input": key + "Image"}},
                 "attributes": {"RuiSlot": first.get("slot") or "image", "RuiDescription": first.get("description") or ""}}])
         items = [it for _, it in present]
         if all(self._is_bar(it) for it in items):

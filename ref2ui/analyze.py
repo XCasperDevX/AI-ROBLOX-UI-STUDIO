@@ -6,6 +6,7 @@ Eingabe ist ein Lauf der Stufe components (herausgelöste Texturen dienen nur al
   SPEC.md                   dasselbe als lesbare Bauanleitung
   annotation-karte.jpg      die ganze UI mit nummerierten Kästen (was beschrieben ist, was offen ist)
   annotation-<n>.png        je Komponente: Vorlage mit Messlinien, neu allein aus der Spez, Abweichung, Farbfelder
+  annotation-icons.png      je Icon: Vorlage, neu allein aus den Vielecken der Spez, beides übereinander
   spez-vorschau.png         die ganze UI allein aus spec.json gezeichnet (kein Pixel der Vorlage; Bilder als Platzhalter)
   spez-vergleich.jpg        Vorlage und Vorschau nebeneinander
 
@@ -24,6 +25,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from . import components as C
 from . import contact
+from . import icon_spec
 from . import layers as L
 from . import spec as S
 
@@ -181,6 +183,65 @@ def _ref_rgba(path):
     return _REF[key]
 
 
+def _share_icons(images, measured):
+    """Icons benennen und teilen: gleiche Komponente, Variante und Grösse = ein Icon (die am besten getroffene Messung).
+    Setzt bei den Bild-Einträgen das Feld icon (Name in doc["icons"]) und gibt die Icons zurück."""
+    groups = {}
+    for im in images:
+        if im["id"] not in measured:
+            continue
+        key = ((im["component"], im.get("variant") or "", im["box"][2], im["box"][3]) if im.get("component") else (im["id"],))
+        groups.setdefault(key, []).append(im)
+    out = {}
+    for key, members in groups.items():
+        best = max(members, key=lambda m: measured[m["id"]]["check"]["fidelity"])
+        name = "-".join(str(k) for k in key[:2] if k) if len(key) > 1 else key[0]
+        while name in out:
+            name += "-b"
+        out[name] = {**measured[best["id"]], "measured_at": best["id"]}
+        for m in members:
+            m["icon"] = name
+            m["note"] = "Icon: als Vielecke beschrieben (icons), per Code zeichenbar"
+    return out
+
+
+def _icon_sheet(doc, ref, path):
+    """Bogen der Icons: Vorlage | allein aus den Vielecken gezeichnet | über der Vorlage (zum Prüfen der Lage)."""
+    k, tiles = 4, []
+    f = C._font(13)
+    for im in doc["images"]:
+        ic = doc["icons"].get(im.get("icon") or "")
+        if not ic:
+            continue
+        x, y, w, h = [int(round(v)) for v in im["box"]]
+        if x < 0 or y < 0 or y + h > ref.shape[0] or x + w > ref.shape[1]:
+            continue
+        orig = ref[y:y + h, x:x + w]
+        a = cv2.resize(icon_spec.draw(ic), (w, h), interpolation=cv2.INTER_AREA) if list(ic["size"]) != [w, h] else icon_spec.draw(ic)
+        al = a[..., 3:4] / 255.0
+        t = Image.new("RGB", (max(3 * w * k + 8, 300), h * k + 34), (25, 25, 28))
+        for j, img in enumerate((orig, a[..., :3] * al + 18.0 * (1 - al), a[..., :3] * al + orig * (1 - al))):
+            t.paste(Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).resize((w * k, h * k), Image.NEAREST), (j * (w * k + 4), 34))
+        d = ImageDraw.Draw(t)
+        d.text((2, 1), f"{im['id']}  ->  {im['icon']}", fill=(240, 240, 245), font=f)
+        d.text((2, 17), f"{len(ic['layers'])} Schicht(en), {sum(len(l['polygons']) for l in ic['layers'])} Vielecke, "
+                        f"{sum(len(p) for l in ic['layers'] for p in l['polygons'])} Punkte, Treue {ic['check']['fidelity'] * 100:.0f} %",
+               fill=(170, 170, 180), font=f)
+        tiles.append(t)
+    cols = 3
+    cw = max(t.width for t in tiles) + 8
+    ys, pos = [0] * cols, []
+    for t in tiles:
+        c = int(np.argmin(ys))
+        pos.append((c * cw, ys[c]))
+        ys[c] += t.height + 8
+    sheet = Image.new("RGB", (cw * cols, max(ys)), (0, 0, 0))
+    for t, p_ in zip(tiles, pos):
+        sheet.paste(t, p_)
+    sheet.save(path)
+    return path
+
+
 def analyze(run, scene_path, out=None, log=print):
     run = Path(run)
     out = Path(out) if out else run / "spec"
@@ -205,7 +266,8 @@ def analyze(run, scene_path, out=None, log=print):
             entry.update({"status": "offen", "reason": f"{type(e).__name__}: {str(e)[:80]}"})
         comps[t["name"]] = entry
     _share_plates(cards)
-    inst, texts, images = [], [], []
+    inst, texts, images, icons = [], [], [], {}
+    ref_img = _ref_rgba(run / "reference.png")[..., :3] if (run / "reference.png").exists() else None
     tex_by = {t["name"]: t for t in info["texture_list"]}
     for order, n in enumerate(scene["nodes"]):
         p = place.get(n["id"])
@@ -224,6 +286,10 @@ def analyze(run, scene_path, out=None, log=print):
         elif n["kind"] == "slot":
             images.append({**base, "slot": n.get("slot_kind"), "description": n.get("description", ""), "component": n.get("component"),
                            "variant": n.get("variant"), "note": "Bild oder Icon: nicht aus Zahlen baubar, eigenes Bild oder Vektor nötig"})
+            if n.get("slot_kind") == "icon" and ref_img is not None and not n.get("protected"):
+                ic = icon_spec.measure(ref_img, box)             # eigene Grafik: Icon als Vielecke beschreiben
+                if ic:
+                    icons[n["id"]] = ic
         elif p:
             e = comps.get(p["texture"], {})
             inst.append({**base, "component": e.get("component", n.get("component")), "variant": e.get("variant", n.get("variant", "")),
@@ -235,15 +301,20 @@ def analyze(run, scene_path, out=None, log=print):
            "note": "Alle Masse in px der Vorlage. Kein Pixel der Vorlage ist enthalten; `check` ist die Treue einer Fassung, "
                    "die allein aus `spec` gezeichnet wurde, gemessen im Bereich der Komponente.",
            "components": comps, "instances": inst, "texts": texts, "images": images}
+    doc["icons"] = _share_icons(images, icons)
     (out / "spec.json").write_text(json.dumps(doc, ensure_ascii=False, indent=1))
     (out / "SPEC.md").write_text(markdown(doc))
     files = [out / "spec.json", out / "SPEC.md", _map(run, doc, out / "annotation-karte.jpg")]
     files += _cards(cards, out)
     ref = run / "reference.png"
+    if doc["icons"] and ref_img is not None:
+        files.append(_icon_sheet(doc, ref_img, out / "annotation-icons.png"))
     pv = preview(doc, out, ref if ref.exists() else None)
     files += pv["files"]
     n_ok = sum(1 for e in comps.values() if e["status"] == "beschrieben")
-    log(f"[analyze] {n_ok} von {len(comps)} Komponenten-Texturen beschrieben, {len(texts)} Texte, {len(images)} Bilder/Icons -> {out}")
+    n_ic = sum(1 for i in images if i.get("icon"))
+    log(f"[analyze] {n_ok} von {len(comps)} Komponenten-Texturen beschrieben, {len(texts)} Texte, {len(images)} Bilder/Icons "
+        f"({n_ic} Icons als Vielecke, {len(doc['icons'])} verschiedene) -> {out}")
     if pv.get("fidelity") is not None:
         log(f"[analyze] Vorschau allein aus der Spez: {pv['fidelity'] * 100:.1f} % der gemessenen Fläche treffen die Vorlage "
             f"(ohne Texte und Bilder, {pv['covered'] * 100:.0f} % des Bildes)")
@@ -351,7 +422,13 @@ def preview(doc, out, reference=None):
             holes[max(y0 - 3, 0):y1 + 3, max(x0 - 3, 0):x1 + 3] = True
             layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
             d = ImageDraw.Draw(layer)
-            if kind == 1:                                        # Bild/Icon: Platzhalter, kein Inhalt aus der Vorlage
+            ic = (doc.get("icons") or {}).get(it.get("icon") or "") if kind == 1 else None
+            if ic:                                               # Icon: allein aus den Vielecken der Spez
+                a = icon_spec.draw(ic)
+                if a.shape[:2] != (h, w):
+                    a = cv2.resize(a, (w, h), interpolation=cv2.INTER_AREA)
+                layer.alpha_composite(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), "RGBA"), (x, y))
+            elif kind == 1:                                      # Bild: Platzhalter, kein Inhalt aus der Vorlage
                 d.rectangle([x, y, x + w - 1, y + h - 1], fill=(150, 150, 170, 46), outline=(215, 215, 230, 150))
                 d.line([x, y, x + w - 1, y + h - 1], fill=(215, 215, 230, 80))
                 d.line([x, y + h - 1, x + w - 1, y], fill=(215, 215, 230, 80))
@@ -500,9 +577,22 @@ def markdown(doc):
         o.append(f"| {t['id']} | {t['text']} | {t.get('ink_box') or t['box']} | {t['font']['family']} ({t['font']['role']}) | "
                  f"{(g['top'] + ' → ' + g['bottom'] + ' (oben → unten)') if g else t.get('color', '–')} | "
                  f"{(ol['color'] + ', ' + str(ol['thickness']) + ' px') if ol else '–'} | {(str(sh['dy']) + ' px, ' + sh['color']) if sh else '–'} |")
-    o += ["", "## Bilder und Icons (nicht aus Zahlen baubar)", ""]
+    icons = doc.get("icons") or {}
+    if icons:
+        o += ["", "## Icons (als Vielecke beschrieben)", "",
+              "Jedes Icon besteht aus Schichten in einer Farbe; die Vielecke je Schicht stehen in `spec.json` unter `icons` (px des Kastens, "
+              "Füllregel gerade/ungerade). Plakette = gefüllte Fläche hinter der Zeichnung. Treue: neu gezeichnet über der Vorlage, "
+              "Farbabstand unter 12 dort, wo das Icon zeichnet.", "",
+              "| Icon | Grösse | Schichten (Rolle, Farbe, Vielecke) | Treue | verwendet von |", "|---|---|---|---|---|"]
+        for name, ic in icons.items():
+            used = [i["id"] for i in doc["images"] if i.get("icon") == name]
+            o.append(f"| {name} | {ic['size'][0]}x{ic['size'][1]} | "
+                     + "; ".join(f"{'Plakette' if l['role'] == 'plate' else 'Zeichnung'} {l['c']}, {len(l['polygons'])}" for l in ic["layers"])
+                     + f" | {ic['check']['fidelity'] * 100:.0f} % | {', '.join(used)} |")
+    o += ["", "## Bilder (nicht aus Zahlen baubar)", ""]
     for i in doc["images"]:
-        o.append(f"- {i['id']}: {i['box']}, {i['description'] or i.get('component') or i['slot']}")
+        if not i.get("icon"):
+            o.append(f"- {i['id']}: {i['box']}, {i['description'] or i.get('component') or i['slot']}")
     return "\n".join(o) + "\n"
 
 
