@@ -198,3 +198,16 @@ def test_prompts_pack_fits_sheet():
         assert a[0] >= prompts.MARGIN and a[0] + a[2] <= prompts.SHEET[0] - prompts.MARGIN and a[1] + a[3] <= prompts.SHEET[1] - prompts.MARGIN
         for b in rects[i + 1:]:
             assert a[0] + a[2] + prompts.GAP <= b[0] or b[0] + b[2] + prompts.GAP <= a[0] or a[1] + a[3] + prompts.GAP <= b[1] or b[1] + b[3] + prompts.GAP <= a[1]
+
+
+def test_prompts_silhouette_finds_notch():
+    import pytest
+    pytest.importorskip("cv2")
+    import numpy as np
+    from ref2ui import prompts
+    g = np.full((120, 200), 0.1, np.float32)
+    g[30:90, 40:160] = 0.8
+    g[30:40, 95:105] = 0.1  # Kerbe oben
+    poly = prompts.silhouette(g, [40, 30, 120, 60])
+    assert poly and len(poly) >= 6
+    assert prompts.silhouette(np.full((120, 200), 0.1, np.float32), [40, 30, 120, 60]) is None

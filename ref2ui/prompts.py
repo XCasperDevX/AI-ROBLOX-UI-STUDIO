@@ -63,6 +63,61 @@ def edge_words(gray, box):
     return {"rim": bool(rim), "fade": bool(fade), "low_contrast": bool(low), "words": "; ".join(words)}
 
 
+SIL_MIN = 0.15      # Mindestkontrast Fläche/Umgebung, damit der Umriss sicher messbar ist
+SIL_PAD = 8
+HEAT = (24, 8)      # grobe Helligkeitskarte (Spalten, Zeilen): nur Verteilung, keine Details aus dem Original
+OUTLINE = (0, 255, 255)
+
+
+def silhouette(gray, box, ink_boxes=()):
+    """Umriss des Teils (Kerben, Fransen, Schrägen) als vereinfachtes Polygon relativ zur Box, sonst None.
+
+    Texte im Teil werden vorher mit der Flächenhelligkeit übermalt, damit sie den Umriss nicht stören."""
+    import numpy as np
+    try:
+        import cv2
+    except ImportError:
+        return None
+    x, y, w, h = box
+    P = SIL_PAD
+    H, W = gray.shape
+    if x - P < 0 or y - P < 0 or x + w + P > W or y + h + P > H or w < 24 or h < 24:
+        return None
+    a = gray[y - P:y + h + P, x - P:x + w + P].copy()
+    inner = float(np.median(a[P + 8:-P - 8, P + 8:-P - 8]))
+    for ix, iy, iw, ih in ink_boxes:
+        if ix < x or iy < y or ix + iw > x + w or iy + ih > y + h:
+            continue  # nur Texte, die ganz im Teil liegen
+        x0, y0 = max(0, ix - x + P - 2), max(0, iy - y + P - 2)
+        a[y0:max(y0, iy - y + P + ih + 2), x0:max(x0, ix - x + P + iw + 2)] = inner
+    bg = float(np.median(np.concatenate([a[:4].ravel(), a[-4:].ravel(), a[:, :4].ravel(), a[:, -4:].ravel()])))
+    if abs(inner - bg) < SIL_MIN:
+        return None
+    a = cv2.medianBlur((a * 255).astype(np.uint8), 5).astype(np.float32) / 255
+    thr = bg + 0.3 * (inner - bg)  # nah an der Umgebung: dunkle Zonen im Muster gehören noch zur Fläche
+    m = ((a > thr) if inner > bg else (a < thr)).astype(np.uint8)
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m)
+    if n < 2:
+        return None
+    m = (lab == 1 + int(np.argmax(st[1:, 4]))).astype(np.uint8)
+    if m.mean() < 0.3:
+        return None
+    c = max(cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], key=cv2.contourArea)
+    poly = cv2.approxPolyDP(c, 0.006 * cv2.arcLength(c, True), True)[:, 0, :]
+    return [[float(px - P) / w, float(py - P) / h] for px, py in poly]
+
+
+def heat(gray, box):
+    """Grobe Helligkeitsverteilung (HEAT Zellen), weich hochskaliert: zeigt wo es hell/dunkel ist, keine Details."""
+    import numpy as np
+    x, y, w, h = box
+    a = gray[max(0, y):y + h, max(0, x):x + w]
+    im = Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8))
+    return im.resize(HEAT, Image.BOX)
+
+
 def collect(run: Path, only=None):
     slots = json.loads((run / "assets" / "slots.json").read_text(encoding="utf8"))
     meas = json.loads((run / "work" / "measure.json").read_text(encoding="utf8"))
@@ -71,6 +126,7 @@ def collect(run: Path, only=None):
     with Image.open(run / "reference.png") as im:
         ref = np.asarray(im.convert("RGB"), dtype=np.float32) / 255.0
     gray = ref.mean(axis=2)
+    inks = [v["ink"] for v in meas.values() if isinstance(v, dict) and v.get("ink")]
     items = []
     for s in slots:
         if s["kind"] not in PAINTED or s["id"] == "background" or s.get("protected") or s.get("method") == "code-line":
@@ -80,6 +136,7 @@ def collect(run: Path, only=None):
         m = meas.get(s["id"]) or {}
         items.append({"id": s["id"], "box": s["box"], "desc": s.get("prompt", ""), "palette": s.get("palette") or m.get("palette") or [],
                       "material": material.grain(ref, material._region(ref.shape, s["box"])), "edge": edge_words(gray, s["box"]),
+                      "shape": silhouette(gray, s["box"], inks), "heat": heat(gray, s["box"]),
                       "placeholder": run / s["file"]})
     return items
 
@@ -127,8 +184,22 @@ def write(run, out=None, only=None):
         with Image.open(it["placeholder"]) as ph:
             tile = ph.convert("RGBA").resize((w, h), Image.LANCZOS)
         bg = Image.new("RGBA", (w, h), (40, 40, 40, 255))
-        ref.paste(Image.alpha_composite(bg, tile).convert("RGB"), (x, y))
+        tile = Image.alpha_composite(bg, tile).convert("RGB")
+        if it.get("heat") is not None:
+            # Textur des Platzhalters mit der gemessenen Hell-Dunkel-Verteilung färben (Heatmap)
+            from PIL import ImageChops
+            hm = it["heat"].resize((w, h), Image.BICUBIC).convert("RGB")
+            tile = ImageChops.blend(tile, ImageChops.multiply(tile, hm).point(lambda v: min(255, v * 2)), 0.6)
+        mask = Image.new("L", (w, h), 255)
+        pts = None
+        if it.get("shape"):
+            pts = [(x + px * w, y + py * h) for px, py in it["shape"]]
+            mask = Image.new("L", (w, h), 0)
+            ImageDraw.Draw(mask).polygon([(px - x, py - y) for px, py in pts], fill=255)
+        ref.paste(tile, (x, y), mask)
         d.rectangle([x - 1, y - 1, x + w, y + h], outline=(255, 255, 255))
+        if pts:
+            d.line(pts + pts[:1], fill=OUTLINE, width=3)
         d.text((x + 4, y + 4), str(i), fill=(255, 255, 0))
         layout["items"].append({"id": it["id"], "rect": r, "slice": None, "desc": it["desc"]})
         pal = ", ".join(it["palette"][:4]) or "as in the placeholder"
@@ -144,6 +215,9 @@ def write(run, out=None, only=None):
         " keeping its colours and brightness. Keep all assets separated; nothing may touch or overlap."
         " Fully transparent background (if not possible: one flat pure magenta #FF00FF, no gradient, no shadow on it)."
         " No text, letters, numbers, logos or characters."
+        " Cyan outlines mark the exact silhouette of an asset (notches, cut corners, frayed or torn sides): follow them"
+        " precisely, but do not draw the cyan line itself; the white rectangle is only the bounding box. Inside each"
+        " placeholder the brightness distribution is measured: keep the bright and dark zones where they are."
         " Keep the style restrained, flat and matte like the placeholders: do NOT add frames, borders, bevels, chamfered"
         " corners, rivets, gems, ornaments or emblems unless an asset below asks for them, and keep any listed emblem as"
         " faint as described.\n\nAssets:\n" + "\n".join(lines))
