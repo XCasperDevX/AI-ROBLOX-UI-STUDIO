@@ -71,6 +71,10 @@ SCENE_SCHEMA = {
                 "slot_kind": {"enum": list(config.SLOT_KINDS)},
                 "protected": {"type": "boolean", "description": "Fremde Figur, Logo oder Marke: nie kopieren"},
                 "description": {"type": "string"},
+                "line": {"oneOf": [{"type": "string", "pattern": "^[dl][0-9]+$"},
+                                   {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[dl][0-9]+$"}}],
+                         "description": "Kennung(en) aus der Linien-Analyse (d = dunkel, l = hell). Lage und Strichbreite"
+                                        " kommen dann aus der Messung; die Box gibt nur die sichtbare Länge vor."},
                 "font_role": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$",
                               "description": "Texte mit gleicher Schriftart teilen eine Rolle (z. B. title, label, tab)"},
             },
@@ -93,7 +97,9 @@ PROMPTS = {
         " Pille), text (eine Textzeile, gleiche Farbe/Schrift; verschiedenfarbige Teile = getrennte Texte), bar"
         " (Fortschrittsbalken: Box = Spur), divider (Linie), slot (gemaltes Bild: Figur, Porträt, Icon, Effekt). Ein Panel"
         " ist parent seiner Inhalte. Vergrösserte (Hover-)Elemente: box wie sichtbar, scale = Faktor. Panels, die in"
-        " eine Richtung transparent auslaufen: fade."
+        " eine Richtung transparent auslaufen: fade. Liegt eine Linien-Analyse vor (python -m ref2ui lines <bild>:"
+        " overview.png und Kacheln mit Raster, dunkle Linien rot d0…, helle blau l0…), lies die Kacheln und setze bei"
+        " Linien, Trennstrichen, Rahmen- und Zierlinien line = Kennung(en) statt geschätzter Lage."
     ),
     "details": (
         "Durchgang 3 von 3: Details. Übernimm jeden Text exakt (Gross/Klein, Satzzeichen), setze align. Für jeden slot:"

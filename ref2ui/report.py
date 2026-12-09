@@ -43,6 +43,10 @@ def write_markdown(r, path):
     else:
         L.append(f"- Schrift (Font-Matching): {config.font_label(fit['font'])}; Kandidaten: " +
                  ", ".join(f"{config.font_label(c)} ({c['mean_de']})" for c in fit["font_candidates"][:5] if not c.get("role")))
+    li = st.get("lines")
+    if li:
+        L.append(f"- Linien-Analyse: {li['dark']} dunkle, {li['light']} helle Linien, {li['tiles']} Kacheln in {li['dir']}; "
+                 f"in der Szene verwendet: {', '.join(li['used']) or 'keine'}")
     L.append(f"- Diff-Schleife: Fehler {fit['start']} → {fit['end']} in {len(fit['history'])} Runden")
     L.append(f"- Effekte: {st['effects']['count']} (gebackene Glows/Schatten)")
     hy = st.get("hybrid") or {}

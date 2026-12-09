@@ -19,6 +19,11 @@ Deine Aufgabe: Werkzeug aufrufen, Gate prüfen, ehrlich berichten.
    die drei Durchgänge selbst ausführen (Bild ansehen, Szene nach Schema schreiben), Datei speichern,
    Nutzt die UI mehrere Schriftarten (Serifen-Titel, kursive Reiter, kleine Zahlen), jedem Text eine `font_role` geben;
    das Font-Matching wählt dann je Rolle eine Schrift (nach Glyphform, nicht nach Pixelfehler).
+   **Linien-Analyse zuerst:** `python -m ref2ui lines <bild> --out <ordner>` erzeugt `overview.png` und vergrösserte
+   Kacheln (`tile-x…-y….png`) mit Koordinatenraster (25/50 px, gelb beschriftet), dunkle Linien rot `d0…`,
+   helle blau `l0…`, dazu `lines.json`. Kacheln ansehen, bevor du die Szene schreibst: Zierlinien, Trennstriche,
+   Rahmen und gemalte Kanten bekommen `"line": "l5"` (oder eine Liste für unterbrochene Linien) statt geschätzter
+   Lage; die Box gibt dann nur die sichtbare Länge vor. Der Critic meldet gerade Linien ohne Baustein.
    `python -m ref2ui validate <szene>` und dann `run … --vision <szene>`. Boxen nur grob (±10 px) –
    alles Genaue misst das Werkzeug. Danach liegt die Szene im Cache: gleiche Eingabe = gleiche Ausgabe.
 4. **Gate prüfen:** Exit-Code 0 / `gate_passed: true` = fertig.
@@ -33,7 +38,8 @@ Deine Aufgabe: Werkzeug aufrufen, Gate prüfen, ehrlich berichten.
    importieren, Screenshot in Designgrösse, gegen `preview.png` vergleichen (`e2e/compare.js`-Methode).
 
 ## Was das Werkzeug tut (zur Erklärung, nicht nachbauen)
-normalize (Breite 1920) → vision (3 Durchgänge, Cache pro SHA-256) → measure (Kanten-Snap, Füllfarbe+Transparenz
+normalize (Breite 1920) → vision (3 Durchgänge, Cache pro SHA-256) → lines (Hesse-Rinnen/-Grate, Raster-Overlays,
+`line`-Verweise auflösen) → measure (Kanten-Snap, Füllfarbe+Transparenz
 gegen Hintergrund-Platte, Verläufe per Regression, Ausblenden, Eckradius per IoU, Ränder, Text-Tinte/Farbe/
 Verlauf senkrecht oder waagrecht/Kontur, Balken) → build (Komponenten-Bibliothek, Schema v2, ganzzahlige Offsets
 wie Roblox) → fit (Font-Matching, Overlay-Messung, Render-Diff-Schleife mit gleichzeitiger Störung, Ergebnis

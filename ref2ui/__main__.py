@@ -4,6 +4,8 @@
       Der ganze feste Ablauf. Exit-Code 0 = Gate bestanden, 2 = Gate nicht bestanden.
   prompt <bild>
       Gibt die drei Vision-Prompts samt Schema aus (für Claude-Instanzen ohne API-Zugang).
+  lines <bild> [--out DIR]
+      Linien-Analyse vor dem Schreiben der Szene: Raster-Overlays (overview.png, Kacheln) und lines.json.
   validate <szene.json>
       Prüft eine Szene gegen das Schema.
 """
@@ -26,6 +28,9 @@ def main(argv=None):
     r.add_argument("--thread", help="Name für den Live-Heartbeat der Web-App (Standard: RUI_THREAD bzw. Bildname)")
     p = sub.add_parser("prompt")
     p.add_argument("image")
+    li = sub.add_parser("lines")
+    li.add_argument("image")
+    li.add_argument("--out")
     v = sub.add_parser("validate")
     v.add_argument("scene")
     a = ap.parse_args(argv)
@@ -42,6 +47,18 @@ def main(argv=None):
         w, h = im.size
         W = config.TARGET_WIDTH
         print(vision.prompt_bundle(W, int(round(h * W / w))))
+        return 0
+    if a.cmd == "lines":
+        from PIL import Image
+        from . import pipeline, lines
+        from .imageops import to_float
+        out = Path(a.out or str(Path("ref2ui-out") / Path(a.image).stem / "lines"))
+        out.mkdir(parents=True, exist_ok=True)
+        im, _ = pipeline.normalize(Path(a.image), out)
+        found, data = lines.analyze(to_float(im), out)
+        print(json.dumps({"out": str(out.resolve()), "overview": "overview.png", "tiles": [t["file"] for t in data["tiles"]],
+                          "dark": sum(l["kind"] == "dark" for l in found), "light": sum(l["kind"] == "light" for l in found)},
+                         ensure_ascii=False))
         return 0
     if a.cmd == "validate":
         from . import vision

@@ -4,14 +4,14 @@ Alles, was das Ergebnis beeinflusst, steht hier im Code und nicht in einem Promp
 Gleiche Eingabe (Bild + Szene) ergibt so immer dasselbe Dokument.
 """
 
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 
 # Normalisierung: das Referenzbild wird auf diese Breite skaliert (Seitenverhältnis bleibt).
 # 1920 ist die Design-Auflösung der bestehenden Beispiele und der Studio-Messungen.
 TARGET_WIDTH = 1920
 
 # Feste Stufen in dieser Reihenfolge. Die CLI und das MCP-Tool kennen keine andere.
-STAGES = ("normalize", "vision", "measure", "build", "fit", "effects", "slots", "hybrid", "score", "critic", "report")
+STAGES = ("normalize", "vision", "lines", "measure", "build", "fit", "effects", "slots", "hybrid", "score", "critic", "report")
 
 # Diff-Schleife
 FIT_MAX_ROUNDS = 8           # Runden über alle Parameter

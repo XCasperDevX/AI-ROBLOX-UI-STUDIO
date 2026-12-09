@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from . import config, vision, measure, build, fit, slots as slotmod, score, effects, critic, report, hybrid, overlay
+from . import config, vision, lines as linesmod, measure, build, fit, slots as slotmod, score, effects, critic, report, hybrid, overlay
 from .imageops import to_float, box_mask, background_plate
 from .render import Renderer
 
@@ -86,9 +86,19 @@ def _run(image: str, out: str, vision_file: str | None = None, own_assets: bool 
     # 2 vision (Cache pro Bild-Hash)
     png = vision.png_bytes_of(im)
     scene, src = vision.load_scene(png, W, H, vision_file, refresh_vision)
-    (work / "scene.json").write_text(json.dumps(scene, indent=1, ensure_ascii=False), encoding="utf8")
     stages["vision"] = {"source": src, "nodes": len(scene["nodes"]), "hash": vision.image_hash(png)}
     log(f"[vision] {len(scene['nodes'])} Bausteine aus {src}")
+
+    # 2b lines: dunkle/helle Linien mit Raster-Overlays; Knoten mit "line" bekommen Lage und Strichbreite daraus
+    ign0 = box_mask(ref.shape, [i["box"] for i in scene["ignore"]])
+    line_list, line_data = linesmod.analyze(ref, work / "lines", ignore=ign0)
+    used, missing = linesmod.resolve_scene(scene, line_list)
+    stages["lines"] = {"dark": sum(l["kind"] == "dark" for l in line_list), "light": sum(l["kind"] == "light" for l in line_list),
+                       "tiles": len(line_data["tiles"]), "used": used, "missing": missing,
+                       "uncovered": linesmod.uncovered(line_list, scene), "dir": "work/lines"}
+    (work / "scene.json").write_text(json.dumps(scene, indent=1, ensure_ascii=False), encoding="utf8")
+    log(f"[lines] {stages['lines']['dark']} dunkle, {stages['lines']['light']} helle Linien, {len(used)} in der Szene verwendet"
+        + (f", unbekannt: {', '.join(missing)}" if missing else ""))
 
     # 3 measure (Hintergrund-Platte nur intern)
     ui = box_mask(ref.shape, [n["box"] for n in scene["nodes"] if n["kind"] != "group"], pad=2)
@@ -182,7 +192,7 @@ def _run(image: str, out: str, vision_file: str | None = None, own_assets: bool 
         log(f"[score] UI-Treue {sc['ui']['fidelity']:.3f}, Gesamtbild (Export) {sc['export_full']['fidelity']:.3f}")
 
         # 10 critic: feste Prüfliste auf den Messwerten (kein freies Urteil)
-        stages["critic"] = critic.review(scene, meas, params, sc, eff, manifest)
+        stages["critic"] = critic.review(scene, meas, params, sc, eff, manifest, stages.get("lines"))
         log(f"[critic] {len(stages['critic'])} Befunde")
     finally:
         renderer.close()

@@ -8,7 +8,7 @@ from __future__ import annotations
 from . import config
 
 
-def review(scene, meas, params, score, effects, manifest):
+def review(scene, meas, params, score, effects, manifest, lines=None):
     f = []
 
     def add(sev, node, msg):
@@ -34,4 +34,10 @@ def review(scene, meas, params, score, effects, manifest):
     gen = [m for m in manifest if m["method"].startswith("placeholder")]
     if gen:
         add("todo", None, f"{len(gen)} Bild-Slots mit Platzhalter: mit eigenem Bild oder Generator füllen (assets/slots.json)")
+    if lines:
+        for r in lines.get("missing") or []:
+            add("error", None, f"Linie {r} gibt es in der Linien-Analyse nicht (Kennung in der Szene prüfen)")
+        for u in (lines.get("uncovered") or [])[:12]:
+            add("info", u["id"], f"Gerade {'dunkle' if u['kind'] == 'dark' else 'helle'} Linie ohne Baustein, "
+                                 f"Box {u['box']}, {u['length']:.0f} px, Farbe {u['color']}: fehlt ein divider (line: \"{u['id']}\")?")
     return f

@@ -136,3 +136,51 @@ def test_stage_wraps_export():
     assert max(scales) == 0.95 and min(scales) == 0.3
     pr = [rule["priority"] for rule in sheets[0]["rules"]]
     assert pr == sorted(pr), "kleinere Stufen müssen gewinnen"
+
+
+# ---------- Linien-Analyse ----------
+
+def _line_img():
+    img = np.full((200, 320, 3), 0.5, np.float32)
+    img[60:62, 40:280] = 0.1          # dunkle Linie, waagrecht, 2 px
+    img[100:220, 150:152] = 0.9       # helle Linie, senkrecht (bis Bildrand)
+    return img
+
+
+def test_lines_detect_dark_and_light():
+    from ref2ui import lines
+    found = lines.detect(_line_img())
+    dark = [l for l in found if l["kind"] == "dark"]
+    light = [l for l in found if l["kind"] == "light"]
+    assert dark and light
+    d = max(dark, key=lambda l: l["length"])
+    x, y, w, h = lines.bbox(d)
+    assert abs(y - 60) <= 2 and w >= 220 and d["straight"]
+    l = max(light, key=lambda l: l["length"])
+    x, y, w, h = lines.bbox(l)
+    assert abs(x - 150) <= 2 and h >= 80
+    assert d["id"].startswith("d") and l["id"].startswith("l")
+
+
+def test_lines_deterministic_and_overlays(tmp_path):
+    from ref2ui import lines
+    a, da = lines.analyze(_line_img(), tmp_path / "a")
+    b, db = lines.analyze(_line_img(), tmp_path / "b")
+    assert a == b
+    assert (tmp_path / "a" / "overview.png").exists() and da["tiles"]
+    assert (tmp_path / "a" / da["tiles"][0]["file"]).exists()
+
+
+def test_lines_resolve_scene_and_uncovered():
+    from ref2ui import lines
+    found = lines.detect(_line_img())
+    d = max((l for l in found if l["kind"] == "dark"), key=lambda l: l["length"])
+    scene = {"nodes": [{"id": "sep", "kind": "divider", "box": [20, 50, 280, 10], "parent": None, "z": 1, "line": d["id"]},
+                       {"id": "x", "kind": "divider", "box": [0, 0, 5, 5], "parent": None, "z": 1, "line": "d999"}]}
+    assert [u for u in lines.uncovered(found, {"nodes": []}) if u["id"] == d["id"]]
+    used, missing = lines.resolve_scene(scene, found)
+    assert used == [d["id"]] and missing == ["d999"]
+    x, y, w, h = scene["nodes"][0]["box"]
+    assert x == 20 and x + w == 300          # Länge: Vereinigung mit der Szenen-Box
+    assert 57 <= y <= 61 and h <= 6          # Lage und Dicke aus der Messung
+    assert not [u for u in lines.uncovered(found, scene) if u["id"] == d["id"]]
