@@ -126,6 +126,10 @@ def test_exports_compile(tmp_path):
     assert res.returncode == 0, res.stdout[-3000:] + res.stderr[-2000:]
 
 
+CAN_RENDER = any(os.path.isdir(os.path.join(ROOT, d, "node_modules", "playwright-core")) for d in ("e2e", "ai"))
+
+
+@pytest.mark.skipif(not CAN_RENDER, reason="playwright-core fehlt (cd e2e && npm install)")
 def test_render_tv_pseudo_vision(tmp_path):
     src = write(tmp_path, with_hints())
     r = core.render(src, ["tv", "phone"], pseudo=True, text_scale=1.3, vision="deuteranopia",
