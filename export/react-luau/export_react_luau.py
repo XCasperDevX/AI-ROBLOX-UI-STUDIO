@@ -1130,8 +1130,15 @@ class Exporter:
     # ---------------------------------------------------------- weitere Module
     def gen_assets(self):
         c = Code()
-        c.line("-- Asset-ID -> URI. Leere URI = noch nicht hochgeladen (Upload ueber Open Cloud, dann mit")
-        c.line("-- --asset-map neu exportieren). Leere Bilder bleiben unsichtbar, Content-Properties bekommen Content.none.")
+        c.line("-- Asset-ID -> URI. Ohne URI = noch nicht hochgeladen ('rui assets upload', dann neu exportieren).")
+        c.line("-- Fehlende Bilder zeigen in Studio einen sichtbaren Platzhalter, im Spiel bleiben sie leer (Warnung W14).")
+        missing_img = [aid for aid in sorted(self.assets)
+                       if not (self.asset_map.get(aid) or self.assets[aid]["source"].get("uri"))
+                       and self.assets[aid]["kind"] in ("image", "spritesheet", "animatedImage")]
+        if missing_img:
+            c.line("local RunService = game:GetService(\"RunService\")")
+            c.line("local MISSING = if RunService:IsStudio() then \"rbxasset://textures/ui/GuiImagePlaceholder.png\" else \"\"")
+            c.line()
         c.line("local Assets: { [string]: string } = {")
         c.indent()
         for aid in sorted(self.assets):
@@ -1139,8 +1146,14 @@ class Exporter:
             uri = self.asset_map.get(aid) or a["source"].get("uri", "")
             note = a["source"].get("file", "")
             if not uri:
-                self.warn(f"Asset {aid} hat keine URI ({note or 'ohne Datei'}), exportiert als leer")
-            c.line(f"[{lstr(aid)}] = {lstr(uri)},{' -- ' + note if note and not uri else ''}")
+                self.warn(f"W14 Asset {aid} hat keine URI ({note or 'ohne Datei'}): im Spiel leer, in Studio Platzhalter. "
+                          "Hochladen mit 'rui assets upload'")
+            if uri:
+                c.line(f"[{lstr(aid)}] = {lstr(uri)},")
+            elif aid in missing_img:
+                c.line(f"[{lstr(aid)}] = MISSING,{' -- ' + note if note else ''}")
+            else:
+                c.line(f"[{lstr(aid)}] = \"\",{' -- ' + note if note else ''}")
         c.dedent()
         c.line("}")
         c.line()
@@ -1204,6 +1217,7 @@ class Exporter:
         c.line("local App = require(script.App)")
         c.line("local Styles = require(script.Styles)")
         c.line("local Contract = require(script.Contract)")
+        c.line("local Assets = require(script.Assets)")
         if has_loc:
             c.line("local Localization = require(script.Localization)")
         c.line()
@@ -1211,6 +1225,7 @@ class Exporter:
         c.line(f"{m}.App = App")
         c.line(f"{m}.Styles = Styles")
         c.line(f"{m}.Contract = Contract")
+        c.line(f"{m}.Assets = Assets")
         c.line(f"{m}.name = {lstr(self.doc['meta']['name'])}")
         c.line(f"{m}.features = {{ {', '.join(lstr(f['id'] + ':' + f['status']) for f in self.doc.get('features', []))} }}")
         c.line()
@@ -1242,6 +1257,28 @@ class Exporter:
         c.line(f"warn(string.format(\"[{m}] Pflichtwert '%s' fehlt, die UI zeigt den Vorgabewert\", name))")
         c.dedent()
         c.line("end")
+        c.dedent()
+        c.line("end")
+        c.dedent()
+        c.line("end")
+        c.line()
+        c.line("-- Laedt alle hochgeladenen Bilder der UI vor, damit sie beim ersten Oeffnen nicht nachtraeglich aufploppen.")
+        c.line("-- Vor dem ersten mount aufrufen (blockiert, bis die Bilder da sind).")
+        c.line(f"function {m}.preload()")
+        c.indent()
+        c.line("local list = {}")
+        c.line("for _, uri in Assets do")
+        c.indent()
+        c.line("if string.sub(uri, 1, 13) == \"rbxassetid://\" then")
+        c.indent()
+        c.line("table.insert(list, uri)")
+        c.dedent()
+        c.line("end")
+        c.dedent()
+        c.line("end")
+        c.line("if #list > 0 then")
+        c.indent()
+        c.line("game:GetService(\"ContentProvider\"):PreloadAsync(list)")
         c.dedent()
         c.line("end")
         c.dedent()

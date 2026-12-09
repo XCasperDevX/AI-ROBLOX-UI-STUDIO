@@ -9,6 +9,11 @@ Gleiche Funktionen wie der MCP-Server. Ausgabe als JSON (ausser guide).
   python ai/rui.py validate <dok.json>                     pruefen (Exit-Code 1 bei Fehlern)
   python ai/rui.py patch <dok.json> '<ops-json>'           gezielte Aenderungen (siehe guide)
   python ai/rui.py render <dok.json> [--devices desktop,phone] [--theme theme-light] [--play] [--zones] [--press id]
+  python ai/rui.py assets status <dok.json> [--into <Spielprojekt>]       Bilder: Datei, Hash, Upload, Pruefstatus
+  python ai/rui.py assets generate <dok.json> [--yes] [--only a,b] [--backend openai|local|manual] [--max-usd 2]
+  python ai/rui.py assets upload <dok.json> --into <Spielprojekt>         Open Cloud, Sperrdatei rui.assets.lock.json
+  python ai/rui.py assets moderation --into <Spielprojekt>                Pruefstatus bei Roblox aktualisieren
+  python ai/rui.py assets slice <bild.png>                                9-Slice-Vorschlag (sliceCenter)
   python ai/rui.py matrix <dok.json> [--devices desktop,tablet,phone] [--themes a,b] [--locales normal,pseudo] [--scenarios leer,normal,extrem]
   python ai/rui.py diff <alt.json> [<neu.json>] [--devices desktop,phone] [--theme id]   ohne <neu>: Vergleich mit Git-Stand HEAD
   python ai/rui.py lookup <Klasse|Enum> [--filter Text]    Roblox API Registry
@@ -31,7 +36,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rui_core as core  # noqa: E402
 
-FLAGS = {"play", "zones", "done", "debug-ids", "fail-on-contract-change"}
+FLAGS = {"play", "zones", "done", "debug-ids", "fail-on-contract-change", "yes"}
 
 
 def parse(argv):
@@ -101,6 +106,26 @@ def main(argv):
         elif cmd == "render":
             r = core.render(pos[0], opt.get("devices"), opt.get("theme"), opt.get("play", False),
                             opt.get("zones", False), opt.get("press"))
+        elif cmd == "assets":
+            import rui_assets
+            sub = pos[0] if pos else "status"
+            only = opt.get("only").split(",") if opt.get("only") else None
+            if sub == "status":
+                r = rui_assets.status(pos[1], opt.get("into"))
+            elif sub == "generate":
+                r = rui_assets.generate(pos[1], bool(opt.get("yes")), only, opt.get("backend"), opt.get("max-usd"))
+            elif sub == "upload":
+                if not opt.get("into"):
+                    print("--into <Spielprojekt> fehlt (die Sperrdatei liegt im Spielprojekt)", file=sys.stderr)
+                    return 2
+                r = rui_assets.upload(pos[1], opt["into"])
+            elif sub == "moderation":
+                r = rui_assets.refresh_moderation(opt.get("into") or pos[1])
+            elif sub == "slice":
+                r = {"sliceCenter": rui_assets.suggest_slice(core.resolve(pos[1]))}
+            else:
+                print(f"assets status|generate|upload|moderation|slice\n{__doc__}", file=sys.stderr)
+                return 2
         elif cmd == "matrix":
             import rui_visual
             r = rui_visual.matrix(pos[0], opt.get("devices"), opt.get("themes"), opt.get("locales"), opt.get("scenarios"))

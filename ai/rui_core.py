@@ -435,6 +435,11 @@ def export(path, format="react-luau", out_dir=None, into=None, packages=None, as
             else:
                 amp = resolve(asset_map)
             opts["asset_map"] = _load_json(amp)
+        lock_warns = []
+        if into:
+            import rui_assets
+            lock_map, lock_warns = rui_assets.asset_map(doc, root)
+            opts["asset_map"] = {**lock_map, **opts.get("asset_map", {})}
         try:
             module, files, warns = x.export_document(doc, _registry(), _load_json(SCHEMA), **opts)
         except x.ExportError as e:
@@ -447,7 +452,7 @@ def export(path, format="react-luau", out_dir=None, into=None, packages=None, as
             if fail_on_contract_change:
                 raise RuiError("Vertrag geaendert, nichts geschrieben:\n  " + "\n  ".join(contract["changes"]))
         res = x.write_export(target, files)
-        return {"format": format, "out": rel(target), "files": sorted(files), **res, "contract": contract, "warnings": warns,
+        return {"format": format, "out": rel(target), "files": sorted(files), **res, "contract": contract, "warnings": warns + lock_warns,
                 "hint": "Ordner als ModuleScript-Baum nach Roblox bringen (Rojo oder Studio). Braucht jsdotlua/react 17, siehe export/react-luau/README.md."
                         if not into else "Liegt im Spielprojekt; ein laufendes rojo serve uebernimmt nur die geaenderten Dateien."}
     if format == "instances":

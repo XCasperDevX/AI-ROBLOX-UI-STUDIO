@@ -10,12 +10,14 @@ local ReactRoblox = require(Packages.ReactRoblox)
 local App = require(script.App)
 local Styles = require(script.Styles)
 local Contract = require(script.Contract)
+local Assets = require(script.Assets)
 local Localization = require(script.Localization)
 
 local ShopUI = {}
 ShopUI.App = App
 ShopUI.Styles = Styles
 ShopUI.Contract = Contract
+ShopUI.Assets = Assets
 ShopUI.name = "ShopUI"
 ShopUI.features = { "particle-emitter-2d:studio-beta" }
 
@@ -40,6 +42,20 @@ local function checkRequired(values: { [string]: any })
 			warned[name] = true
 			warn(string.format("[ShopUI] Pflichtwert '%s' fehlt, die UI zeigt den Vorgabewert", name))
 		end
+	end
+end
+
+-- Laedt alle hochgeladenen Bilder der UI vor, damit sie beim ersten Oeffnen nicht nachtraeglich aufploppen.
+-- Vor dem ersten mount aufrufen (blockiert, bis die Bilder da sind).
+function ShopUI.preload()
+	local list = {}
+	for _, uri in Assets do
+		if string.sub(uri, 1, 13) == "rbxassetid://" then
+			table.insert(list, uri)
+		end
+	end
+	if #list > 0 then
+		game:GetService("ContentProvider"):PreloadAsync(list)
 	end
 end
 
