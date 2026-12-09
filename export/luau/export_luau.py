@@ -73,9 +73,14 @@ class LuauExporter(x.Exporter):
         ]) + "\n"
 
     # ---------------------------------------------------------- App.luau als Daten
+    def input_expr(self):
+        return "S.__input"
+
     def deps_of(self, v):
         out = {self.var_of[n] for n in self.state_deps(v, set())}
         self._count_deps(v, out)
+        if "$keyHint" in json.dumps(v):
+            out.add("__input")
         return sorted(out)
 
     def _count_deps(self, v, out):
@@ -108,6 +113,7 @@ class LuauExporter(x.Exporter):
             c.line(f"{{ name = {lstr(n)}, external = {str(ext).lower()}, default = function(): any return {self.var_default(n)} end }},")
         c.dedent()
         c.line("}")
+        c.line(f"App.usesInput = {str(self.uses_input).lower()} -- Tasten-Hinweise: S.__input = zuletzt benutztes Eingabegeraet")
         c.line("-- Hochzaehlende Zahlen: name folgt from in duration Sekunden")
         c.line("App.countUps = {")
         c.indent()

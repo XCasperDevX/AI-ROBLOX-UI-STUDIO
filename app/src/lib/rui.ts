@@ -80,6 +80,9 @@ export interface RenderOptions {
   notch?: number;
   touch?: boolean;
   zones?: boolean;
+  pseudo?: boolean; // Stufe 12: Texte 40 % laenger
+  textScale?: number | null; // Stufe 12: groessere Schrift
+  vision?: "protanopia" | "deuteranopia" | "tritanopia" | null; // Stufe 12: Farbsehschwaeche
   assetBase?: string; // URL-Praefix fuer lokale Bild-Assets (doc.assets[].source.file), z. B. /rui/asset?file=
 }
 
@@ -97,6 +100,7 @@ export interface Device {
   w: number;
   h: number;
   touch: boolean;
+  gamepad?: boolean;
 }
 
 // Gleiche Bildschirme wie die E2E-Szenarien, die gegen Roblox Studio gemessen sind
@@ -105,6 +109,7 @@ export const DEVICES: Device[] = [
   { id: "tablet", label: "Tablet", hint: "1024 × 768, Maus", w: 1024, h: 768, touch: false },
   { id: "phone", label: "Phone", hint: "844 × 390, Maus", w: 844, h: 390, touch: false },
   { id: "touch", label: "Touch", hint: "736 × 414, Touch-Eingabe", w: 736, h: 414, touch: true },
+  { id: "tv", label: "TV", hint: "1920 × 1080, Gamepad, aus 2-3 m", w: 1920, h: 1080, touch: false, gamepad: true },
 ];
 
 export const rootsOf = (doc: RuiDoc | null): RuiNode[] => (doc ? doc.screens ?? (doc.root ? [doc.root] : []) : []);

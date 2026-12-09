@@ -241,6 +241,16 @@ def check_value_type(ctx, where, pinfo, value):
     if isinstance(value, dict) and ("$token" in value or "$state" in value):
         return
     t, cat = pinfo["type"], pinfo.get("typeCategory")
+    if isinstance(value, dict) and "$keyHint" in value:
+        if t not in ("bool", "string", "Content", "ContentId"):
+            ctx.err("V17", f"{where}: $keyHint nur auf Text, Bild (Content) oder Visible, nicht auf {t}")
+        enum = ((ctx.reg or {}).get("enums") or {}).get("KeyCode")
+        if enum:
+            names = {i["name"] if isinstance(i, dict) else i for i in enum.get("items", [])}
+            for k, code in value["$keyHint"].items():
+                if names and code not in names:
+                    ctx.err("V17", f"{where}: Enum.KeyCode.{code} gibt es nicht ({k})")
+        return
     if cat == "Enum":
         if not (isinstance(value, dict) and value.get("$type") == "Enum"):
             ctx.err("V2", f"{where}: erwartet Enum.{t}")
@@ -569,6 +579,7 @@ def semantic(ctx):
         if s.get("rules") and s["id"] not in active and s["id"] not in ctx.imported:
             ctx.warn("W8", f"StyleSheet '{s['id']}' hat Regeln, ist aber nicht verlinkt (styleLink fehlt?): keine Regel wirkt")
     juice_checks(ctx)
+    access_checks(ctx, [(s, r, rule_complex.get(r["id"], [])) for s, r, _ in all_rules if s["id"] in active], themes[0])
     rule_list = [(s, r, rule_complex.get(r["id"], [])) for s, r, _ in all_rules if s["id"] in active]
     ctx.rule_list, ctx.theme0 = rule_list, themes[0]
     design_checks(ctx, rule_list, themes)
@@ -802,6 +813,137 @@ def _count(ctx, node, entries):
 
 
 VIRTUAL_WINDOW = 30  # W13 zaehlt virtuelle Listen mit hoechstens so vielen gebauten Eintraegen
+
+
+# ---------------------------------------------------------- Ausbaustufe 12: Gamepad, Touch, Fernseher
+TV_VIEWPORT = {"id": "tv", "size": [1920, 1080], "input": "Gamepad", "topInset": 58}
+TOUCH_VIEWPORT = {"id": "phone-844", "size": [844, 390], "input": "Touch", "topInset": 58}
+TOUCH_MIN = 44      # px, kleinste Seite eines Touch-Ziels (Apple HIG 44 pt; Roblox-Viewport auf Phones in pt)
+TV_TEXT_MIN = 24    # px bei 1080p, Lesbarkeit aus 2-3 m (10-Fuss-UI); eigene Faustregel
+TV_SAFE = 0.05      # Rand, den manche Fernseher abschneiden (5 % je Seite)
+DIRS = {"Up": (0, -1), "Down": (0, 1), "Left": (-1, 0), "Right": (1, 0)}
+
+
+def selectable(ctx, n):
+    if n["className"] not in ("TextButton", "ImageButton", "TextBox") and not ctx.is_a(n["className"], "GuiButton"):
+        return False
+    return n.get("properties", {}).get("Selectable") is not False
+
+
+def predict_next(rects, cur, d):
+    """Naeherung der automatischen Gamepad-Auswahl von Roblox: naechstes Element in Richtung d,
+    Abstand in Richtung plus doppelter seitlicher Versatz. Nicht exakt (Issue #14, Stufe 12, Messung in Studio)."""
+    dx, dy = DIRS[d]
+    cx, cy = cur[0] + cur[2] / 2, cur[1] + cur[3] / 2
+    best, score = None, None
+    for i, r in enumerate(rects):
+        if r is cur:
+            continue
+        ox, oy = r[0] + r[2] / 2 - cx, r[1] + r[3] / 2 - cy
+        along = ox * dx + oy * dy
+        if along <= 1:
+            continue
+        side = abs(ox * dy) + abs(oy * dx)
+        s = along + 2 * side
+        if score is None or s < score:
+            best, score = i, s
+    return best
+
+
+def access_checks(ctx, rule_list, theme):
+    doc = ctx.doc
+    gp = doc.get("gamepad") or {}
+    start = gp.get("start")
+    if start:
+        n = ctx.nodes.get(start)
+        if n is None:
+            ctx.err("V17", f"gamepad.start: {start} gibt es nicht")
+        elif not selectable(ctx, n):
+            ctx.err("V17", f"gamepad.start: {start} ({n['className']}) ist nicht auswaehlbar (TextButton, ImageButton, TextBox, Selectable nicht false)")
+        elif any("repeat" in a for a in _ancestors(ctx, n)) or "repeat" in n:
+            ctx.err("V17", f"gamepad.start: {start} liegt in einer Liste; ein festes Element waehlen")
+    # Layout pro Profil
+    def layout(vp):
+        ctx.active_queries = set()
+        lay = Layout(ctx, rule_list, theme, vp)
+        for sg in ctx.screens:
+            lay.screen(sg)
+        ctx.active_queries = None
+        return lay.rects
+
+    def screen_of(n):
+        while ctx.parent.get(n["id"]) is not None:
+            n = ctx.parent[n["id"]]
+        return n["id"]
+
+    # W24: Erreichbarkeit mit dem Steuerkreuz (Fernseher-Profil)
+    tv = layout(TV_VIEWPORT)
+    by_screen = {}
+    for n, r, clip in tv:
+        vis = intersect(r, clip) if clip else None
+        if vis and selectable(ctx, n):
+            by_screen.setdefault(screen_of(n), []).append((n, vis))
+    for sid, items in by_screen.items():
+        if len(items) < 2:
+            continue
+        rects = [v for _, v in items]
+        index = {}
+        for i, (n, _) in enumerate(items):
+            index.setdefault(n["id"], i)
+        first = index.get(start) if start in ctx.nodes and screen_of(ctx.nodes[start]) == sid else None
+        if first is None:
+            first = min(range(len(items)), key=lambda i: (rects[i][1], rects[i][0]))
+        seen, todo = {first}, [first]
+        while todo:
+            i = todo.pop()
+            n = items[i][0]
+            for d in DIRS:
+                fixed = n.get("properties", {}).get(f"NextSelection{d}")
+                if isinstance(fixed, dict) and fixed.get("$type") == "Ref":
+                    j = index.get(fixed.get("node"))
+                else:
+                    j = predict_next(rects, rects[i], d)
+                if j is not None and j not in seen:
+                    seen.add(j)
+                    todo.append(j)
+        lost = sorted({items[i][0]["id"] for i in range(len(items)) if i not in seen} - {items[i][0]["id"] for i in seen})
+        if lost:
+            ctx.warn("W24", f"{sid}: mit dem Steuerkreuz von {items[first][0]['id']} aus nicht erreichbar: {', '.join(lost[:6])}"
+                            f"{' ...' if len(lost) > 6 else ''}. NextSelectionUp/Down/Left/Right als Ref setzen (Vorhersage der Roblox-Auswahl ist eine Naeherung)")
+    # W26/W27: Fernseher
+    W, H = TV_VIEWPORT["size"]
+    safe = (W * TV_SAFE, H * TV_SAFE, W * (1 - 2 * TV_SAFE), H * (1 - 2 * TV_SAFE))
+    small_text, edge = set(), set()
+    for n, r, clip in tv:
+        vis = intersect(r, clip) if clip else None
+        if not vis:
+            continue
+        st = styled(ctx, n, rule_list, theme)
+        if n["className"] in ("TextLabel", "TextButton", "TextBox") and st.get("TextScaled") is not True and st.get("Text") not in (None, ""):
+            size = st.get("TextSize", 14)
+            if isinstance(size, (int, float)) and size < TV_TEXT_MIN:
+                small_text.add((n["id"], size))
+        if (is_interactive(ctx, n) or n["className"] in ("TextLabel", "TextButton", "TextBox")) and intersect(vis, safe) != vis:
+            edge.add(n["id"])
+    if small_text:
+        items = sorted(small_text)
+        ctx.warn("W26", "Fernseher (1920x1080 aus 2-3 m): Textgroesse unter " + str(TV_TEXT_MIN) + " px bei "
+                 + ", ".join(f"{i} ({s:g})" for i, s in items[:6]) + (" ..." if len(items) > 6 else ""))
+    if edge:
+        items = sorted(edge)
+        ctx.warn("W27", "Fernseher: im Rand, den manche Fernseher abschneiden (5 % je Seite): " + ", ".join(items[:6])
+                 + (" ..." if len(items) > 6 else ""))
+    # W25: Touch-Ziele unter 44 px (Profil phone)
+    small = {}
+    for n, r, clip in layout(TOUCH_VIEWPORT):
+        if not is_interactive(ctx, n) or n["className"] not in ("TextButton", "ImageButton", "TextBox") and not ctx.is_a(n["className"], "GuiButton"):
+            continue
+        vis = intersect(r, clip) if clip else None
+        if vis and min(r[2], r[3]) < TOUCH_MIN:
+            small.setdefault(n["id"], (r[2], r[3]))
+    if small:
+        ctx.warn("W25", f"Touch-Ziel kleiner als {TOUCH_MIN} px auf phone (844x390): "
+                 + ", ".join(f"{i} ({w:.0f}x{h:.0f})" for i, (w, h) in sorted(small.items())[:6]) + (" ..." if len(small) > 6 else ""))
 
 
 def juice_checks(ctx):

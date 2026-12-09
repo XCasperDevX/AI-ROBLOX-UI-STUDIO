@@ -37,7 +37,9 @@ DEVICES = {
     "phone": {"w": 844, "h": 390, "input": "Touch"},
     "phone-small": {"w": 736, "h": 414, "input": "Touch"},
     "iphone16pro": {"w": 874, "h": 402, "input": "Touch"},
+    "tv": {"w": 1920, "h": 1080, "input": "Gamepad"},  # Stufe 12: Fernseher, Gamepad, aus 2-3 m
 }
+VISIONS = ("protanopia", "deuteranopia", "tritanopia")
 
 SKIP_DIRS = {".git", "node_modules", "out", "fixtures", "snapshots", ".venv", "__pycache__", ".rui-live", "v1"}
 
@@ -271,8 +273,13 @@ def _node():
     return exe
 
 
-def render(path, devices=None, theme=None, play=False, zones=False, press=None, out_dir=None):
-    """PNG pro Geraet. devices: Namen aus DEVICES oder 'WxH' (Zusatz '-touch' fuer Touch)."""
+def render(path, devices=None, theme=None, play=False, zones=False, press=None, out_dir=None,
+           pseudo=False, text_scale=None, vision=None):
+    """PNG pro Geraet. devices: Namen aus DEVICES oder 'WxH' (Zusatz '-touch' fuer Touch, '-gamepad' fuer Gamepad).
+    Stufe 12: pseudo = Texte 40 % laenger, text_scale = Schrift groesser (z. B. 1.3), vision = Farbsehschwaeche-Filter.
+    Abgeschnittene Texte stehen dann im log."""
+    if vision and vision not in VISIONS:
+        raise RuiError(f"vision: {vision} unbekannt. Bekannt: {', '.join(VISIONS)}")
     p = resolve(path)
     doc = _load_json(p)
     if doc.get("imports") or doc.get("effects"):
@@ -285,7 +292,8 @@ def render(path, devices=None, theme=None, play=False, zones=False, press=None, 
             json.dump(doc, f, ensure_ascii=False)
         try:
             res = render(merged_path, devices, theme, play, zones, press,
-                         out_dir or os.path.join(OUT_DIR, "render", slug(doc.get("meta", {}).get("name") or os.path.basename(p)[:-5])))
+                         out_dir or os.path.join(OUT_DIR, "render", slug(doc.get("meta", {}).get("name") or os.path.basename(p)[:-5])),
+                         pseudo, text_scale, vision)
         finally:
             os.unlink(merged_path)
         return res
@@ -299,14 +307,16 @@ def render(path, devices=None, theme=None, play=False, zones=False, press=None, 
         if d in DEVICES:
             s = dict(DEVICES[d])
         else:
-            m = re.fullmatch(r"(\d+)x(\d+)(-touch)?", d)
+            m = re.fullmatch(r"(\d+)x(\d+)(-touch|-gamepad)?", d)
             if not m:
-                raise RuiError(f"Unbekanntes Geraet '{d}'. Bekannt: {', '.join(DEVICES)} oder z. B. 1366x768, 800x360-touch")
+                raise RuiError(f"Unbekanntes Geraet '{d}'. Bekannt: {', '.join(DEVICES)} oder z. B. 1366x768, 800x360-touch, 1280x720-gamepad")
             s = {"w": int(m.group(1)), "h": int(m.group(2))}
             if m.group(3):
-                s["input"] = "Touch"
-        s.update({"device": d, "theme": theme, "play": play, "zones": zones, "press": press})
-        s["out"] = os.path.join(out, f"{d}{'-' + theme if theme else ''}.png")
+                s["input"] = "Touch" if m.group(3) == "-touch" else "Gamepad"
+        s.update({"device": d, "theme": theme, "play": play, "zones": zones, "press": press,
+                  "pseudo": bool(pseudo), "textScale": float(text_scale) if text_scale else None, "vision": vision})
+        extra = (("-pseudo" if pseudo else "") + (f"-text{float(text_scale):g}" if text_scale else "") + (f"-{vision}" if vision else ""))
+        s["out"] = os.path.join(out, f"{d}{'-' + theme if theme else ''}{extra}.png")
         shots.append(s)
     with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
         json.dump(shots, f)

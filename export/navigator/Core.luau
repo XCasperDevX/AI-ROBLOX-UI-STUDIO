@@ -43,6 +43,15 @@ function Core.new(flow: Flow)
 	local blocker: ScreenGui? = nil
 	local backBound = false
 	local listeners: { (event: string, name: string) -> () } = {}
+	local previousSelection: { [string]: GuiObject? } = {}
+	local restoreSelection: (name: string) -> ()
+
+	local function usingGamepad(): boolean
+		local ok, last = pcall(function()
+			return game:GetService("UserInputService"):GetLastInputType()
+		end)
+		return ok and last ~= nil and string.sub(last.Name, 1, 7) == "Gamepad"
+	end
 
 	local function emit(event: string, name: string)
 		for _, fn in listeners do
@@ -180,6 +189,9 @@ function Core.new(flow: Flow)
 		if not m then
 			return
 		end
+		if previousSelection[name] ~= nil or flow.uis[name].kind == "page" or flow.uis[name].kind == "modal" then
+			restoreSelection(name)
+		end
 		local spec = flow.uis[name]
 		if spec.keep then
 			setVisible(name, false)
@@ -206,19 +218,36 @@ function Core.new(flow: Flow)
 			mount(name, extra)
 		end
 		local spec = flow.uis[name]
-		if spec.initialSelection then
+		if spec.kind == "page" or spec.kind == "modal" then
+			-- Stufe 12: Startauswahl fuer Gamepad (gamepad.start im Dokument = Tag RUI_SelectStart,
+			-- oder initialSelection aus ui.flow.json); vorige Auswahl merken
+			previousSelection[name] = services.GuiService.SelectedObject
 			task.defer(function()
 				local m2 = mounted[name]
-				if not m2 then
+				if not m2 or not usingGamepad() then
 					return
 				end
 				for _, d in m2.folder:GetDescendants() do
-					if d:IsA("GuiObject") and (d:GetAttribute("rui_id") == spec.initialSelection or d.Name == spec.initialSelection) then
+					if d:IsA("GuiObject") and (if spec.initialSelection
+						then d:GetAttribute("rui_id") == spec.initialSelection or d.Name == spec.initialSelection
+						else d:HasTag("RUI_SelectStart")) then
 						services.GuiService.SelectedObject = d
 						break
 					end
 				end
 			end)
+		end
+	end
+
+	-- Stufe 12: beim Schliessen die vorige Auswahl wiederherstellen (falls es sie noch gibt)
+	restoreSelection = function(name: string)
+		local prev = previousSelection[name]
+		previousSelection[name] = nil
+		local current = services.GuiService.SelectedObject
+		local m = mounted[name]
+		local inside = current == nil or (m ~= nil and current:IsDescendantOf(m.folder)) or current.Parent == nil
+		if inside then
+			services.GuiService.SelectedObject = if prev and prev.Parent then prev else nil
 		end
 	end
 

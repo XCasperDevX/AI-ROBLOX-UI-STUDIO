@@ -229,6 +229,13 @@ class Exporter:
         self.repeat_ids = set()
         for s in self.screens:
             self._mark_repeats(s, False)
+        # Ausbaustufe 12: Gamepad-Startauswahl als Tag, der Navigator waehlt es beim Oeffnen aus
+        start = (doc.get("gamepad") or {}).get("start")
+        if start in self.nodes and "RUI_SelectStart" not in (self.nodes[start].get("tags") or []):
+            self.nodes[start]["tags"] = [*(self.nodes[start].get("tags") or []), "RUI_SelectStart"]
+        # Ausbaustufe 12: Tasten-Hinweise ($keyHint) brauchen das zuletzt benutzte Eingabegeraet
+        self.uses_input = '"$keyHint"' in json.dumps(self.screens)
+        self.input_kind = self.alloc("inputKind") if self.uses_input else None
         # Ausbaustufe 11: hochzaehlende Zahlen ({"$state": "coins", "countUp": 0.6}) -> ein Hook pro Variable und Dauer
         self.count_up = {}
         for nid in sorted(self.nodes):
@@ -435,9 +442,24 @@ class Exporter:
                 self.state_deps(x, out)
         return out
 
+    def key_hint(self, v, pinfo, where):
+        t = (pinfo or {}).get("type")
+        mode = "image" if t in ("Content", "ContentId") else "visible" if t == "bool" else "text" if t == "string" else None
+        if mode is None:
+            raise ExportError(f"{where}: $keyHint nur auf Text, Bild oder Visible (V17)")
+        h = v["$keyHint"]
+        items = ", ".join(f"{k} = {lstr(h[k])}" for k in sorted(h))
+        expr = f"Runtime.keyHint({self.input_expr()}, {{ {items} }}, {lstr(mode)})"
+        return f"Runtime.content({expr})" if mode == "image" else expr
+
+    def input_expr(self):
+        return self.input_kind
+
     def node_value(self, v, pinfo, scope, where):
         if isinstance(v, dict) and "$expr" in v:  # intern: fertiger Luau-Ausdruck
             return v["$expr"]
+        if isinstance(v, dict) and "$keyHint" in v:
+            return self.key_hint(v, pinfo, where)
         if isinstance(v, dict) and "$input" in v:
             if v["$input"] not in getattr(self, "input_local", {}):
                 raise ExportError(f"{where}: $input '{v['$input']}' ausserhalb einer Komponente")
@@ -849,6 +871,10 @@ class Exporter:
             c.line("-- Externer State (vom Spiel uebergeben, sonst Default)")
             for n in ext:
                 c.line(f"local {self.var_local[n]}: {self.var_type(n)} = if props.{n} ~= nil then props.{n} else {self.var_default(n)}")
+        if self.uses_input:
+            c.line()
+            c.line("-- Zuletzt benutztes Eingabegeraet (keyboard, gamepad, touch) fuer Tasten-Hinweise")
+            c.line(f"local {self.input_kind} = Runtime.useInputKind(React)")
         if self.count_up:
             c.line()
             c.line("-- Hochzaehlende Zahlen: laufen vom alten zum neuen Wert (reduzierte Bewegung: sofort)")
@@ -1174,7 +1200,7 @@ class Exporter:
         text = re.sub(r'"(?:[^"\\]|\\.)*"', '""', "\n".join(body.lines))
         tokens = set(re.findall(r"[A-Za-z_][A-Za-z0-9_]*", text))
         outer = {v[0] for k, v in scope.items() if k != "$suffix" and isinstance(v, tuple)}
-        app_names = set(self.var_local.values()) | set(self.var_setter.values()) | outer | {"playAnimation"} | set(self.count_up.values())
+        app_names = set(self.var_local.values()) | set(self.var_setter.values()) | outer | {"playAnimation"} | set(self.count_up.values()) | ({self.input_kind} if self.input_kind else set())
         caps = sorted((tokens & app_names) - {item_var, idx_var})
         prop_fields = sorted(set(re.findall(r"\bprops\.([A-Za-z_][A-Za-z0-9_]*)", text)))
         comp = self.alloc("Row" + pascal(node["name"]))

@@ -153,6 +153,22 @@
     "safeAreas": {
       "$ref": "#/$defs/SafeAreas"
     },
+    "gamepad": {
+      "description": "Ausbaustufe 12: Bedienung mit Gamepad und Fernbedienung. start = Element, das beim Oeffnen ausgewaehlt ist (der Navigator setzt GuiService.SelectedObject und stellt beim Schliessen die vorige Auswahl wieder her).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "description": "id eines bedienbaren Elements (TextButton, ImageButton, TextBox), nicht in einer Liste",
+          "$ref": "#/$defs/Id"
+        },
+        "restoreSelection": {
+          "description": "vorige Auswahl beim Schliessen wiederherstellen",
+          "type": "boolean",
+          "default": true
+        }
+      }
+    },
     "services": {
       "description": "Properties von Roblox-Services, die die UI setzt, z. B. GuiService.TouchControlsEnabled an einen State gebunden. Export: Script bzw. useEffect setzt den Wert bei State-Aenderung und stellt ihn beim Schliessen zurueck.",
       "type": "object",
@@ -1772,6 +1788,9 @@
         },
         {
           "$ref": "#/$defs/StateRef"
+        },
+        {
+          "$ref": "#/$defs/KeyHint"
         }
       ]
     },
@@ -2068,6 +2087,33 @@
             "instant",
             "keep"
           ]
+        }
+      }
+    },
+    "KeyHint": {
+      "description": "Ausbaustufe 12: Tasten-Hinweis passend zum zuletzt benutzten Eingabegeraet. Auf Content-Properties (Image) das Roblox-Symbol des Gamepad-Knopfs, auf Text die Taste der Tastatur, auf Visible true, wenn es fuer das aktuelle Geraet einen Hinweis gibt (Touch: nie).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "$keyHint"
+      ],
+      "properties": {
+        "$keyHint": {
+          "type": "object",
+          "additionalProperties": false,
+          "minProperties": 1,
+          "properties": {
+            "gamepad": {
+              "description": "Enum.KeyCode-Name eines Gamepad-Knopfs, z. B. ButtonA, ButtonX, ButtonR1, DPadUp",
+              "type": "string",
+              "pattern": "^(Button[A-Z][A-Za-z0-9]*|DPad[A-Za-z]+|Thumbstick[12])$"
+            },
+            "keyboard": {
+              "description": "Enum.KeyCode-Name der Taste, z. B. E, Q, Return, Tab, LeftShift",
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9]*$"
+            }
+          }
         }
       }
     }

@@ -42,6 +42,9 @@ Du baust **native Roblox-UIs**, keine Webseiten. Du schreibst dafür ein **Roblo
 - **Icons**: zuerst die offenen Sets (Lucide, Bootstrap, Phosphor, Material Symbols, Lizenzen in `CREDITS.md`):
   `python ai/rui.py icons search <wort>`, dann `icons png <set>/<stil>/<name> --size 256 --color #RRGGBB`.
   Ein Set pro UI, nicht mischen. Nie Icons aus Flaticon/Freepik oder Community-Packs ins Repo.
+- **Gamepad und Fernseher** (Ausbaustufe 12): `gamepad.start` auf die Hauptaktion setzen, Tasten-Hinweise mit
+  `$keyHint`, W24 bis W27 beachten. Vor dem Fertigmelden einmal `tv` und `--pseudo` rendern, abgeschnittene Texte
+  beheben. Prüfliste: `docs/barrierefreiheit.md`.
 - **Spielgefühl** (Ausbaustufe 11): statt eigener Animationen `effects[]` nutzen (`press` auf Hauptknöpfen,
   `pop` beim Öffnen, `shine` auf Kaufen-Knopf, `shake` bei Fehlern), Zahlen mit `countUp`, Töne mit `playSound`
   (Ton-Satz `sounds` der Design-Datei). Animationen vor weiteren Actions kürzer als 400 ms halten (W23).

@@ -61,7 +61,7 @@ export function Preview({ doc, device, theme, play, zones, selected, hovered, fl
         host.style.display = "";
         const res = R.render(structuredClone(doc), host, {
           width: device.w, height: device.h, useFontMetrics: true, theme,
-          preferredInput: device.touch ? "Touch" : "KeyboardAndMouse", touch: device.touch,
+          preferredInput: device.touch ? "Touch" : device.gamepad ? "Gamepad" : "KeyboardAndMouse", touch: device.touch,
           play, zones, notch: 0, assetBase: "/rui/asset?file=",
         });
         setError(null);
