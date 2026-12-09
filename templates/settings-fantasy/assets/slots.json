@@ -9,7 +9,7 @@
    26
   ],
   "protected": false,
-  "method": "icon-library:cross",
+  "method": "chatgpt",
   "palette": [
    "#FAFAFA",
    "#868584",
@@ -29,7 +29,7 @@
    30
   ],
   "protected": false,
-  "method": "icon-library:dchev-right",
+  "method": "chatgpt",
   "palette": [
    "#FBFBFB",
    "#6E6E6D",
@@ -49,7 +49,7 @@
    26
   ],
   "protected": false,
-  "method": "icon-library:arrow-left",
+  "method": "chatgpt",
   "palette": [
    "#FEFEFE",
    "#555554",
@@ -169,7 +169,7 @@
    22
   ],
   "protected": false,
-  "method": "icon-library:speaker",
+  "method": "chatgpt",
   "palette": [
    "#100E0B",
    "#B6965D",
@@ -189,7 +189,7 @@
    22
   ],
   "protected": false,
-  "method": "icon-library:chev-left",
+  "method": "chatgpt",
   "palette": [
    "#BEBFBD",
    "#464644",
@@ -209,7 +209,7 @@
    22
   ],
   "protected": false,
-  "method": "icon-library:chev-right",
+  "method": "chatgpt",
   "palette": [
    "#C3C3C3",
    "#707070",
@@ -229,7 +229,7 @@
    22
   ],
   "protected": false,
-  "method": "icon-library:chev-left",
+  "method": "chatgpt",
   "palette": [
    "#BDBDBC",
    "#4B4B4B",
@@ -249,7 +249,7 @@
    22
   ],
   "protected": false,
-  "method": "icon-library:chev-right",
+  "method": "chatgpt",
   "palette": [
    "#494A49",
    "#A5A5A4",
@@ -269,7 +269,7 @@
    22
   ],
   "protected": false,
-  "method": "icon-library:chev-left",
+  "method": "chatgpt",
   "palette": [
    "#A2A3A1",
    "#70706E",
@@ -289,7 +289,7 @@
    22
   ],
   "protected": false,
-  "method": "icon-library:chev-right",
+  "method": "chatgpt",
   "palette": [
    "#A7A8A5",
    "#727270",
@@ -309,7 +309,7 @@
    14
   ],
   "protected": false,
-  "method": "icon-library:tri-down",
+  "method": "chatgpt",
   "palette": [
    "#F4F4F4",
    "#686868",
@@ -329,7 +329,7 @@
    22
   ],
   "protected": false,
-  "method": "icon-library:chev-left",
+  "method": "chatgpt",
   "palette": [
    "#969694",
    "#5B5B59",
@@ -349,7 +349,7 @@
    22
   ],
   "protected": false,
-  "method": "icon-library:monitor",
+  "method": "chatgpt",
   "palette": [
    "#F7B162",
    "#896545",
@@ -369,7 +369,7 @@
    22
   ],
   "protected": false,
-  "method": "icon-library:chev-left",
+  "method": "chatgpt",
   "palette": [
    "#575755",
    "#C3C4C1",
@@ -389,7 +389,7 @@
    22
   ],
   "protected": false,
-  "method": "icon-library:chev-right",
+  "method": "chatgpt",
   "palette": [
    "#AAAAAA",
    "#767676",
@@ -409,7 +409,7 @@
    22
   ],
   "protected": false,
-  "method": "icon-library:chev-left",
+  "method": "chatgpt",
   "palette": [
    "#090909",
    "#5A5A5A",
@@ -429,7 +429,7 @@
    22
   ],
   "protected": false,
-  "method": "icon-library:chev-right",
+  "method": "chatgpt",
   "palette": [
    "#C2C2C2",
    "#515151",
@@ -449,7 +449,7 @@
    22
   ],
   "protected": false,
-  "method": "icon-library:chev-left",
+  "method": "chatgpt",
   "palette": [
    "#7A7B79",
    "#C5C6C4",
@@ -469,7 +469,7 @@
    22
   ],
   "protected": false,
-  "method": "icon-library:chev-right",
+  "method": "chatgpt",
   "palette": [
    "#787877",
    "#3D3D3C",
@@ -489,7 +489,7 @@
    14
   ],
   "protected": false,
-  "method": "icon-library:tri-down",
+  "method": "chatgpt",
   "palette": [
    "#FBFBFB",
    "#DBDBDB",
@@ -509,7 +509,7 @@
    22
   ],
   "protected": false,
-  "method": "icon-library:chev-left",
+  "method": "chatgpt",
   "palette": [
    "#A7A7A5",
    "#C8C8C6",
@@ -529,7 +529,7 @@
    20
   ],
   "protected": false,
-  "method": "icon-library:diamond-up",
+  "method": "chatgpt",
   "palette": [
    "#606060",
    "#747474",
@@ -549,7 +549,7 @@
    20
   ],
   "protected": false,
-  "method": "icon-library:diamond-down",
+  "method": "chatgpt",
   "palette": [
    "#626262",
    "#787878",
@@ -569,7 +569,7 @@
    18
   ],
   "protected": false,
-  "method": "icon-library:return",
+  "method": "chatgpt",
   "palette": [
    "#302C25",
    "#EFEDE7",
@@ -589,7 +589,7 @@
    18
   ],
   "protected": false,
-  "method": "icon-library:refresh",
+  "method": "chatgpt",
   "palette": [
    "#3C372F",
    "#F3EFE9",

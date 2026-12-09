@@ -332,7 +332,7 @@
    "name": "audio-icon",
    "source": {
     "file": "assets/audio-icon.png",
-    "generatedBy": "ref2ui/icon-library:speaker",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "goldener Lautsprecher mit Schallwellen"
    }
   },
@@ -342,7 +342,7 @@
    "name": "audio-row1-prev",
    "source": {
     "file": "assets/audio-row1-prev.png",
-    "generatedBy": "ref2ui/icon-library:chev-left",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
    }
   },
@@ -352,7 +352,7 @@
    "name": "audio-row1-next",
    "source": {
     "file": "assets/audio-row1-next.png",
-    "generatedBy": "ref2ui/icon-library:chev-right",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
    }
   },
@@ -362,7 +362,7 @@
    "name": "audio-row2-prev",
    "source": {
     "file": "assets/audio-row2-prev.png",
-    "generatedBy": "ref2ui/icon-library:chev-left",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
    }
   },
@@ -372,7 +372,7 @@
    "name": "audio-row2-next",
    "source": {
     "file": "assets/audio-row2-next.png",
-    "generatedBy": "ref2ui/icon-library:chev-right",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
    }
   },
@@ -382,7 +382,7 @@
    "name": "audio-row3-prev",
    "source": {
     "file": "assets/audio-row3-prev.png",
-    "generatedBy": "ref2ui/icon-library:chev-left",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
    }
   },
@@ -392,7 +392,7 @@
    "name": "audio-row3-next",
    "source": {
     "file": "assets/audio-row3-next.png",
-    "generatedBy": "ref2ui/icon-library:chev-right",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
    }
   },
@@ -402,7 +402,7 @@
    "name": "audio-row4-dropdown-arrow",
    "source": {
     "file": "assets/audio-row4-dropdown-arrow.png",
-    "generatedBy": "ref2ui/icon-library:tri-down",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "weisses gefülltes Dreieck nach unten"
    }
   },
@@ -412,7 +412,7 @@
    "name": "audio-row5-prev",
    "source": {
     "file": "assets/audio-row5-prev.png",
-    "generatedBy": "ref2ui/icon-library:chev-left",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
    }
   },
@@ -422,7 +422,7 @@
    "name": "graphics-icon",
    "source": {
     "file": "assets/graphics-icon.png",
-    "generatedBy": "ref2ui/icon-library:monitor",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "goldener Monitor mit Smartphone davor"
    }
   },
@@ -432,7 +432,7 @@
    "name": "graphics-row1-prev",
    "source": {
     "file": "assets/graphics-row1-prev.png",
-    "generatedBy": "ref2ui/icon-library:chev-left",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
    }
   },
@@ -442,7 +442,7 @@
    "name": "graphics-row1-next",
    "source": {
     "file": "assets/graphics-row1-next.png",
-    "generatedBy": "ref2ui/icon-library:chev-right",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
    }
   },
@@ -452,7 +452,7 @@
    "name": "graphics-row2-prev",
    "source": {
     "file": "assets/graphics-row2-prev.png",
-    "generatedBy": "ref2ui/icon-library:chev-left",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
    }
   },
@@ -462,7 +462,7 @@
    "name": "graphics-row2-next",
    "source": {
     "file": "assets/graphics-row2-next.png",
-    "generatedBy": "ref2ui/icon-library:chev-right",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
    }
   },
@@ -472,7 +472,7 @@
    "name": "graphics-row3-prev",
    "source": {
     "file": "assets/graphics-row3-prev.png",
-    "generatedBy": "ref2ui/icon-library:chev-left",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
    }
   },
@@ -482,7 +482,7 @@
    "name": "graphics-row3-next",
    "source": {
     "file": "assets/graphics-row3-next.png",
-    "generatedBy": "ref2ui/icon-library:chev-right",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "schmaler heller Winkelpfeil nach rechts, cremeweiss"
    }
   },
@@ -492,7 +492,7 @@
    "name": "graphics-row4-dropdown-arrow",
    "source": {
     "file": "assets/graphics-row4-dropdown-arrow.png",
-    "generatedBy": "ref2ui/icon-library:tri-down",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "weisses gefülltes Dreieck nach unten"
    }
   },
@@ -502,7 +502,7 @@
    "name": "graphics-row5-prev",
    "source": {
     "file": "assets/graphics-row5-prev.png",
-    "generatedBy": "ref2ui/icon-library:chev-left",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "schmaler heller Winkelpfeil nach links, cremeweiss"
    }
   },
@@ -512,7 +512,7 @@
    "name": "scroll-up",
    "source": {
     "file": "assets/scroll-up.png",
-    "generatedBy": "ref2ui/icon-library:diamond-up",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "kleiner grauer Rautenpfeil nach oben"
    }
   },
@@ -522,7 +522,7 @@
    "name": "scroll-down",
    "source": {
     "file": "assets/scroll-down.png",
-    "generatedBy": "ref2ui/icon-library:diamond-down",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "kleiner grauer Rautenpfeil nach unten"
    }
   },
@@ -532,7 +532,7 @@
    "name": "footer-back-icon",
    "source": {
     "file": "assets/footer-back-icon.png",
-    "generatedBy": "ref2ui/icon-library:return",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "heller Rückkehr-Pfeil, Haken nach links"
    }
   },
@@ -542,7 +542,7 @@
    "name": "footer-reset-icon",
    "source": {
     "file": "assets/footer-reset-icon.png",
-    "generatedBy": "ref2ui/icon-library:refresh",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "heller Kreispfeil (Zurücksetzen)"
    }
   },
@@ -552,7 +552,7 @@
    "name": "btn-close-icon",
    "source": {
     "file": "assets/btn-close-icon.png",
-    "generatedBy": "ref2ui/icon-library:cross",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "weisses X, dünne Striche"
    }
   },
@@ -562,7 +562,7 @@
    "name": "btn-next-icon",
    "source": {
     "file": "assets/btn-next-icon.png",
-    "generatedBy": "ref2ui/icon-library:dchev-right",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "weisser Doppel-Winkelpfeil nach rechts"
    }
   },
@@ -572,7 +572,7 @@
    "name": "btn-back-icon",
    "source": {
     "file": "assets/btn-back-icon.png",
-    "generatedBy": "ref2ui/icon-library:arrow-left",
+    "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "weisser Pfeil nach links"
    }
   }
