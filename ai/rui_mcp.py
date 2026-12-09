@@ -48,8 +48,11 @@ TOOLS = [
                                          "{op:'json',pointer,value}. Bei einem Fehler wird nichts gespeichert.",
      "inputSchema": {"type": "object", "properties": {"path": S, "ops": {"type": "array", "items": {"type": "object"}}},
                      "required": ["path", "ops"]}},
-    {"name": "rui_validate", "description": "Dokument gegen Schema, Roblox API Registry und Designregeln pruefen.",
-     "inputSchema": {"type": "object", "properties": {"path": S}, "required": ["path"]}},
+    {"name": "rui_validate", "description": "Dokument gegen Schema, Roblox API Registry und Designregeln pruefen. policy=true: zusaetzlich Regel-Hinweise P1-P7 "
+                                            "(Zufallskaeufe, Preis, Schliessen, Countdown, externe Verweise, Handel, Freitext; Elemente brauchen dafuer role).",
+     "inputSchema": {"type": "object", "properties": {"path": S, "policy": {"type": "boolean"},
+                                                      "into": {"type": "string", "description": "Spielprojekt (Abschaltungen aus rui.project.json policy.disable)"}},
+                     "required": ["path"]}},
     {"name": "rui_render", "description": "Vorschau-Bilder wie in Roblox (eigener, gegen Studio vermessener Renderer). "
                                           "devices: desktop, laptop, tablet, phone, phone-small, iphone16pro oder 'WxH[-touch]'. "
                                           "play=true zeigt Topbar/Insets, zones=true die CoreGui-Sperrzonen.",
@@ -65,6 +68,11 @@ TOOLS = [
                                                       "path": S, "into": S, "yes": {"type": "boolean"},
                                                       "only": {"type": "array", "items": S}},
                      "required": ["action"]}},
+    {"name": "rui_design", "description": "Design-Datei des Spiels (gemeinsame Tokens, Themes, Library-StyleSheets). action show: vor dem Bauen lesen und nur diese Tokens benutzen. "
+                                          "action gallery: jede Komponente in jeder Variante und jedem Theme als Bild. action extract: Tokens/Themes eines Dokuments in eine Design-Datei ziehen und durch imports ersetzen (Datei vorhanden: wird ergaenzt).",
+     "inputSchema": {"type": "object", "properties": {"action": {"type": "string", "enum": ["show", "extract", "gallery"]},
+                                                      "path": S, "design": S, "into": S, "out": S},
+                     "required": ["action", "path"]}},
     {"name": "rui_matrix", "description": "Vorschau-Matrix: Geraete x Themes x Sprachen (normal, pseudo = +40 % Text) x Datenlagen (leer, normal, extrem) auf einer Seite. Zum Pruefen vor dem Fertigmelden.",
      "inputSchema": {"type": "object", "properties": {"path": S, "devices": {"type": "array", "items": S}, "themes": {"type": "array", "items": S},
                                                       "locales": {"type": "array", "items": S}, "scenarios": {"type": "array", "items": S}},
@@ -206,7 +214,7 @@ class Session:
             core.live(self.thread(a), r["path"], focus=next((i for i in ids if i), None), note=f"{len(r['applied'])} Aenderung(en)")
             return r, []
         if name == "rui_validate":
-            return core.validate(a["path"]), []
+            return core.validate(a["path"], bool(a.get("policy")), a.get("into")), []
         if name == "rui_render":
             r = core.render(a["path"], a.get("devices"), a.get("theme"), bool(a.get("play")), bool(a.get("zones")), a.get("press"))
             imgs = [{"type": "image", "data": core.image_b64(i["out"]), "mimeType": "image/png"} for i in r["images"]]
@@ -223,6 +231,16 @@ class Session:
             if act == "moderation":
                 return rui_assets.refresh_moderation(a["into"]), []
             raise core.RuiError("action: status, generate, upload, moderation")
+        if name == "rui_design":
+            import rui_design
+            if a["action"] == "show":
+                return rui_design.show(a["path"]), []
+            if a["action"] == "extract":
+                return rui_design.extract(a["path"], a.get("design"), a.get("into"), a.get("out")), []
+            if a["action"] == "gallery":
+                r = rui_design.gallery(a["path"])
+                return r, [{"type": "image", "data": core.image_b64(r["sheet"]), "mimeType": "image/png"}]
+            raise core.RuiError("action: show, extract, gallery")
         if name == "rui_matrix":
             import rui_visual
             r = rui_visual.matrix(a["path"], a.get("devices"), a.get("themes"), a.get("locales"), a.get("scenarios"))

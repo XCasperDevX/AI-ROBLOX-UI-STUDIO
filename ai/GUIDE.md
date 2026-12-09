@@ -8,6 +8,7 @@ Du baust **native Roblox-UIs**, keine Webseiten. Du schreibst dafür ein **Roblo
 |---|---|---|
 | 1. Diese Anleitung lesen | `rui_guide` | `python ai/rui.py guide` |
 | 2. Vorhandenes ansehen | `rui_documents`, `rui_read` | `python ai/rui.py docs` |
+| 2b. Hat das Spiel eine Design-Datei (`design/*.design.json`, `imports` in anderen Dokumenten)? Dann zuerst lesen und **nur deren Tokens und Themes** benutzen; neues Dokument mit `"imports": [...]` anlegen. Gibt es dort `components` (Knopf, Währungsanzeige, Item-Karte …), **diese benutzen** statt den Teilbaum neu zu bauen: Knoten mit `"component": {"name": "PrimaryButton", "variant": "danger", "props": {...}}`. Neue Tokens oder eine neue Komponente nur als eigener, benannter Schritt in der Design-Datei, danach `rui_design gallery` ansehen | `rui_design` `show` | `python ai/rui.py design show <dok\|design>` |
 | 3. Anlegen (oder bestehendes Dokument nehmen) | `rui_new` (Vorlage `blank` oder Pfad eines Beispiels) | `python ai/rui.py new <Name>` |
 | 4. Live melden, damit die Person zusieht | `rui_live` (macht `rui_new/write/patch` automatisch) | `python ai/rui.py live <dok> --thread "<deine KI>: <Aufgabe>" --note "..."` |
 | 5. Bauen: kleine Änderungen per id, grosse als ganzes Dokument | `rui_patch` / `rui_write` | `python ai/rui.py patch <dok> '<ops>'` oder Datei direkt bearbeiten |
@@ -17,6 +18,7 @@ Du baust **native Roblox-UIs**, keine Webseiten. Du schreibst dafür ein **Roblo
 | 8b. Vor dem Fertigmelden alle Lagen ansehen: leere und extreme Daten, Pseudo-Sprache (+40 % Text), alle Themes | `rui_matrix` | `python ai/rui.py matrix <dok>` (Seite unter `out/matrix/`) |
 | 8c. Bei Änderungen an einem bestehenden Dokument: was hat sich sichtbar geändert? | `rui_diff` | `python ai/rui.py diff <dok>` (gegen den letzten Git-Stand) |
 | 8d. Bilder: erzeugen (zeigt ohne `--yes` nur Plan und Kosten), zu Roblox hochladen, Moderation prüfen | `rui_assets` (`status`, `generate`, `upload`, `moderation`) | `python ai/rui.py assets status <dok> --into <projekt>`, `assets generate <dok>`, `assets upload <dok> --into <projekt>` |
+| 8e. Bei Kauf, Zufallskauf, Handel, Countdown, Schliessen oder Texteingabe: `role` setzen und die Regel-Hinweise P1–P7 beheben | `rui_validate` mit `policy: true` | `python ai/rui.py validate <dok> --policy` |
 | 9. Export nur, wenn die Person es will | `rui_export` | `python ai/rui.py export <dok> --format instances` |
 | 9b. In Roblox Studio prüfen (wenn das Studio-Plugin verbunden ist) | `rui_studio` `status`, dann `import`, `measure` | `python ai/rui.py studio status`, `studio import <dok>`, `studio measure` |
 | 10. Fertig melden | `rui_live` mit `done: true` | `python ai/rui.py live --thread "..." --done` |
@@ -95,3 +97,10 @@ Warnungen (W1–W10) auch beheben: Regel ohne Treffer, Textkontrast unter WCAG p
 ## Was du der Person am Ende sagst
 
 Kurz: was gebaut wurde, Pfad des Dokuments, ob es 0 Fehler hat, welche Beta-Features drin sind, und wie sie es nach Roblox bringt (`rui_export` → `instances` für Studio, `react-luau` für Code).
+
+## Komponenten aus der Design-Datei
+
+- Definition (nur in der Design-Datei, unter `components`): `inputs` (typisiert: string, number, boolean, Content, Color3, event), `variants` (zusätzliche Tags am Wurzelknoten, gestylt über Regeln in einem Library-StyleSheet), `root` (Teilbaum wie im Dokument, Werte als `{"$input": "label"}`, Events als `"Activated": [{"$input": "onActivated"}]`).
+- Verwendung im Dokument: `className` wie die Wurzel der Komponente, `name`, Position/Grösse unter `properties`, keine eigenen `children` oder `events`. Event-Eingaben bekommen eine Liste von Action-ids.
+- Validator (V13): unbekannte Komponente, unbekannte Variante, unbekannte oder falsch typisierte Eingaben, fehlende Pflicht-Eingaben sind Fehler.
+- Vorschau und Validator setzen die Komponente ein, der React-Export ruft sie aus `_Design` auf (eine Definition, dieselbe Instanzstruktur in jeder UI).

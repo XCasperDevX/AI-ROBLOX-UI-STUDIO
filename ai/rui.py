@@ -6,7 +6,7 @@ Gleiche Funktionen wie der MCP-Server. Ausgabe als JSON (ausser guide).
   python ai/rui.py guide                                   Arbeitsablauf und Designregeln
   python ai/rui.py docs                                    Dokumente und Vorlagen
   python ai/rui.py new <Name> [--template blank|<pfad>]    neues Dokument in documents/
-  python ai/rui.py validate <dok.json>                     pruefen (Exit-Code 1 bei Fehlern)
+  python ai/rui.py validate <dok.json> [--policy [--into <Spielprojekt>]]                     pruefen (Exit-Code 1 bei Fehlern)
   python ai/rui.py patch <dok.json> '<ops-json>'           gezielte Aenderungen (siehe guide)
   python ai/rui.py render <dok.json> [--devices desktop,phone] [--theme theme-light] [--play] [--zones] [--press id]
   python ai/rui.py assets status <dok.json> [--into <Spielprojekt>]       Bilder: Datei, Hash, Upload, Pruefstatus
@@ -14,6 +14,9 @@ Gleiche Funktionen wie der MCP-Server. Ausgabe als JSON (ausser guide).
   python ai/rui.py assets upload <dok.json> --into <Spielprojekt>         Open Cloud, Sperrdatei rui.assets.lock.json
   python ai/rui.py assets moderation --into <Spielprojekt>                Pruefstatus bei Roblox aktualisieren
   python ai/rui.py assets slice <bild.png>                                9-Slice-Vorschlag (sliceCenter)
+  python ai/rui.py design show <dok.json|spiel.design.json>                Tokens, Themes, StyleSheets der Design-Datei
+  python ai/rui.py design gallery <dok.json|spiel.design.json>             jede Komponente x Variante x Theme als Bild
+  python ai/rui.py design extract <dok.json> [--design <pfad.design.json>] [--into <Spielprojekt>] [--out <neu.json>]
   python ai/rui.py matrix <dok.json> [--devices desktop,tablet,phone] [--themes a,b] [--locales normal,pseudo] [--scenarios leer,normal,extrem]
   python ai/rui.py diff <alt.json> [<neu.json>] [--devices desktop,phone] [--theme id]   ohne <neu>: Vergleich mit Git-Stand HEAD
   python ai/rui.py lookup <Klasse|Enum> [--filter Text]    Roblox API Registry
@@ -36,7 +39,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import rui_core as core  # noqa: E402
 
-FLAGS = {"play", "zones", "done", "debug-ids", "fail-on-contract-change", "yes"}
+FLAGS = {"policy", "play", "zones", "done", "debug-ids", "fail-on-contract-change", "yes"}
 
 
 def parse(argv):
@@ -100,7 +103,7 @@ def main(argv):
             text = sys.stdin.read() if src == "-" else open(src, encoding="utf-8").read()
             r = core.write(pos[0], text)
         elif cmd == "validate":
-            r = core.validate(pos[0])
+            r = core.validate(pos[0], bool(opt.get("policy")), opt.get("into"))
         elif cmd == "patch":
             r = core.patch(pos[0], json.loads(pos[1] if len(pos) > 1 else sys.stdin.read()))
         elif cmd == "render":
@@ -125,6 +128,23 @@ def main(argv):
                 r = {"sliceCenter": rui_assets.suggest_slice(core.resolve(pos[1]))}
             else:
                 print(f"assets status|generate|upload|moderation|slice\n{__doc__}", file=sys.stderr)
+                return 2
+        elif cmd == "resolved":
+            # Dokument mit eingebundener Design-Datei und eingesetzten Komponenten (fuer Web-App und Werkzeuge)
+            p = os.path.realpath(pos[0])
+            doc, errs = core._design().resolve(core._load_json(p), p)
+            r = {"ok": not errs, "errors": errs, "document": doc}
+        elif cmd == "design":
+            import rui_design
+            sub = pos[0] if pos else ""
+            if sub == "show" and len(pos) > 1:
+                r = rui_design.show(pos[1])
+            elif sub == "gallery" and len(pos) > 1:
+                r = rui_design.gallery(pos[1])
+            elif sub == "extract" and len(pos) > 1:
+                r = rui_design.extract(pos[1], opt.get("design"), opt.get("into"), opt.get("out"), opt.get("name"))
+            else:
+                print(f"design show|gallery|extract <dok.json>\n{__doc__}", file=sys.stderr)
                 return 2
         elif cmd == "matrix":
             import rui_visual

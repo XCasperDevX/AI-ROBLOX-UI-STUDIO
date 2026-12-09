@@ -139,6 +139,16 @@ def pseudo_doc(doc):
 
 # ---------------------------------------------------------------- Rendern von Varianten
 
+def _resolved(doc, path):
+    """Design-Datei einbinden, bevor das Dokument als Temp-Datei (anderer Ordner) gerendert wird."""
+    if not doc or not doc.get("imports"):
+        return doc
+    merged, errs = core._design().resolve(doc, path)
+    if errs:
+        raise core.RuiError("Design-Datei laesst sich nicht einbinden:\n  " + "\n  ".join(errs))
+    return merged
+
+
 def _render_doc(doc, name, devices, theme, out_dir):
     """Rendert ein Dokument-Objekt (nicht Datei) ueber eine Temp-Datei im Repo (resolve verlangt das)."""
     tmp_dir = os.path.join(core.OUT_DIR, "tmp")
@@ -193,7 +203,7 @@ def _sheet(cells, cols, out_path, title, thumb_w=480):
 
 def matrix(path, devices=None, themes=None, locales=None, scenarios=None):
     p = core.resolve(path)
-    doc = core._load_json(p)
+    doc = _resolved(core._load_json(p), p)
     name = core.slug(doc.get("meta", {}).get("name") or os.path.basename(p)[:-5])
     devices = _split(devices) or DEFAULT_MATRIX_DEVICES
     themes = _split(themes) or _themes(doc)
@@ -346,13 +356,13 @@ def diff(old_path, new_path=None, devices=None, theme=None, out_dir=None):
     """Vergleicht zwei Fassungen eines Dokuments. Ohne new_path: old_path gegen den letzten Git-Stand (HEAD)."""
     if new_path is None:
         new_p = core.resolve(old_path)
-        new = core._load_json(new_p)
-        old = _git_head(new_p)
+        new = _resolved(core._load_json(new_p), new_p)
+        old = _resolved(_git_head(new_p), new_p)
         label = "HEAD"
     else:
-        old = core._load_json(core.resolve(old_path))
+        old = _resolved(core._load_json(core.resolve(old_path)), core.resolve(old_path))
         new_p = core.resolve(new_path)
-        new = core._load_json(new_p)
+        new = _resolved(core._load_json(new_p), new_p)
         label = core.rel(core.resolve(old_path))
     name = core.slug(new.get("meta", {}).get("name") or os.path.basename(new_p)[:-5])
     devices = _split(devices) or ["desktop", "phone"]

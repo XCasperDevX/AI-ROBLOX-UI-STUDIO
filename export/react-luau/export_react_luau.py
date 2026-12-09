@@ -176,6 +176,11 @@ class Exporter:
                 self.nodes[n["id"]] = n
                 self.parent[n["id"]] = p
         self.sheets = {s["id"]: s for s in doc.get("stylesheets", [])}
+        # Issue #13: aus der Design-Datei importierte StyleSheets baut das gemeinsame Modul _Design
+        self.design = (doc.get("extensions") or {}).get("rui.design")
+        self.imported = set(self.design["sheets"]) if self.design else set()
+        self.components = {}
+        self.uses_components = False
         self.assets = {a["id"]: a for a in doc.get("assets", [])}
         self.actions = {a["id"]: a for a in doc.get("actions", [])}
         self.animations = {a["id"]: a for a in doc.get("animations", [])}
@@ -398,6 +403,18 @@ class Exporter:
         return out
 
     def node_value(self, v, pinfo, scope, where):
+        if isinstance(v, dict) and "$expr" in v:  # intern: fertiger Luau-Ausdruck
+            return v["$expr"]
+        if isinstance(v, dict) and "$input" in v:
+            if v["$input"] not in getattr(self, "input_local", {}):
+                raise ExportError(f"{where}: $input '{v['$input']}' ausserhalb einer Komponente")
+            expr, itype = self.input_local[v["$input"]]
+            ptype = (pinfo or {}).get("type")
+            if ptype == "Content":
+                return f"Runtime.content({expr})"
+            if ptype == "string" and itype not in ("string", None):
+                return f"tostring({expr})"
+            return expr
         if isinstance(v, dict) and "$state" in v:
             expr = self.state_path(v["$state"], scope, where)
             if "map" in v:
@@ -434,6 +451,8 @@ class Exporter:
         c = Code()
         c.line("local Runtime = require(script.Parent.Runtime)")
         c.line("local Assets = require(script.Parent.Assets)")
+        if self.design:
+            c.line("local Design = require(script.Parent.Parent._Design)")
         c.line()
         c.line("local Styles = {}")
         c.line()
@@ -449,7 +468,10 @@ class Exporter:
         c.line("}")
         c.line()
         themes = self.doc.get("themes")
-        if themes:
+        if self.design and self.design.get("themes"):
+            c.line("Styles.themes = Design.themes")
+            c.line("Styles.defaultTheme = Design.defaultTheme")
+        elif themes:
             c.line("Styles.themes = { " + ", ".join(lstr(t) for t in themes["available"]) + " }")
             c.line(f"Styles.defaultTheme = {lstr(themes['default'])}")
         else:
@@ -462,8 +484,35 @@ class Exporter:
         c.line(f"folder.Name = {lstr(self.doc['meta']['name'] + '_Styles')}")
         c.line("local sheets: { [string]: StyleSheet } = {}")
         c.line("local activeDerives: { StyleDerive } = {}")
-        c.line("local activeTheme: string? = Styles.defaultTheme")
-        for s in self.doc.get("stylesheets", []):
+        if self.design:
+            c.line("-- Gemeinsame StyleSheets der Design-Datei: einmal gebaut im Modul _Design")
+            c.line("local design = Design.build(parent)")
+            for sid in self.design["sheets"]:
+                c.line(f"sheets[{lstr(sid)}] = design.sheets[{lstr(sid)}]")
+            c.line("local activeTheme: string? = Design.getTheme()")
+        else:
+            c.line("local activeTheme: string? = Styles.defaultTheme")
+        self.gen_sheet_blocks(c, [x for x in self.doc.get("stylesheets", []) if x["id"] not in self.imported])
+        themes = self.doc.get("themes")
+        derive_lines = self.derive_lines([x for x in self.doc.get("stylesheets", []) if x["id"] not in self.imported], themes)
+        if derive_lines:
+            c.line()
+            c.line("-- StyleDerive (Reihenfolge wie im Dokument)")
+            for ln in derive_lines:
+                c.line(ln)
+        c.line()
+        c.line("folder.Parent = parent")
+        self.gen_styles_handle(c)
+        c.line()
+        c.line("return Styles")
+        # Assets nur importieren, wenn benutzt (sonst Lint-Warnung)
+        text = c.text()
+        if "Assets[" not in text.split("\n", 2)[2]:
+            text = text.replace("local Assets = require(script.Parent.Assets)\n", "", 1)
+        return self.header("Styles.luau", "StyleSheets, Tokens und StyleRules als native Instances.") + "\n" + text
+
+    def gen_sheet_blocks(self, c, sheet_list):
+        for s in sheet_list:
             c.line()
             c.line(f"-- {s['name']} ({s['role']})")
             c.line("do")
@@ -478,36 +527,51 @@ class Exporter:
             c.line(f"sheets[{lstr(s['id'])}] = sheet")
             c.dedent()
             c.line("end")
-        derive_lines = []
-        for s in self.doc.get("stylesheets", []):
+    def derive_lines(self, sheet_list, themes):
+        out = []
+        shared_theme = bool(self.design and self.design.get("themes"))
+        for s in sheet_list:
             for i, d in enumerate(s.get("derives", []), 1):
                 prio = lnum(d["priority"]) if "priority" in d else "nil"
                 if d.get("activeTheme"):
                     if not themes:
                         raise ExportError(f"StyleSheet {s['id']}: activeTheme ohne themes")
-                    derive_lines.append(f"table.insert(activeDerives, Runtime.derive(sheets[{lstr(s['id'])}], \"ActiveTheme\", sheets[{lstr(themes['default'])}], {prio}))")
+                    target = "sheets[activeTheme :: string]" if shared_theme else f"sheets[{lstr(themes['default'])}]"
+                    out.append(f"table.insert(activeDerives, Runtime.derive(sheets[{lstr(s['id'])}], \"ActiveTheme\", {target}, {prio}))")
                 else:
-                    derive_lines.append(f"Runtime.derive(sheets[{lstr(s['id'])}], \"Derive{i}\", sheets[{lstr(d['stylesheet'])}], {prio})")
-        if derive_lines:
-            c.line()
-            c.line("-- StyleDerive (Reihenfolge wie im Dokument)")
-            for ln in derive_lines:
-                c.line(ln)
-        c.line()
-        c.line("folder.Parent = parent")
+                    out.append(f"Runtime.derive(sheets[{lstr(s['id'])}], \"Derive{i}\", sheets[{lstr(d['stylesheet'])}], {prio})")
+        return out
+
+    def gen_styles_handle(self, c):
+        shared_theme = bool(self.design and self.design.get("themes"))
+        if shared_theme:
+            c.line("-- Theme gilt fuer alle UIs des Spiels: Design.setTheme schaltet jede eingehaengte UI um")
+            c.line("local disconnect = Design.onTheme(function(themeId: string)")
+            c.indent()
+            c.line("activeTheme = themeId")
+            c.line("for _, derive in activeDerives do")
+            c.indent()
+            c.line("derive.StyleSheet = sheets[themeId]")
+            c.dedent()
+            c.line("end")
+            c.dedent()
+            c.line("end)")
         c.line()
         c.line("local handle = {} :: Handle")
         c.line("handle.folder = folder")
         c.line("handle.sheets = sheets")
         c.line("function handle.setTheme(themeId: string)")
         c.indent()
-        c.line("assert(table.find(Styles.themes, themeId), \"Unbekanntes Theme: \" .. themeId)")
-        c.line("activeTheme = themeId")
-        c.line("for _, derive in activeDerives do")
-        c.indent()
-        c.line("derive.StyleSheet = sheets[themeId]")
-        c.dedent()
-        c.line("end")
+        if shared_theme:
+            c.line("Design.setTheme(themeId)")
+        else:
+            c.line("assert(table.find(Styles.themes, themeId), \"Unbekanntes Theme: \" .. themeId)")
+            c.line("activeTheme = themeId")
+            c.line("for _, derive in activeDerives do")
+            c.indent()
+            c.line("derive.StyleSheet = sheets[themeId]")
+            c.dedent()
+            c.line("end")
         c.dedent()
         c.line("end")
         c.line("function handle.getTheme(): string?")
@@ -522,19 +586,14 @@ class Exporter:
         c.line("end")
         c.line("function handle.destroy()")
         c.indent()
+        if shared_theme:
+            c.line("disconnect()")
         c.line("folder:Destroy()")
         c.dedent()
         c.line("end")
         c.line("return handle")
         c.dedent()
         c.line("end")
-        c.line()
-        c.line("return Styles")
-        # Assets nur importieren, wenn benutzt (sonst Lint-Warnung)
-        text = c.text()
-        if "Assets[" not in text.split("\n", 2)[2]:
-            text = text.replace("local Assets = require(script.Parent.Assets)\n", "", 1)
-        return self.header("Styles.luau", "StyleSheets, Tokens und StyleRules als native Instances.") + "\n" + text
 
     def gen_rule(self, c, r, parent, where):
         has_kids = bool(r.get("rules"))
@@ -573,6 +632,13 @@ class Exporter:
 
     # ---------------------------------------------------------- App.luau
     def gen_app(self):
+        text = self._gen_app()
+        if self.uses_components:
+            text = text.replace("local Styles = require(script.Parent.Styles)\n",
+                                "local Styles = require(script.Parent.Styles)\nlocal Design = require(script.Parent.Parent._Design)\n", 1)
+        return text
+
+    def _gen_app(self):
         c = Code()
         c.line(f"local Packages = {self.packages}")
         c.line("local React = require(Packages.React)")
@@ -957,6 +1023,58 @@ class Exporter:
             lines_body.append(f"instance:SetAttribute(\"rui_id\", {rid})")
         return lines_body
 
+    INPUT_PINFO = {"string": {"type": "string"}, "number": {"type": "float"}, "boolean": {"type": "bool"},
+                   "Content": {"type": "Content"}, "Color3": {"type": "Color3"}}
+
+    def gen_component_call(self, c, node, scope, key, explicit_name, trailing, item, lead):
+        """Knoten mit component -> Aufruf der React-Komponente aus _Design (Issue #13, Stufe 2)."""
+        use = node["component"]
+        comp = (self.components or {}).get(use["name"])
+        where = node["id"]
+        if comp is None:
+            raise ExportError(f"{where}: Komponente {use['name']} unbekannt")
+        self.uses_components = True
+        c.line(f"{lead}e(Design.Components.{use['name']}, {{")
+        c.indent()
+        c.line(f"key = {key},")
+        c.line(f"name = {lstr(node['name'])},")
+        if use.get("variant"):
+            c.line(f"variant = {lstr(use['variant'])},")
+        inputs = comp.get("inputs", {})
+        for k in sorted(use.get("props") or {}):
+            v = use["props"][k]
+            t = inputs[k]["type"]
+            if t == "event":
+                c.line(f"{k} = function()")
+                c.indent()
+                spawn = self.needs_spawn(v)
+                if spawn:
+                    c.line("task.spawn(function()")
+                    c.indent()
+                self.actions_code(c, v, scope, f"{where}.component.props.{k}")
+                if spawn:
+                    c.dedent()
+                    c.line("end)")
+                c.dedent()
+                c.line("end,")
+            else:
+                c.line(f"{k} = {self.node_value(v, self.INPUT_PINFO.get(t), scope, f'{where}.component.props.{k}')},")
+        direct = dict(node.get("properties") or {})
+        cls = node["className"]
+        root_props = []
+        for k in sorted(direct):
+            p = self.settable(cls, k, f"{where}.{k}")
+            root_props.append(f"{lkey(k)} = {self.node_value(direct[k], p, scope, f'{where}.{k}')}")
+        if item is not None and "LayoutOrder" not in direct and self.prop(cls, "LayoutOrder"):
+            root_props.append(f"LayoutOrder = {item[1]}")
+        if root_props:
+            c.line("rootProps = { " + ", ".join(root_props) + " },")
+        if node.get("tags"):
+            parts = [lstr(t) if isinstance(t, str) else self.node_value(t, None, scope, f"{where}.tags") for t in node["tags"]]
+            c.line("tags = { " + ", ".join(parts) + " },")
+        c.dedent()
+        c.line(f"}}){trailing}")
+
     def gen_element(self, c, node, scope, keyinfo, trailing=","):
         key, explicit_name = keyinfo
         self.gen_host(c, node, scope, lstr(key), explicit_name, trailing)
@@ -986,6 +1104,8 @@ class Exporter:
         Kinder werden als Liste in Dokument-Reihenfolge erzeugt (Issue #7): Geschwister mit gleichem
         ZIndex stapelt Roblox nach ihrer Reihenfolge im Baum, eine Tabelle mit Namen als Schluessel
         haette in Luau keine feste Reihenfolge."""
+        if "component" in node:
+            return self.gen_component_call(c, node, scope, key, explicit_name, trailing, item, lead)
         cls = node["className"]
         where = node["id"]
         if self.reg and not self.cls(cls):
@@ -1054,8 +1174,17 @@ class Exporter:
             c.line(f"{k} = {v},")
         for ev in sorted(events):
             ids, anim_ids = events[ev]
+            callbacks = [x["$input"] for x in ids if isinstance(x, dict) and "$input" in x]
+            ids = [x for x in ids if isinstance(x, str)]
             c.line(f"[React.Event.{ev}] = function()")
             c.indent()
+            for cb in callbacks:
+                expr = self.input_local[cb][0]
+                c.line(f"if {expr} then")
+                c.indent()
+                c.line(f"{expr}()")
+                c.dedent()
+                c.line("end")
             spawn = bool(ids) and self.needs_spawn(ids)
             if spawn:
                 c.line("task.spawn(function()")
@@ -1357,6 +1486,8 @@ class Exporter:
             entry = {"type": v["type"], "required": bool(v.get("required"))}
             if v.get("itemShape"):
                 entry["itemShape"] = dict(sorted(v["itemShape"].items()))
+            if v.get("policy"):
+                entry["policy"] = v["policy"]  # Wert kommt im Spiel aus PolicyService (Ausbaustufe 15)
             variables[name] = entry
         declared = self.doc.get("signals")
         signals = {}
@@ -1365,6 +1496,10 @@ class Exporter:
             signals[sig] = None if fields is None else dict(sorted(fields.items()))
         features = sorted(f"{f['id']}:{f['status']}" for f in self.doc.get("features", []) if f["status"] != "release")
         body = {"variables": variables, "signals": signals, "features": features}
+        # P7: Texteingaben, die andere Spieler sehen koennten, muss das Spiel serverseitig filtern
+        filt = sorted(n["name"] for n in self.nodes.values() if n["className"] == "TextBox" and n.get("role") != "privateInput")
+        if filt:
+            body["filterText"] = filt
         return {"hash": canonical_hash(body), **body}
 
     def gen_contract(self):
@@ -1380,6 +1515,8 @@ class Exporter:
             extra = ""
             if "itemShape" in v:
                 extra = ", itemShape = { " + ", ".join(f"{lkey(k)} = {lstr(t)}" for k, t in v["itemShape"].items()) + " }"
+            if "policy" in v:
+                extra += f", policy = {lstr(v['policy'])}"
             c.line(f"{lkey(name)} = {{ type = {lstr(v['type'])}, required = {'true' if v['required'] else 'false'}{extra} }},")
         c.dedent()
         c.line("},")
@@ -1393,6 +1530,9 @@ class Exporter:
         c.dedent()
         c.line("},")
         c.line("features = { " + ", ".join(lstr(f) for f in con["features"]) + " },")
+        if con.get("filterText"):
+            c.line("-- Diese TextBoxen: Text vor dem Anzeigen fuer andere serverseitig filtern (TextService:FilterStringAsync)")
+            c.line("filterText = { " + ", ".join(lstr(f) for f in con["filterText"]) + " },")
         c.dedent()
         c.line("}")
         return self.header("Contract.luau", "Vertrag zwischen UI und Spiel: Variablen, Signale, Beta-Features.") + "\n" + c.text()
@@ -1450,6 +1590,267 @@ class Exporter:
             if f["status"] != "release":
                 self.warn(f"Feature {f['id']} ist {f['status']}: im Export enthalten, aber nicht produktionsreif")
         return dict(sorted(files.items()))
+
+
+DESIGN_MODULE = "_Design"
+
+
+def export_design(design, registry=None, packages=DEFAULT_PACKAGES, runtime="embedded"):
+    """Gemeinsames Modul _Design (Issue #13): baut die StyleSheets der Design-Datei genau einmal und
+    schaltet das Theme fuer alle eingehaengten UIs. Gibt {datei: text} zurueck."""
+    pseudo = {"schemaVersion": 2, "target": "roblox", "meta": {"name": design["name"]},
+              "stylesheets": design.get("stylesheets", []), "root": {"id": "design-root", "className": "Folder"}}
+    if design.get("themes"):
+        pseudo["themes"] = design["themes"]
+    ex = Exporter(pseudo, registry, packages=packages, runtime=runtime)
+    ex.module = DESIGN_MODULE
+    ex.doc_hash = canonical_hash({k: v for k, v in design.items() if k != "$schema"})
+    themes = design.get("themes")
+    c = Code()
+    c.line("local Runtime = require(script.Runtime)")
+    c.line()
+    c.line("local Design = {}")
+    c.line(f"Design.name = {lstr(design['name'])}")
+    if themes:
+        c.line("Design.themes = { " + ", ".join(lstr(t) for t in themes["available"]) + " }")
+        c.line(f"Design.defaultTheme = {lstr(themes['default'])} :: string?")
+    else:
+        c.line("Design.themes = {} :: { string }")
+        c.line("Design.defaultTheme = nil :: string?")
+    c.line()
+    c.line("export type Built = {")
+    c.indent()
+    c.line("folder: Folder,")
+    c.line("sheets: { [string]: StyleSheet },")
+    c.dedent()
+    c.line("}")
+    c.line()
+    c.line("local built: Built? = nil")
+    c.line("local activeTheme: string? = Design.defaultTheme")
+    c.line("local activeDerives: { StyleDerive } = {}")
+    c.line("local listeners: { [(string) -> ()]: boolean } = {}")
+    c.line()
+    c.line("-- Baut die gemeinsamen StyleSheets einmal (Ordner <name>_Design in parent, Standard ReplicatedStorage).")
+    c.line("-- Jede UI ruft das beim mount auf; ab dem zweiten Aufruf kommt der vorhandene Ordner zurueck.")
+    c.line("function Design.build(parent: Instance?): Built")
+    c.indent()
+    c.line("if built and built.folder.Parent then")
+    c.indent()
+    c.line("return built")
+    c.dedent()
+    c.line("end")
+    c.line("local folder = Instance.new(\"Folder\")")
+    c.line(f"folder.Name = {lstr(design['name'] + '_Design')}")
+    c.line("local sheets: { [string]: StyleSheet } = {}")
+    c.line("activeDerives = {}")
+    ex.gen_sheet_blocks(c, design.get("stylesheets", []))
+    dl = []
+    for sh in design.get("stylesheets", []):
+        for i, d in enumerate(sh.get("derives", []), 1):
+            prio = lnum(d["priority"]) if "priority" in d else "nil"
+            if d.get("activeTheme"):
+                if not themes:
+                    raise ExportError(f"Design-Datei, StyleSheet {sh['id']}: activeTheme ohne themes")
+                dl.append(f"table.insert(activeDerives, Runtime.derive(sheets[{lstr(sh['id'])}], \"ActiveTheme\", sheets[activeTheme :: string], {prio}))")
+            else:
+                dl.append(f"Runtime.derive(sheets[{lstr(sh['id'])}], \"Derive{i}\", sheets[{lstr(d['stylesheet'])}], {prio})")
+    if dl:
+        c.line()
+        for ln in dl:
+            c.line(ln)
+    c.line("folder.Parent = parent or game:GetService(\"ReplicatedStorage\")")
+    c.line("built = { folder = folder, sheets = sheets }")
+    c.line("return built :: Built")
+    c.dedent()
+    c.line("end")
+    c.line()
+    c.line("-- Schaltet das Theme fuer alle eingehaengten UIs dieses Spiels um.")
+    c.line("function Design.setTheme(themeId: string)")
+    c.indent()
+    c.line("assert(table.find(Design.themes, themeId), \"Unbekanntes Theme: \" .. themeId)")
+    c.line("activeTheme = themeId")
+    c.line("if built then")
+    c.indent()
+    c.line("for _, derive in activeDerives do")
+    c.indent()
+    c.line("derive.StyleSheet = built.sheets[themeId]")
+    c.dedent()
+    c.line("end")
+    c.dedent()
+    c.line("end")
+    c.line("for listener in listeners do")
+    c.indent()
+    c.line("listener(themeId)")
+    c.dedent()
+    c.line("end")
+    c.dedent()
+    c.line("end")
+    c.line()
+    c.line("function Design.getTheme(): string?")
+    c.indent()
+    c.line("return activeTheme")
+    c.dedent()
+    c.line("end")
+    c.line()
+    c.line("-- Meldet jeden Theme-Wechsel; gibt eine Funktion zum Abmelden zurueck (die UIs nutzen das).")
+    c.line("function Design.onTheme(listener: (string) -> ()): () -> ()")
+    c.indent()
+    c.line("listeners[listener] = true")
+    c.line("return function()")
+    c.indent()
+    c.line("listeners[listener] = nil")
+    c.dedent()
+    c.line("end")
+    c.dedent()
+    c.line("end")
+    c.line()
+    c.line("function Design.selectorErrors(): { string }")
+    c.indent()
+    c.line("return if built then Runtime.selectorErrors(built.folder) else {}")
+    c.dedent()
+    c.line("end")
+    c.line()
+    c.line("return Design")
+    text = c.text()
+    if "Assets[" in text:
+        raise ExportError("Design-Datei: Tokens mit Asset-Verweisen werden noch nicht unterstuetzt")
+    head = "\n".join([
+        f"-- {DESIGN_MODULE}/init.luau: gemeinsame Tokens, Themes und Library-StyleSheets aller UIs des Spiels.",
+        f"-- Erzeugt von swissui-studio React-Luau-Export {EXPORTER_VERSION}.",
+        f"-- Quelle: Design-Datei {lstr(design['name'])}. Hash: Manifest.luau.",
+        "-- Nicht von Hand aendern: die Design-Datei bearbeiten und eine UI neu exportieren.",
+    ]) + "\n"
+    comps = design.get("components", {})
+    if comps:
+        text = text.replace("\nreturn Design", "\n-- Komponenten (je eine React-Komponente, die UIs rufen sie auf)\nDesign.Components = {\n"
+                            + "".join(f"\t{n} = require(script.{n}),\n" for n in sorted(comps)) + "}\n\nreturn Design")
+    files = {"init.luau": head + "\n" + text,
+             "Runtime.luau": ex.gen_runtime()}
+    for cname, comp in comps.items():
+        files[cname + ".luau"] = gen_component_module(cname, comp, design, registry, packages, runtime)
+    files["Manifest.luau"] = ex.gen_manifest(sorted(list(files) + ["Manifest.luau"]))
+    return dict(sorted(files.items())), ex.warnings
+
+
+LUAU_INPUT_TYPES = {"string": "string", "number": "number", "boolean": "boolean", "Content": "string",
+                    "Color3": "Color3", "event": "() -> ()"}
+
+
+def gen_component_module(cname, comp, design, registry, packages, runtime):
+    root = json.loads(json.dumps(comp["root"]))
+    root.setdefault("name", cname)
+    pseudo = {"schemaVersion": 2, "target": "roblox", "meta": {"name": cname}, "root": root}
+    ex = Exporter(pseudo, registry, packages=packages, runtime=runtime)
+    ex.module = DESIGN_MODULE
+    inputs = comp.get("inputs", {})
+    ex.input_local = {}
+    for iname in sorted(inputs):
+        ex.input_local[iname] = (iname if inputs[iname]["type"] != "event" else f"props.{iname}", inputs[iname]["type"])
+        ex.used_names.add(iname)
+    # Wurzel: Tags aus Definition + Variante + Aufrufer
+    static_tags = [t for t in root.get("tags", []) if isinstance(t, str)]
+    root["tags"] = static_tags + [{"$expr": "VARIANT_TAGS[props.variant or \"\"]"}, {"$expr": "props.tags"}]
+    body = Code()
+    body.level = 1
+    ex.gen_host(body, root, {}, "props.name", False, "", lead="return ")
+    lines = body.lines
+    # Name und rootProps (Groesse, Position, LayoutOrder ... des Aufrufers) an der Wurzel
+    first = lines[0]
+    lines[0] = first.replace(f'e({lstr(root["className"])}, {{', f'e({lstr(root["className"])}, merge({{', 1)
+    lines.insert(1, "\t\tName = props.name,")
+    indent = first[:len(first) - len(first.lstrip())]
+    for i in range(2, len(lines)):
+        ln = lines[i]
+        if ln.startswith(indent + "}") and not ln.startswith(indent + "\t"):
+            lines[i] = indent + "}, props.rootProps)" + ln[len(indent) + 1:]
+            break
+    c = Code()
+    c.line(f"local Packages = {packages}")
+    c.line("local React = require(Packages.React)")
+    c.line()
+    c.line("local Runtime = require(script.Parent.Runtime)")
+    c.line()
+    c.line("local e = React.createElement")
+    c.line()
+    c.line("export type Props = {")
+    c.indent()
+    c.line("name: string?,")
+    c.line("variant: string?,")
+    c.line("tags: { string }?,")
+    c.line("rootProps: { [any]: any }?,")
+    for iname in sorted(inputs):
+        c.line(f"{iname}: ({LUAU_INPUT_TYPES[inputs[iname]['type']]})?,")
+    c.dedent()
+    c.line("}")
+    c.line()
+    variants = comp.get("variants", {})
+    if variants:
+        c.line("local VARIANT_TAGS: { [string]: { string } } = {")
+        c.indent()
+        for vname in sorted(variants):
+            c.line(f"[{lstr(vname)}] = {{ " + ", ".join(lstr(t) for t in variants[vname].get("tags", [])) + " },")
+        c.dedent()
+        c.line("}")
+    else:
+        c.line("local VARIANT_TAGS: { [string]: { string } } = {}")
+    c.line()
+    c.line("local function merge(a: { [any]: any }, b: { [any]: any }?): { [any]: any }")
+    c.indent()
+    c.line("if not b then")
+    c.indent()
+    c.line("return a")
+    c.dedent()
+    c.line("end")
+    c.line("local out = table.clone(a)")
+    c.line("for k, v in b do")
+    c.indent()
+    c.line("out[k] = v")
+    c.dedent()
+    c.line("end")
+    c.line("return out")
+    c.dedent()
+    c.line("end")
+    c.line()
+    for name in sorted(ex.init_fns):
+        c.lines.extend(ex.init_fns[name])
+        c.line()
+    c.line(f"local function {cname}(props: Props)")
+    c.indent()
+    for iname in sorted(inputs):
+        spec = inputs[iname]
+        if spec["type"] == "event":
+            continue
+        default = ex.static(spec["default"], LuauPinfo.get(spec["type"])) if "default" in spec else "nil"
+        c.line(f"local {iname} = if props.{iname} ~= nil then props.{iname} else {default}")
+    c.dedent()
+    c.lines.extend(lines)
+    c.line("end")
+    c.line()
+    c.line(f"return {cname}")
+    head = "\n".join([
+        f"-- {DESIGN_MODULE}/{cname}.luau: Komponente {cname} aus der Design-Datei {lstr(design['name'])}.",
+        f"-- Erzeugt von swissui-studio React-Luau-Export {EXPORTER_VERSION} (jsdotlua/react 17).",
+        "-- Nicht von Hand aendern: die Design-Datei bearbeiten und eine UI neu exportieren.",
+    ]) + "\n"
+    text = c.text()
+    if "Assets[" in text:
+        raise ExportError(f"Komponente {cname}: Asset-Verweise in Komponenten werden noch nicht unterstuetzt (ueber eine Content-Eingabe uebergeben)")
+    return head + "\n" + text
+
+
+LuauPinfo = {"string": {"type": "string"}, "number": {"type": "float"}, "boolean": {"type": "bool"},
+             "Content": {"type": "Content"}, "Color3": {"type": "Color3"}}
+
+
+def resolve_design(doc, doc_path=None, expand=True):
+    """Bindet imports ein. Gibt (doc, design_oder_None) zurueck; wirft ExportError bei Fehlern."""
+    if not doc.get("imports"):
+        return doc, None
+    dm = load_validator().load_design_module()
+    merged, errs = dm.resolve(doc, doc_path, expand_components=expand)
+    if errs:
+        raise ExportError("Design-Datei laesst sich nicht einbinden:\n  " + "\n  ".join(errs))
+    return merged, dm.load_design(dm.info_of(merged)["path"])
 
 
 def write_atomic(path, text):
@@ -1566,23 +1967,33 @@ def remove_export(target):
 def export_document(doc, registry=None, schema=None, **opts):
     """Validiert und exportiert. Gibt (dateien, warnungen) zurueck, wirft ExportError bei Fehlern."""
     vwarns = []
+    doc_path = opts.pop("doc_path", None)
     if schema is not None or registry is not None:
         v = load_validator()
         errs = []
         if schema is not None:
             import jsonschema
             errs = [f"SCHEMA {list(e.absolute_path)}: {e.message[:200]}" for e in jsonschema.Draft202012Validator(schema).iter_errors(doc)]
+        vdoc = doc
+        if not errs:
+            vdoc, _ = resolve_design(doc, doc_path)  # Komponenten eingesetzt: so prueft der Validator die echte Struktur
         if not errs:
             profile_path = v.default_profile()
             profile = json.load(open(profile_path, encoding="utf-8")) if profile_path else None
-            ctx = v.Ctx(doc, registry, profile)
+            ctx = v.Ctx(vdoc, registry, profile)
             v.semantic(ctx)
             errs = ctx.errors
             # Warnungen, die den Export betreffen (W7: Reihenfolge wiederholter Elemente)
             vwarns = [w for w in ctx.warnings if w.startswith("W7 ")]
         if errs:
             raise ExportError("Dokument ist nicht gueltig:\n  " + "\n  ".join(errs))
+    components = {}
+    if doc.get("imports") or '"component"' in json.dumps(doc.get("screens") or doc.get("root")):
+        doc, design = resolve_design(doc, doc_path, expand=False)
+        design = design or {}
+        components = design.get("components", {})
     ex = Exporter(doc, registry, **opts)
+    ex.components = components
     files = ex.export()
     return ex.module, files, vwarns + ex.warnings
 
@@ -1613,7 +2024,13 @@ def main(argv):
     try:
         module, files, warnings = export_document(doc, registry, schema, packages=args["packages"],
                                                   asset_map=asset_map, debug_ids=flags["debug-ids"],
-                                                  runtime=args["runtime"])
+                                                  runtime=args["runtime"], doc_path=pos[0])
+        _, design = resolve_design(doc, pos[0])
+        if design:
+            dfiles, dwarns = export_design(design, registry, packages=args["packages"], runtime=args["runtime"])
+            warnings += dwarns
+            dres = write_export(os.path.join(args["out"], DESIGN_MODULE), dfiles)
+            print(f"OK {os.path.join(args['out'], DESIGN_MODULE)} ({len(dres['written'])} geschrieben)")
     except ExportError as e:
         print("FEHLER", e)
         return 1

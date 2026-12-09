@@ -51,6 +51,46 @@
     "bindingTemplate": {
       "type": "string",
       "description": "Eigene Vorlage fuer rui binding (relativ zum Projekt). Platzhalter: {{Module}}, {{RequirePath}}, {{Props}}, {{Signals}}."
+    },
+    "design": {
+      "type": "string",
+      "pattern": "\\.design\\.json$",
+      "description": "Design-Datei des Spiels (relativ zum Projekt, z. B. design/meinspiel.design.json): Ziel von rui design extract --into. Der Export legt daneben das Modul _Design an."
+    },
+    "policy": {
+      "description": "Regel-Pruefungen P1-P7 (rui validate --policy --into <projekt>): einzelne Regeln mit Begruendung abschalten. Die Abschaltung steht im Bericht.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "disable": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rule",
+              "reason"
+            ],
+            "properties": {
+              "rule": {
+                "enum": [
+                  "P1",
+                  "P2",
+                  "P3",
+                  "P4",
+                  "P5",
+                  "P6",
+                  "P7"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 10
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

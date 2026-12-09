@@ -134,8 +134,17 @@ def _size_for(asset):
     return "1536x1024" if w > h else "1024x1536"
 
 
-def prompt_for(doc, asset):
-    style = doc.get("meta", {}).get("imageStyle", "")
+def image_style(doc, path=None):
+    """meta.imageStyle, sonst imageStyle der eingebundenen Design-Datei."""
+    style = doc.get("meta", {}).get("imageStyle")
+    if style or not doc.get("imports"):
+        return style or ""
+    merged, _ = core._design().resolve(doc, path)
+    return (core._design().info_of(merged) or {}).get("imageStyle") or ""
+
+
+def prompt_for(doc, asset, path=None):
+    style = image_style(doc, path)
     subject = asset["source"]["prompt"]
     return " ".join(x for x in (style, f"Subject: {subject}.", SAFE_SUFFIX) if x)
 
@@ -155,7 +164,7 @@ def generate(path, yes=False, only=None, backend=None, max_usd=None):
     for a in todo:
         size = _size_for(a)
         est = oai.estimate_usd(model, "high", size) if backend == "openai" else 0.0
-        plan.append({"id": a["id"], "size": size, "prompt": prompt_for(doc, a), "usdEstimate": round(est, 3)})
+        plan.append({"id": a["id"], "size": size, "prompt": prompt_for(doc, a, p), "usdEstimate": round(est, 3)})
     total = round(sum(x["usdEstimate"] for x in plan), 3)
     res = {"backend": backend, "count": len(plan), "usdEstimate": total, "plan": plan}
     if not plan:
