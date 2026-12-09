@@ -26,7 +26,7 @@ description: Bild-Slots einer nachgebauten Roblox-UI füllen – Icons, Hintergr
 - Detailreicher Ersatz: Generator mit Prompt aus `slots.json` (Beschreibung + Palette).
 
 ## 4. Generator (austauschbar)
-- `assets_io.generate(slot, out, "openai")` – offizielle OpenAI-Bild-API (`OPENAI_API_KEY`, `OPENAI_IMAGE_MODEL`).
+- `assets_io.generate(slot, out, "openai")` – offizielle OpenAI-Bild-API (`OPENAI_API_KEY` oder `.env.local`, `OPENAI_IMAGE_MODEL`, Limit `OPENAI_MAX_USD`; Anleitung `docs/openai-bilder.md`).
   Nie die ChatGPT-Webseite per Browser steuern (verstösst gegen die Nutzungsbedingungen).
 - Prompt immer aus `assets_io.prompt_for(slot)`: Beschreibung + Palette + fester Stil-Zusatz, keine Namen fremder Figuren.
 - Danach `python -m ref2ui run …` ist nicht nötig: Datei liegt am Slot-Pfad, Vorschau zeigt sie sofort.

@@ -1,30 +1,35 @@
-"""Erzeugt die Rohbilder aus assets/manifest.json ueber die OpenAI-Bild-API.
+"""Erzeugt die Rohbilder aus assets/manifest.json nach assets/raw/.
 
-Nur Standardbibliothek. Der Schluessel kommt aus der Umgebungsvariable
-OPENAI_API_KEY und wird nie geschrieben oder ausgegeben.
+Bild-Baustein mit austauschbarem Backend:
+    openai   offizielle OpenAI-Bild-API, eigener Schlüssel, Kostenlimit pro Lauf (Standard)
+    manual   nichts erzeugen: listet, welche Bilder fehlen, und wo die Prompts zum
+             Einfügen in ChatGPT stehen (assets/PROMPTS.md). Bilder dann selbst nach assets/raw/<id>.png.
+Weitere Backends (z. B. ein eigener Bild-Server) kommen in BACKENDS dazu.
 
-    python assets/tools/generate.py --dry-run          # zeigt nur, was erzeugt wuerde
-    python assets/tools/generate.py --only icon-atk     # ein einzelnes Asset
-    python assets/tools/generate.py                     # alles, was in raw/ noch fehlt
-    python assets/tools/generate.py --force --only bg-galaxy
+    python assets/tools/generate.py --set-key                 # Schlüssel einmalig lokal speichern
+    python assets/tools/generate.py --dry-run                 # zeigt, was erzeugt würde, mit Kostenschätzung
+    python assets/tools/generate.py --only icon-atk           # ein einzelnes Asset
+    python assets/tools/generate.py                           # alles, was in raw/ noch fehlt
+    python assets/tools/generate.py --force --only bg-galaxy --max-usd 1
+    python assets/tools/generate.py --postprocess             # danach gleich nachbearbeiten
 
-Bereits vorhandene Dateien in assets/raw/ werden uebersprungen, damit ein
-zweiter Lauf nichts doppelt bezahlt.
+Bereits vorhandene Dateien in assets/raw/ werden übersprungen, damit ein zweiter Lauf
+nichts doppelt bezahlt. Stilvorlagen: vorhandene Rohbilder derselben Art (z. B. andere Icons)
+gehen als Referenzbilder mit, damit neue Bilder gleich aussehen (--refs 0 schaltet das aus).
 """
 from __future__ import annotations
 
 import argparse
-import base64
+import getpass
 import json
-import os
+import subprocess
 import sys
-import time
-import urllib.error
-import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import openai_images as oai  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
-API_URL = "https://api.openai.com/v1/images/generations"
 
 
 def build_prompt(manifest: dict, asset: dict) -> str:
@@ -34,38 +39,83 @@ def build_prompt(manifest: dict, asset: dict) -> str:
     return style
 
 
-def request_image(key: str, body: dict, retries: int = 3) -> bytes:
-    data = json.dumps(body).encode()
-    for attempt in range(1, retries + 1):
-        req = urllib.request.Request(
-            API_URL,
-            data=data,
-            headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"},
-        )
+def style_refs(manifest: dict, asset: dict, raw_dir: Path, count: int) -> list[Path]:
+    """Bis zu `count` vorhandene Rohbilder derselben Art (nicht das Asset selbst), in Manifest-Reihenfolge.
+    Eine Liste `refs` im Asset überschreibt die Auswahl."""
+    if count <= 0:
+        return []
+    ids = asset.get("refs") or [a["id"] for a in manifest["assets"]
+                                if a["kind"] == asset["kind"] and a["id"] != asset["id"]]
+    found = [raw_dir / f"{i}.png" for i in ids if (raw_dir / f"{i}.png").exists()]
+    return found[:count]
+
+
+def request_body(manifest: dict, asset: dict, args) -> dict:
+    return {
+        "model": args.model or manifest["model"],
+        "size": asset.get("size", "1024x1024"),
+        "quality": args.quality or asset.get("quality", manifest.get("quality", "high")),
+        "background": asset.get("background", "transparent"),
+    }
+
+
+# ---------------------------------------------------------------- Backends
+def backend_openai(todo, manifest, raw_dir, args) -> int:
+    key = oai.load_key()
+    if not key:
+        raise SystemExit("Kein OpenAI-Schlüssel. Einmalig: python assets/tools/generate.py --set-key "
+                         "(oder Umgebungsvariable OPENAI_API_KEY).")
+    budget = oai.Budget(args.max_usd)
+    done = 0
+    for asset, out in todo:
+        body = request_body(manifest, asset, args)
+        refs = style_refs(manifest, asset, raw_dir, args.refs)
+        print(f"- {asset['id']} ({body['size']}, {body['quality']}, {len(refs)} Stilvorlage(n))", flush=True)
         try:
-            with urllib.request.urlopen(req, timeout=300) as resp:
-                payload = json.load(resp)
-            return base64.b64decode(payload["data"][0]["b64_json"])
-        except urllib.error.HTTPError as err:
-            detail = err.read().decode(errors="replace")[:500]
-            # 4xx ausser 429 sind Eingabefehler: nicht wiederholen
-            if err.code != 429 and err.code < 500:
-                raise SystemExit(f"API-Fehler {err.code}: {detail}")
-            print(f"  Versuch {attempt}: HTTP {err.code}, warte ...", file=sys.stderr)
-        except (urllib.error.URLError, TimeoutError) as err:
-            print(f"  Versuch {attempt}: {err}, warte ...", file=sys.stderr)
-        time.sleep(5 * attempt)
-    raise SystemExit("API nach mehreren Versuchen nicht erreichbar")
+            raw, meta = oai.generate_image(build_prompt(manifest, asset), refs=refs, key=key,
+                                           budget=budget, label=asset["id"], **body)
+        except oai.CostLimitReached as err:
+            print(f"Abbruch: {err}")
+            break
+        out.write_bytes(raw)
+        meta["backend"] = "openai"
+        (raw_dir / f"{asset['id']}.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+        print(f"  {meta['usd']:.3f} USD{' (geschätzt)' if meta['usd_is_estimate'] else ''}, "
+              f"Lauf bisher {budget.spent:.3f} von {budget.limit:.2f} USD", flush=True)
+        done += 1
+    print(f"Kosten dieses Laufs: {budget.spent:.3f} USD")
+    return done
+
+
+def backend_manual(todo, manifest, raw_dir, args) -> int:
+    print("Manuell: Prompts aus assets/PROMPTS.md in ChatGPT einfügen und die Bilder so speichern:")
+    for asset, out in todo:
+        print(f"  {out.relative_to(ROOT.parent)}")
+    return 0
+
+
+BACKENDS = {"openai": backend_openai, "manual": backend_manual}
 
 
 def main() -> None:
     ap = argparse.ArgumentParser()
+    ap.add_argument("--backend", choices=sorted(BACKENDS), default="openai")
     ap.add_argument("--only", nargs="*", help="nur diese Asset-IDs")
     ap.add_argument("--kind", nargs="*", help="nur diese Arten (icon, rarity, frame, background)")
     ap.add_argument("--force", action="store_true", help="vorhandene Rohbilder neu erzeugen")
-    ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--model", help="Modell aus dem Manifest ueberschreiben")
+    ap.add_argument("--dry-run", action="store_true", help="nichts erzeugen, nur auflisten und Kosten schätzen")
+    ap.add_argument("--model", help="Modell aus dem Manifest überschreiben")
+    ap.add_argument("--quality", choices=["low", "medium", "high"], help="Qualität überschreiben")
+    ap.add_argument("--refs", type=int, default=2, help="Anzahl Stilvorlagen pro Bild (0 = keine)")
+    ap.add_argument("--max-usd", type=float, default=2.0, help="Kostenlimit pro Lauf in USD (Standard 2)")
+    ap.add_argument("--postprocess", action="store_true", help="danach assets/tools/postprocess.py laufen lassen")
+    ap.add_argument("--set-key", action="store_true", help="OpenAI-Schlüssel lokal in .env.local speichern")
     args = ap.parse_args()
+
+    if args.set_key:
+        path = oai.save_key(getpass.getpass("OpenAI-Schlüssel (sk-..., Eingabe bleibt unsichtbar): "))
+        print(f"Gespeichert in {path.name} (nur auf diesem Rechner, wird nicht eingecheckt).")
+        return
 
     manifest = json.loads((ROOT / "manifest.json").read_text(encoding="utf-8"))
     raw_dir = ROOT / "raw"
@@ -82,30 +132,24 @@ def main() -> None:
             continue
         todo.append((asset, out))
 
-    print(f"{len(todo)} Bild(er) zu erzeugen")
+    print(f"{len(todo)} Bild(er) zu erzeugen, Backend {args.backend}")
     if args.dry_run:
+        total = 0.0
         for asset, _ in todo:
-            print(f"- {asset['id']}: {build_prompt(manifest, asset)[:120]} ...")
+            body = request_body(manifest, asset, args)
+            refs = style_refs(manifest, asset, raw_dir, args.refs)
+            est = oai.estimate_usd(body["model"], body["quality"], body["size"], len(refs))
+            total += est
+            print(f"- {asset['id']}: {body['model']} {body['size']} {body['quality']}, "
+                  f"{len(refs)} Stilvorlage(n), höchstens ~{est:.2f} USD")
+        print(f"Geschätzt höchstens {total:.2f} USD, Limit {args.max_usd:.2f} USD"
+              + (" (Lauf würde vorher stoppen)" if total > args.max_usd else ""))
         return
 
-    key = os.environ.get("OPENAI_API_KEY")
-    if not key:
-        raise SystemExit("OPENAI_API_KEY ist nicht gesetzt")
-
-    for asset, out in todo:
-        body = {
-            "model": args.model or manifest["model"],
-            "prompt": build_prompt(manifest, asset),
-            "size": asset.get("size", "1024x1024"),
-            "quality": asset.get("quality", manifest.get("quality", "high")),
-            "background": asset.get("background", "transparent"),
-            "output_format": "png",
-            "n": 1,
-        }
-        print(f"- {asset['id']} ({body['size']}, {body['background']})", flush=True)
-        out.write_bytes(request_image(key, body))
-        meta = {k: v for k, v in body.items()}
-        (raw_dir / f"{asset['id']}.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    done = BACKENDS[args.backend](todo, manifest, raw_dir, args)
+    if args.postprocess and done:
+        ids = [a["id"] for a, out in todo if out.exists()]
+        subprocess.run([sys.executable, str(ROOT / "tools" / "postprocess.py"), "--only", *ids], check=True)
     print("fertig")
 
 
