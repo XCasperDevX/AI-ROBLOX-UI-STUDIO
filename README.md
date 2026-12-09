@@ -147,7 +147,9 @@ Stand Dezember 2026, Roblox 0.749.0.7491426. Schema v2 ist in Studio gegen die n
 
 ## Lizenz
 
-Proprietär, alle Rechte vorbehalten (siehe [`LICENSE`](LICENSE)). SwissUI-Studio darf nur über den offiziellen Weg bezogen werden. Ändern, Weiterentwickeln, Weiterverbreiten und Forken nur mit schriftlicher Zustimmung des Rechteinhabers.
+SwissUI-Studio ist Open Source und gratis, unter der [MIT-Lizenz](LICENSE). Du darfst es nutzen, ändern, weitergeben und in eigene Projekte einbauen, auch kommerziell, solange der Lizenzhinweis mitkommt. UIs und Exporte, die du damit erzeugst, gehören dir.
+
+Fremde Teile (Wissensdateien, Icon-Sets, Referenz-Bibliotheken) haben eigene Lizenzen. Sie stehen in [`CREDITS.md`](CREDITS.md), die Lizenztexte unter `third_party/`. Wer SwissUI-Studio weitergibt, gibt diese Hinweise mit.
 
 ## Vorschau-Matrix und visueller Diff
 

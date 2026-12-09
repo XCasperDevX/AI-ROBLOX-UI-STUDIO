@@ -1,7 +1,7 @@
 {
   "name": "swissui-studio-app",
   "private": true,
-  "license": "UNLICENSED",
+  "license": "MIT",
   "version": "0.1.0",
   "type": "module",
   "description": "SwissUI-Studio: Web-App mit Live-Vorschau (Roblox-Renderer), Instance-Baum, Properties und Export",

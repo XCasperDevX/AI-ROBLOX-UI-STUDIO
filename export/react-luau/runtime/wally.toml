@@ -4,7 +4,7 @@ version = "1.0.0"
 registry = "https://github.com/UpliftGames/wally-index"
 realm = "shared"
 description = "Laufzeit-Hilfen fuer React-Luau-Exporte von SwissUI-Studio (Runtime.luau)"
-license = "LicenseRef-Proprietary"
+license = "MIT"
 exclude = ["**"]
 include = ["Runtime.luau", "default.project.json", "wally.toml", "README.md"]
 
