@@ -21,6 +21,8 @@ Die Web-App (`app/`, http://127.0.0.1:5173) zeigt der Person, welches Dokument e
 
 Beim Einrichten (README, „Auf einem neuen Rechner“) fragst du die Person **einmal**, wie Bilder erzeugt werden sollen, und erklärst die drei Wege kurz:
 
+**Zeig dabei zuerst die Vergleichsbilder** aus `docs/images/bild-optionen/` (`chatgpt.png`, `openai-api.png`, `lokal.png`, falls vorhanden `vergleich.png`), damit die Person sieht, wie das Ergebnis je Weg etwa aussieht. Zeig sie so, dass die Person sie wirklich sieht: als Bild im Chat, wenn deine Oberfläche das kann, sonst mit Pfad und der Bitte, sie zu öffnen. Sag dazu, dass es Beispiele sind und das Ergebnis je nach Prompt und Modell abweicht. Fehlt ein Bild, sag das, statt eines zu erfinden.
+
 1. **Selbst mit ChatGPT**: gratis im Rahmen ihres Abos, Handarbeit. Prompts stehen in `assets/PROMPTS.md`, Bilder kommen nach `assets/raw/<id>.png`. Einrichten: `python assets/tools/generate.py --set-backend manual`.
 2. **OpenAI-API**: automatisch, kostet pro Bild (grob 0.03 bis 0.10 USD pro Icon), braucht API-Guthaben auf platform.openai.com (ChatGPT Plus enthält keins). Einrichten: `python assets/tools/generate.py --set-backend openai`, dann die Person durch [`docs/openai-bilder.md`](docs/openai-bilder.md) führen. Den Schlüssel trägt die Person **selbst** mit `python assets/tools/generate.py --set-key` im Terminal ein.
 
