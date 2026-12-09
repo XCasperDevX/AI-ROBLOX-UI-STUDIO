@@ -75,6 +75,8 @@ SCENE_SCHEMA = {
                                    {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[dl][0-9]+$"}}],
                          "description": "Kennung(en) aus der Linien-Analyse (d = dunkel, l = hell). Lage und Strichbreite"
                                         " kommen dann aus der Messung; die Box gibt nur die sichtbare Länge vor."},
+                "bake_font": {"type": "string", "description": "Text als Bild backen (Schrift fehlt in Roblox): auto oder"
+                                                              " Familie aus ref2ui/fonts, nur für Überschriften"},
                 "font_role": {"type": "string", "pattern": "^[a-z][a-z0-9-]*$",
                               "description": "Texte mit gleicher Schriftart teilen eine Rolle (z. B. title, label, tab)"},
             },

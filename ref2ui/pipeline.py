@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from . import config, vision, lines as linesmod, measure, build, fit, slots as slotmod, score, effects, critic, report, hybrid, overlay
+from . import bake_text, config, vision, lines as linesmod, measure, build, fit, slots as slotmod, score, effects, critic, report, hybrid, overlay
 from .imageops import to_float, box_mask, background_plate
 from .render import Renderer
 
@@ -185,6 +185,20 @@ def _run(image: str, out: str, vision_file: str | None = None, own_assets: bool 
             with Image.open(out / "preview.png") as _im:
                 prev = to_float(_im)
             log(f"[hybrid] {len(raster)} von {hy['total']} Bausteinen als Bild-Stück")
+
+        # 8b Überschriften mit bake_font als Bild (Schrift fehlt in Roblox), immer aus eigener Darstellung
+        baked, bake_info = bake_text.bake(ref, plate, scene, meas, params, out / "assets")
+        if baked:
+            raster = {**(raster or {}), **baked}
+            exp_slots["__raster__"] = raster
+            stages["bake_text"] = bake_info
+            doc = build.build_doc(scene, meas, params, exp_slots, font, mode="export", name=_gui_name(Path(image)))
+            (out / "ui.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False), encoding="utf8")
+            prev_doc.write_text(json.dumps(doc), encoding="utf8")
+            renderer.render(prev_doc, out / "preview.png", W, H)
+            with Image.open(out / "preview.png") as _im:
+                prev = to_float(_im)
+            log(f"[bake_text] {len(baked)} Texte als Bild: " + ", ".join(f"{b['id']} ({b['font']} {b['weight']})" for b in bake_info if "font" in b))
 
         # 9 score
         sc = score.evaluate(ref, fit_img, prev, scene, params, ignore, out, final_is_export=bool(raster))

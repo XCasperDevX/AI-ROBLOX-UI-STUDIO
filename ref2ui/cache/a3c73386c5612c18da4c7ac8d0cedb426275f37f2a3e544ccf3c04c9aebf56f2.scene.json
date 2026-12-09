@@ -201,7 +201,8 @@
    "z": 3,
    "text": "S",
    "align": "left",
-   "font_role": "display"
+   "font_role": "display",
+   "bake_font": "auto"
   },
   {
    "id": "title",
@@ -216,7 +217,8 @@
    "z": 3,
    "text": "ETTINGS",
    "align": "left",
-   "font_role": "display"
+   "font_role": "display",
+   "bake_font": "auto"
   },
   {
    "id": "subtitle",
@@ -231,7 +233,8 @@
    "z": 3,
    "text": "MAIN MENU",
    "align": "left",
-   "font_role": "display"
+   "font_role": "display",
+   "bake_font": "auto"
   },
   {
    "id": "tabs",
@@ -407,7 +410,8 @@
    "z": 2,
    "text": "Audio Volumes",
    "align": "left",
-   "font_role": "display"
+   "font_role": "display",
+   "bake_font": "auto"
   },
   {
    "id": "audio-line",
@@ -1008,7 +1012,8 @@
    "z": 2,
    "text": "Graphics",
    "align": "left",
-   "font_role": "display"
+   "font_role": "display",
+   "bake_font": "auto"
   },
   {
    "id": "graphics-line",

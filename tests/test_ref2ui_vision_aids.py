@@ -119,3 +119,26 @@ def test_refine_keeps_best_and_stops(tmp_path):
     res = refine.refine("x.png", str(out), rounds=3, client=C(), run=run, log=lambda *a: None)
     assert res["ui_fidelity"] == 0.92 and res["best"].endswith("run-r1")
     assert [h["round"] for h in res["history"]] == [0, 1, 2]  # Runde 2 schlechter: Abbruch
+
+
+def test_bake_text_places_ink_and_picks_font(tmp_path):
+    import numpy as np
+    from ref2ui import bake_text as bt
+    W, H = 300, 80
+    # Referenz: Text in EB Garamond 700, selbst gerendert (Test braucht kein fremdes Bild)
+    ga = bt.glyph_alpha("Graphics", bt.families()["EBGaramond"], 700, (120, 30))
+    ref = np.zeros((H, W, 3), np.float32) + 0.1
+    plate = ref.copy()
+    col = np.array([0.9, 0.7, 0.45], np.float32)
+    ref[20:50, 40:160] = plate[20:50, 40:160] * (1 - ga[..., None]) + col * ga[..., None]
+    scene = {"nodes": [{"id": "t", "kind": "text", "text": "Graphics", "bake_font": "auto", "box": [38, 18, 130, 34],
+                        "parent": None, "z": 1}]}
+    meas = {"t": {"ink": [40, 20, 120, 30], "color": "#E6B373"}}
+    params = {"t": {"x": 38, "y": 18, "w": 130, "h": 34}}
+    raster, info = bt.bake(ref, plate, scene, meas, params, tmp_path)
+    assert info[0]["font"] == "EBGaramond" and info[0]["weight"] in (600, 700, 800)
+    im = Image.open(tmp_path / "text-t.png")
+    assert im.size == (130 * bt.SUPER, 34 * bt.SUPER) and im.mode == "RGBA"
+    a = np.asarray(im)[..., 3]
+    ys, xs = np.where(a > 60)
+    assert abs(xs.min() / bt.SUPER - 2) <= 1 and abs(ys.min() / bt.SUPER - 2) <= 1  # Tinte bei (40,20) relativ zu (38,18)

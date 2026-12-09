@@ -28,19 +28,24 @@ Für ein eigenes Spiel den ganzen Ordner kopieren (das Dokument verweist relativ
 
 | Bereich | gleiche Pixel (dE < 8) |
 |---|---|
-| UI gewertet (Messmodus) | 90.7 % |
-| Inhaltspanel | 91.2 % |
+| UI gewertet (Export, gebackene Titel) | 91.1 % |
+| davon Texte | 67.3 % |
+| davon Flächen ohne Text | 94.7 % |
+| Inhaltspanel | 91.7 % |
 | Fusszeile | 90.2 % |
-| Reiter (Texte und Ränder, Texturen sind Bild-Slots) | 81.0 % |
-| Bild-Slots mit Ersatzbildern | 72.2 % |
+| Reiter (Texte und Ränder, Texturen sind Bild-Slots) | 83.1 % |
+| Bild-Slots mit Ersatzbildern | 71.7 % |
 | Gesamtbild (Export) | 94.0 % |
 
-Geometrie: Median 1.0 px. Schriften je Rolle: Titel und Abschnitte Merriweather Bold, Zeilen Merriweather Bold,
+Geometrie: Median 1.0 px. Titel und Abschnitts-Überschriften sind als Bild gebacken (`assets/text-*.png`, EB Garamond 700/800
+und Cinzel 800 für die Initiale, SIL OFL, mit gemessenem senkrechtem Farbverlauf). Schriften der übrigen Texte: Zeilen Guru,
 Reiter und Fusszeile Roboto Condensed Bold Italic, Aufklappliste Arimo Bold.
 
 ## Grenzen
 
-- Die Titelschrift der Referenz (Kapitälchen mit Initiale) gibt es in Roblox nicht. Merriweather kommt am nächsten.
+- Die Schrift der Referenz ist EB Garamond. Die gibt es in Roblox nicht (auch nicht im Creator Marketplace), eigene
+  Schriften lassen sich nicht hochladen. Deshalb sind nur die Überschriften Bilder (nicht übersetzbar, Änderung = neu backen
+  mit `bake_font` in der Szene); die Zeilentexte bleiben echte TextLabels und deckeln die Text-Treue bei etwa 67 %.
 - Steinhintergrund und aktiver Reiter stammen aus ChatGPT (Person, 2026-12-09); der Hintergrund ist im Farbverlauf
   an die Messung angeglichen (Gesamtbild weiterhin 94.1 %). Icons aus einem ChatGPT-Sheet der Person, freigestellt (`assets/icons-source/`). Pinselband, Goldlinien im Kopf und inaktive Reiter aus dem ChatGPT-Spritesheet `sheets/sheet-kopf-reiter.png`
   (zerschnitten mit `assets/tools/cut_sheet.py`, Band und Reiter im Ton an die Messung angeglichen). Die Goldlinien senken

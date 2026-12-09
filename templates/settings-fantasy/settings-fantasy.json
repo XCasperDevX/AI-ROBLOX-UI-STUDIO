@@ -269,10 +269,10 @@
    "sliceCenter": {
     "$type": "Rect",
     "value": [
-     21,
-     21,
-     23,
-     23
+     20,
+     20,
+     22,
+     22
     ]
    }
   },
@@ -314,6 +314,33 @@
     "file": "assets/header-line-right.png",
     "generatedBy": "chatgpt-sheet sheet-kopf-reiter/gold-line-long (Person, 2026-12-09), Ton an Messung angeglichen",
     "prompt": "dünne goldene Linie, waagrecht, nach links spitz auslaufend"
+   }
+  },
+  {
+   "id": "text-title-initial",
+   "kind": "image",
+   "name": "text-title-initial",
+   "source": {
+    "file": "assets/text-title-initial.png",
+    "generatedBy": "ref2ui/bake_text (Cinzel 800, SIL OFL)"
+   }
+  },
+  {
+   "id": "text-title",
+   "kind": "image",
+   "name": "text-title",
+   "source": {
+    "file": "assets/text-title.png",
+    "generatedBy": "ref2ui/bake_text (EBGaramond 800, SIL OFL)"
+   }
+  },
+  {
+   "id": "text-subtitle",
+   "kind": "image",
+   "name": "text-subtitle",
+   "source": {
+    "file": "assets/text-subtitle.png",
+    "generatedBy": "ref2ui/bake_text (EBGaramond 700, SIL OFL)"
    }
   },
   {
@@ -364,6 +391,15 @@
     "file": "assets/audio-icon.png",
     "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "goldener Lautsprecher mit Schallwellen"
+   }
+  },
+  {
+   "id": "text-audio-title",
+   "kind": "image",
+   "name": "text-audio-title",
+   "source": {
+    "file": "assets/text-audio-title.png",
+    "generatedBy": "ref2ui/bake_text (EBGaramond 800, SIL OFL)"
    }
   },
   {
@@ -454,6 +490,15 @@
     "file": "assets/graphics-icon.png",
     "generatedBy": "chatgpt (Person, 2026-12-09)",
     "prompt": "goldener Monitor mit Smartphone davor"
+   }
+  },
+  {
+   "id": "text-graphics-title",
+   "kind": "image",
+   "name": "text-graphics-title",
+   "source": {
+    "file": "assets/text-graphics-title.png",
+    "generatedBy": "ref2ui/bake_text (EBGaramond 800, SIL OFL)"
    }
   },
   {
@@ -1304,7 +1349,7 @@
          0,
          985,
          0,
-         82
+         78
         ]
        },
        "BackgroundTransparency": 1,
@@ -1322,16 +1367,16 @@
        "SliceCenter": {
         "$type": "Rect",
         "value": [
-         21,
-         21,
-         23,
-         23
+         20,
+         20,
+         22,
+         22
         ]
        }
       },
       "attributes": {
        "RuiEffect": "glow",
-       "RuiSigma": 5.19
+       "RuiSigma": 5.27
       }
      },
      {
@@ -1513,15 +1558,19 @@
        {
         "id": "title-initial",
         "name": "TitleInitial",
-        "className": "TextLabel",
+        "className": "ImageLabel",
+        "attributes": {
+         "RuiRaster": true,
+         "RuiText": "S"
+        },
         "properties": {
          "Position": {
           "$type": "UDim2",
           "value": [
            0.0,
-           73,
+           72,
            0.0,
-           14
+           5
           ]
          },
          "Size": {
@@ -1536,26 +1585,9 @@
          "BorderSizePixel": 0,
          "ZIndex": 6,
          "BackgroundTransparency": 1,
-         "Text": "S",
-         "FontFace": {
-          "$type": "Font",
-          "family": "rbxasset://fonts/families/Merriweather.json",
-          "weight": "Bold"
-         },
-         "TextSize": 59.0,
-         "TextColor3": {
-          "$type": "Color3",
-          "value": "#E09F44"
-         },
-         "TextXAlignment": {
-          "$type": "Enum",
-          "enum": "TextXAlignment",
-          "value": "Left"
-         },
-         "TextYAlignment": {
-          "$type": "Enum",
-          "enum": "TextYAlignment",
-          "value": "Center"
+         "Image": {
+          "$type": "Content",
+          "asset": "text-title-initial"
          }
         },
         "children": []
@@ -1563,22 +1595,26 @@
        {
         "id": "title",
         "name": "Title",
-        "className": "TextLabel",
+        "className": "ImageLabel",
+        "attributes": {
+         "RuiRaster": true,
+         "RuiText": "ETTINGS"
+        },
         "properties": {
          "Position": {
           "$type": "UDim2",
           "value": [
            0.0,
-           107,
+           105,
            0.0,
-           28
+           26
           ]
          },
          "Size": {
           "$type": "UDim2",
           "value": [
            0.0,
-           185,
+           187,
            0.0,
            56
           ]
@@ -1586,26 +1622,9 @@
          "BorderSizePixel": 0,
          "ZIndex": 7,
          "BackgroundTransparency": 1,
-         "Text": "ETTINGS",
-         "FontFace": {
-          "$type": "Font",
-          "family": "rbxasset://fonts/families/Merriweather.json",
-          "weight": "Bold"
-         },
-         "TextSize": 43.0,
-         "TextColor3": {
-          "$type": "Color3",
-          "value": "#ADABAA"
-         },
-         "TextXAlignment": {
-          "$type": "Enum",
-          "enum": "TextXAlignment",
-          "value": "Left"
-         },
-         "TextYAlignment": {
-          "$type": "Enum",
-          "enum": "TextYAlignment",
-          "value": "Center"
+         "Image": {
+          "$type": "Content",
+          "asset": "text-title"
          }
         },
         "children": []
@@ -1613,49 +1632,36 @@
        {
         "id": "subtitle",
         "name": "Subtitle",
-        "className": "TextLabel",
+        "className": "ImageLabel",
+        "attributes": {
+         "RuiRaster": true,
+         "RuiText": "MAIN MENU"
+        },
         "properties": {
          "Position": {
           "$type": "UDim2",
           "value": [
            0.0,
-           75,
+           78,
            0.0,
-           72
+           76
           ]
          },
          "Size": {
           "$type": "UDim2",
           "value": [
            0.0,
-           94,
+           102,
            0.0,
-           19
+           25
           ]
          },
          "BorderSizePixel": 0,
          "ZIndex": 8,
          "BackgroundTransparency": 1,
-         "Text": "MAIN MENU",
-         "FontFace": {
-          "$type": "Font",
-          "family": "rbxasset://fonts/families/Merriweather.json",
-          "weight": "Bold"
-         },
-         "TextSize": 14.0,
-         "TextColor3": {
-          "$type": "Color3",
-          "value": "#ABABAC"
-         },
-         "TextXAlignment": {
-          "$type": "Enum",
-          "enum": "TextXAlignment",
-          "value": "Left"
-         },
-         "TextYAlignment": {
-          "$type": "Enum",
-          "enum": "TextYAlignment",
-          "value": "Center"
+         "Image": {
+          "$type": "Content",
+          "asset": "text-subtitle"
          }
         },
         "children": []
@@ -2053,7 +2059,7 @@
         "$type": "UDim2",
         "value": [
          0.0,
-         437,
+         438,
          0.0,
          262
         ]
@@ -2062,7 +2068,7 @@
         "$type": "UDim2",
         "value": [
          0.0,
-         1056,
+         1052,
          0.0,
          680
         ]
@@ -2073,7 +2079,7 @@
         "$type": "Color3",
         "value": "#12100D"
        },
-       "BackgroundTransparency": 0.1
+       "BackgroundTransparency": 0.0
       },
       "children": [
        {
@@ -2089,7 +2095,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           39,
+           38,
            0.0,
            29
           ]
@@ -2116,15 +2122,19 @@
        {
         "id": "audio-title",
         "name": "AudioTitle",
-        "className": "TextLabel",
+        "className": "ImageLabel",
+        "attributes": {
+         "RuiRaster": true,
+         "RuiText": "Audio Volumes"
+        },
         "properties": {
          "Position": {
           "$type": "UDim2",
           "value": [
            0.0,
-           75,
+           73,
            0.0,
-           24
+           22
           ]
          },
          "Size": {
@@ -2133,32 +2143,15 @@
            0.0,
            192,
            0.0,
-           32
+           33
           ]
          },
          "BorderSizePixel": 0,
          "ZIndex": 3,
          "BackgroundTransparency": 1,
-         "Text": "Audio Volumes",
-         "FontFace": {
-          "$type": "Font",
-          "family": "rbxasset://fonts/families/Merriweather.json",
-          "weight": "Bold"
-         },
-         "TextSize": 26.0,
-         "TextColor3": {
-          "$type": "Color3",
-          "value": "#C49869"
-         },
-         "TextXAlignment": {
-          "$type": "Enum",
-          "enum": "TextXAlignment",
-          "value": "Left"
-         },
-         "TextYAlignment": {
-          "$type": "Enum",
-          "enum": "TextYAlignment",
-          "value": "Center"
+         "Image": {
+          "$type": "Content",
+          "asset": "text-audio-title"
          }
         },
         "children": []
@@ -2172,16 +2165,16 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           42,
+           38,
            0.0,
-           50
+           61
           ]
          },
          "Size": {
           "$type": "UDim2",
           "value": [
            0.0,
-           964,
+           971,
            0.0,
            10
           ]
@@ -2192,7 +2185,7 @@
           "$type": "Color3",
           "value": "#1A1815"
          },
-         "BackgroundTransparency": 0.15
+         "BackgroundTransparency": 0.5
         },
         "children": []
        },
@@ -2205,9 +2198,9 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           39,
+           38,
            0.0,
-           67
+           63
           ]
          },
          "Size": {
@@ -2216,7 +2209,7 @@
            0.0,
            975,
            0.0,
-           37
+           38
           ]
          },
          "BorderSizePixel": 0,
@@ -2237,9 +2230,9 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             28,
+             42,
              0.0,
-             10
+             13
             ]
            },
            "Size": {
@@ -2257,13 +2250,13 @@
            "Text": "Speaker Volume",
            "FontFace": {
             "$type": "Font",
-            "family": "rbxasset://fonts/families/Merriweather.json",
-            "weight": "Bold"
+            "family": "rbxasset://fonts/families/Guru.json",
+            "weight": "Regular"
            },
-           "TextSize": 18.0,
+           "TextSize": 19.0,
            "TextColor3": {
             "$type": "Color3",
-            "value": "#A5A5A4"
+            "value": "#B7B7B6"
            },
            "TextXAlignment": {
             "$type": "Enum",
@@ -2293,7 +2286,7 @@
              0.0,
              465,
              0.0,
-             9
+             13
             ]
            },
            "Size": {
@@ -2326,7 +2319,7 @@
              0.0,
              603,
              0.0,
-             9
+             13
             ]
            },
            "Size": {
@@ -2381,7 +2374,7 @@
              0.0,
              890,
              0.0,
-             9
+             13
             ]
            },
            "Size": {
@@ -2414,7 +2407,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           40,
+           39,
            0.0,
            117
           ]
@@ -2425,16 +2418,16 @@
            0.0,
            953,
            0.0,
-           46
+           51
           ]
          },
          "BorderSizePixel": 0,
          "ZIndex": 6,
          "BackgroundColor3": {
           "$type": "Color3",
-          "value": "#0E0D0B"
+          "value": "#0C0C0A"
          },
-         "BackgroundTransparency": 0.55
+         "BackgroundTransparency": 0.35
         },
         "children": [
          {
@@ -2445,7 +2438,7 @@
             "$type": "UDim",
             "value": [
              0,
-             2
+             6
             ]
            }
           },
@@ -2482,9 +2475,9 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             27,
+             36,
              0.0,
-             12
+             11
             ]
            },
            "Size": {
@@ -2502,10 +2495,10 @@
            "Text": "Speaker Volume",
            "FontFace": {
             "$type": "Font",
-            "family": "rbxasset://fonts/families/Merriweather.json",
-            "weight": "Bold"
+            "family": "rbxasset://fonts/families/Guru.json",
+            "weight": "Regular"
            },
-           "TextSize": 18.0,
+           "TextSize": 21.0,
            "TextColor3": {
             "$type": "Color3",
             "value": "#C3C1BF"
@@ -2569,7 +2562,7 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             532,
+             529,
              0.0,
              13
             ]
@@ -2589,10 +2582,10 @@
            "Text": "100",
            "FontFace": {
             "$type": "Font",
-            "family": "rbxasset://fonts/families/Merriweather.json",
-            "weight": "Bold"
+            "family": "rbxasset://fonts/families/Guru.json",
+            "weight": "Regular"
            },
-           "TextSize": 17.0,
+           "TextSize": 16.0,
            "TextColor3": {
             "$type": "Color3",
             "value": "#A4A4A4"
@@ -2611,58 +2604,93 @@
           "children": []
          },
          {
-          "id": "audio-row2-bar",
-          "name": "AudioRow2Bar",
+          "id": "audio-row2-bar-frame",
+          "name": "AudioRow2BarFrame",
           "className": "Frame",
           "properties": {
            "Position": {
             "$type": "UDim2",
             "value": [
              0.0,
-             585,
+             593,
              0.0,
-             15
+             23
             ]
            },
            "Size": {
             "$type": "UDim2",
             "value": [
              0.0,
-             185,
+             183,
              0.0,
-             14
+             10
             ]
            },
            "BorderSizePixel": 0,
            "ZIndex": 5,
            "BackgroundColor3": {
             "$type": "Color3",
-            "value": "#353535"
+            "value": "#FFFFFF"
            },
-           "BackgroundTransparency": 0
+           "BackgroundTransparency": 0.65
           },
           "children": [
            {
-            "id": "audio-row2-bar-fill",
-            "name": "Fill",
-            "className": "Frame",
+            "id": "audio-row2-bar-frame-corner",
+            "className": "UICorner",
             "properties": {
-             "Size": {
-              "$type": "UDim2",
+             "CornerRadius": {
+              "$type": "UDim",
               "value": [
-               0.643,
                0,
-               1,
-               0
+               5
+              ]
+             }
+            },
+            "name": "Corner"
+           },
+           {
+            "id": "audio-row2-bar-frame-stroke",
+            "className": "UIStroke",
+            "properties": {
+             "ApplyStrokeMode": {
+              "$type": "Enum",
+              "enum": "ApplyStrokeMode",
+              "value": "Border"
+             },
+             "Color": {
+              "$type": "Color3",
+              "value": "#A67A47"
+             },
+             "Thickness": 1.0,
+             "BorderStrokePosition": {
+              "$type": "Enum",
+              "enum": "BorderStrokePosition",
+              "value": "Inner"
+             }
+            },
+            "name": "Stroke"
+           },
+           {
+            "id": "audio-row2-bar-frame-grad",
+            "className": "UIGradient",
+            "properties": {
+             "Color": {
+              "$type": "ColorSequence",
+              "keypoints": [
+               {
+                "time": 0,
+                "color": "#573D20"
+               },
+               {
+                "time": 1,
+                "color": "#131414"
+               }
               ]
              },
-             "BackgroundColor3": {
-              "$type": "Color3",
-              "value": "#B07E47"
-             },
-             "BorderSizePixel": 0
+             "Rotation": 0
             },
-            "children": []
+            "name": "Gradient"
            }
           ]
          },
@@ -2702,6 +2730,62 @@
            }
           },
           "children": []
+         },
+         {
+          "id": "audio-row2-bar",
+          "name": "AudioRow2Bar",
+          "className": "Frame",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             584,
+             0.0,
+             15
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             187,
+             0.0,
+             11
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 7,
+           "BackgroundColor3": {
+            "$type": "Color3",
+            "value": "#353535"
+           },
+           "BackgroundTransparency": 0
+          },
+          "children": [
+           {
+            "id": "audio-row2-bar-fill",
+            "name": "Fill",
+            "className": "Frame",
+            "properties": {
+             "Size": {
+              "$type": "UDim2",
+              "value": [
+               0.641,
+               0,
+               1,
+               0
+              ]
+             },
+             "BackgroundColor3": {
+              "$type": "Color3",
+              "value": "#B07E47"
+             },
+             "BorderSizePixel": 0
+            },
+            "children": []
+           }
+          ]
          }
         ]
        },
@@ -2714,29 +2798,43 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           39,
+           41,
            0.0,
-           176
+           172
           ]
          },
          "Size": {
           "$type": "UDim2",
           "value": [
            0.0,
-           947,
+           948,
            0.0,
-           38
+           43
           ]
          },
          "BorderSizePixel": 0,
          "ZIndex": 7,
          "BackgroundColor3": {
           "$type": "Color3",
-          "value": "#121210"
+          "value": "#121211"
          },
-         "BackgroundTransparency": 0.25
+         "BackgroundTransparency": 0.5
         },
         "children": [
+         {
+          "id": "audio-row3-corner",
+          "className": "UICorner",
+          "properties": {
+           "CornerRadius": {
+            "$type": "UDim",
+            "value": [
+             0,
+             2
+            ]
+           }
+          },
+          "name": "Corner"
+         },
          {
           "id": "audio-row3-label",
           "name": "AudioRow3Label",
@@ -2746,9 +2844,9 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             28,
+             39,
              0.0,
-             7
+             10
             ]
            },
            "Size": {
@@ -2766,13 +2864,13 @@
            "Text": "Speaker Volume",
            "FontFace": {
             "$type": "Font",
-            "family": "rbxasset://fonts/families/Merriweather.json",
-            "weight": "Bold"
+            "family": "rbxasset://fonts/families/Guru.json",
+            "weight": "Regular"
            },
-           "TextSize": 18.0,
+           "TextSize": 19.0,
            "TextColor3": {
             "$type": "Color3",
-            "value": "#9C9C9C"
+            "value": "#B7B7B7"
            },
            "TextXAlignment": {
             "$type": "Enum",
@@ -2800,9 +2898,9 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             503,
+             500,
              0.0,
-             6
+             10
             ]
            },
            "Size": {
@@ -2833,9 +2931,9 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             533,
+             527,
              0.0,
-             7
+             11
             ]
            },
            "Size": {
@@ -2853,10 +2951,10 @@
            "Text": "100",
            "FontFace": {
             "$type": "Font",
-            "family": "rbxasset://fonts/families/Merriweather.json",
-            "weight": "Bold"
+            "family": "rbxasset://fonts/families/Guru.json",
+            "weight": "Regular"
            },
-           "TextSize": 17.0,
+           "TextSize": 16.0,
            "TextColor3": {
             "$type": "Color3",
             "value": "#B0B0B0"
@@ -2875,58 +2973,93 @@
           "children": []
          },
          {
-          "id": "audio-row3-bar",
-          "name": "AudioRow3Bar",
+          "id": "audio-row3-bar-frame",
+          "name": "AudioRow3BarFrame",
           "className": "Frame",
           "properties": {
            "Position": {
             "$type": "UDim2",
             "value": [
              0.0,
-             587,
+             591,
              0.0,
-             12
+             13
             ]
            },
            "Size": {
             "$type": "UDim2",
             "value": [
              0.0,
-             188,
+             183,
              0.0,
-             12
+             15
             ]
            },
            "BorderSizePixel": 0,
            "ZIndex": 5,
            "BackgroundColor3": {
             "$type": "Color3",
-            "value": "#383837"
+            "value": "#FFFFFF"
            },
-           "BackgroundTransparency": 0
+           "BackgroundTransparency": 0.2
           },
           "children": [
            {
-            "id": "audio-row3-bar-fill",
-            "name": "Fill",
-            "className": "Frame",
+            "id": "audio-row3-bar-frame-corner",
+            "className": "UICorner",
             "properties": {
-             "Size": {
-              "$type": "UDim2",
+             "CornerRadius": {
+              "$type": "UDim",
               "value": [
-               0.623,
                0,
-               1,
-               0
+               7
+              ]
+             }
+            },
+            "name": "Corner"
+           },
+           {
+            "id": "audio-row3-bar-frame-stroke",
+            "className": "UIStroke",
+            "properties": {
+             "ApplyStrokeMode": {
+              "$type": "Enum",
+              "enum": "ApplyStrokeMode",
+              "value": "Border"
+             },
+             "Color": {
+              "$type": "Color3",
+              "value": "#453C30"
+             },
+             "Thickness": 3.0,
+             "BorderStrokePosition": {
+              "$type": "Enum",
+              "enum": "BorderStrokePosition",
+              "value": "Inner"
+             }
+            },
+            "name": "Stroke"
+           },
+           {
+            "id": "audio-row3-bar-frame-grad",
+            "className": "UIGradient",
+            "properties": {
+             "Color": {
+              "$type": "ColorSequence",
+              "keypoints": [
+               {
+                "time": 0,
+                "color": "#D59753"
+               },
+               {
+                "time": 1,
+                "color": "#323436"
+               }
               ]
              },
-             "BackgroundColor3": {
-              "$type": "Color3",
-              "value": "#B27E43"
-             },
-             "BorderSizePixel": 0
+             "Rotation": 0
             },
-            "children": []
+            "name": "Gradient"
            }
           ]
          },
@@ -2943,9 +3076,9 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             796,
+             793,
              0.0,
-             6
+             10
             ]
            },
            "Size": {
@@ -2966,6 +3099,62 @@
            }
           },
           "children": []
+         },
+         {
+          "id": "audio-row3-bar",
+          "name": "AudioRow3Bar",
+          "className": "Frame",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             583,
+             0.0,
+             16
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             185,
+             0.0,
+             9
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 7,
+           "BackgroundColor3": {
+            "$type": "Color3",
+            "value": "#383837"
+           },
+           "BackgroundTransparency": 0
+          },
+          "children": [
+           {
+            "id": "audio-row3-bar-fill",
+            "name": "Fill",
+            "className": "Frame",
+            "properties": {
+             "Size": {
+              "$type": "UDim2",
+              "value": [
+               0.641,
+               0,
+               1,
+               0
+              ]
+             },
+             "BackgroundColor3": {
+              "$type": "Color3",
+              "value": "#B27E43"
+             },
+             "BorderSizePixel": 0
+            },
+            "children": []
+           }
+          ]
          }
         ]
        },
@@ -2980,16 +3169,16 @@
            0.0,
            39,
            0.0,
-           222
+           219
           ]
          },
          "Size": {
           "$type": "UDim2",
           "value": [
            0.0,
-           974,
+           973,
            0.0,
-           48
+           50
           ]
          },
          "BorderSizePixel": 0,
@@ -3002,20 +3191,6 @@
         },
         "children": [
          {
-          "id": "audio-row4-corner",
-          "className": "UICorner",
-          "properties": {
-           "CornerRadius": {
-            "$type": "UDim",
-            "value": [
-             0,
-             4
-            ]
-           }
-          },
-          "name": "Corner"
-         },
-         {
           "id": "audio-row4-label",
           "name": "AudioRow4Label",
           "className": "TextLabel",
@@ -3024,9 +3199,9 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             28,
+             36,
              0.0,
-             12
+             14
             ]
            },
            "Size": {
@@ -3044,10 +3219,10 @@
            "Text": "Speaker Volume",
            "FontFace": {
             "$type": "Font",
-            "family": "rbxasset://fonts/families/Merriweather.json",
-            "weight": "Bold"
+            "family": "rbxasset://fonts/families/Guru.json",
+            "weight": "Regular"
            },
-           "TextSize": 18.0,
+           "TextSize": 21.0,
            "TextColor3": {
             "$type": "Color3",
             "value": "#C0C0BF"
@@ -3074,9 +3249,9 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             621,
+             620,
              0.0,
-             14
+             15
             ]
            },
            "Size": {
@@ -3094,10 +3269,10 @@
            "Text": "100",
            "FontFace": {
             "$type": "Font",
-            "family": "rbxasset://fonts/families/Merriweather.json",
-            "weight": "Bold"
+            "family": "rbxasset://fonts/families/Guru.json",
+            "weight": "Regular"
            },
-           "TextSize": 17.0,
+           "TextSize": 23.0,
            "TextColor3": {
             "$type": "Color3",
             "value": "#A8A8A8"
@@ -3124,16 +3299,16 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             670,
+             669,
              0.0,
-             12
+             15
             ]
            },
            "Size": {
             "$type": "UDim2",
             "value": [
              0.0,
-             250,
+             244,
              0.0,
              24
             ]
@@ -3144,7 +3319,7 @@
             "$type": "Color3",
             "value": "#0B0B0B"
            },
-           "BackgroundTransparency": 0.0
+           "BackgroundTransparency": 0.05
           },
           "children": [
            {
@@ -3155,7 +3330,7 @@
               "$type": "UDim",
               "value": [
                0,
-               22
+               28
               ]
              }
             },
@@ -3196,7 +3371,7 @@
              "TextSize": 13.0,
              "TextColor3": {
               "$type": "Color3",
-              "value": "#BFBFBF"
+              "value": "#C2C2C2"
              },
              "TextXAlignment": {
               "$type": "Enum",
@@ -3293,9 +3468,9 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             34,
+             36,
              0.0,
-             11
+             10
             ]
            },
            "Size": {
@@ -3313,10 +3488,10 @@
            "Text": "Speaker Volume",
            "FontFace": {
             "$type": "Font",
-            "family": "rbxasset://fonts/families/Merriweather.json",
-            "weight": "Bold"
+            "family": "rbxasset://fonts/families/Guru.json",
+            "weight": "Regular"
            },
-           "TextSize": 18.0,
+           "TextSize": 21.0,
            "TextColor3": {
             "$type": "Color3",
             "value": "#BFBFBE"
@@ -3347,7 +3522,7 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             503,
+             502,
              0.0,
              10
             ]
@@ -3380,7 +3555,7 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             533,
+             529,
              0.0,
              12
             ]
@@ -3400,13 +3575,13 @@
            "Text": "100",
            "FontFace": {
             "$type": "Font",
-            "family": "rbxasset://fonts/families/Merriweather.json",
-            "weight": "Bold"
+            "family": "rbxasset://fonts/families/Guru.json",
+            "weight": "Regular"
            },
-           "TextSize": 17.0,
+           "TextSize": 16.0,
            "TextColor3": {
             "$type": "Color3",
-            "value": "#B8B9B6"
+            "value": "#AFB0AD"
            },
            "TextXAlignment": {
             "$type": "Enum",
@@ -3430,7 +3605,7 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             590,
+             589,
              0.0,
              11
             ]
@@ -3568,7 +3743,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           39,
+           38,
            0.0,
            332
           ]
@@ -3595,49 +3770,36 @@
        {
         "id": "graphics-title",
         "name": "GraphicsTitle",
-        "className": "TextLabel",
+        "className": "ImageLabel",
+        "attributes": {
+         "RuiRaster": true,
+         "RuiText": "Graphics"
+        },
         "properties": {
          "Position": {
           "$type": "UDim2",
           "value": [
            0.0,
-           75,
+           74,
            0.0,
-           328
+           326
           ]
          },
          "Size": {
           "$type": "UDim2",
           "value": [
            0.0,
-           115,
+           116,
            0.0,
-           30
+           32
           ]
          },
          "BorderSizePixel": 0,
          "ZIndex": 11,
          "BackgroundTransparency": 1,
-         "Text": "Graphics",
-         "FontFace": {
-          "$type": "Font",
-          "family": "rbxasset://fonts/families/Merriweather.json",
-          "weight": "Bold"
-         },
-         "TextSize": 25.0,
-         "TextColor3": {
-          "$type": "Color3",
-          "value": "#C29968"
-         },
-         "TextXAlignment": {
-          "$type": "Enum",
-          "enum": "TextXAlignment",
-          "value": "Left"
-         },
-         "TextYAlignment": {
-          "$type": "Enum",
-          "enum": "TextYAlignment",
-          "value": "Center"
+         "Image": {
+          "$type": "Content",
+          "asset": "text-graphics-title"
          }
         },
         "children": []
@@ -3651,7 +3813,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           39,
+           36,
            0.0,
            364
           ]
@@ -3660,7 +3822,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           782,
+           778,
            0.0,
            10
           ]
@@ -3671,7 +3833,7 @@
           "$type": "Color3",
           "value": "#1C1A15"
          },
-         "BackgroundTransparency": 0.5
+         "BackgroundTransparency": 0.6
         },
         "children": []
        },
@@ -3693,7 +3855,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           952,
+           963,
            0.0,
            56
           ]
@@ -3716,11 +3878,11 @@
             "keypoints": [
              {
               "time": 0,
-              "color": "#0B0C0C"
+              "color": "#0C0D0D"
              },
              {
               "time": 1,
-              "color": "#191714"
+              "color": "#1B1815"
              }
             ]
            },
@@ -3737,9 +3899,9 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             34,
+             36,
              0.0,
-             11
+             10
             ]
            },
            "Size": {
@@ -3757,10 +3919,10 @@
            "Text": "Speaker Volume",
            "FontFace": {
             "$type": "Font",
-            "family": "rbxasset://fonts/families/Merriweather.json",
-            "weight": "Bold"
+            "family": "rbxasset://fonts/families/Guru.json",
+            "weight": "Regular"
            },
-           "TextSize": 17.0,
+           "TextSize": 21.0,
            "TextColor3": {
             "$type": "Color3",
             "value": "#BEBEBE"
@@ -3791,7 +3953,7 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             465,
+             464,
              0.0,
              10
             ]
@@ -3824,7 +3986,7 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             603,
+             602,
              0.0,
              9
             ]
@@ -3851,7 +4013,7 @@
            "TextSize": 21.0,
            "TextColor3": {
             "$type": "Color3",
-            "value": "#D4D4D4"
+            "value": "#C3C3C3"
            },
            "TextXAlignment": {
             "$type": "Enum",
@@ -3879,7 +4041,7 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             890,
+             889,
              0.0,
              10
             ]
@@ -3914,7 +4076,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           40,
+           39,
            0.0,
            419
           ]
@@ -3925,16 +4087,16 @@
            0.0,
            953,
            0.0,
-           50
+           46
           ]
          },
          "BorderSizePixel": 0,
          "ZIndex": 14,
          "BackgroundColor3": {
           "$type": "Color3",
-          "value": "#0E0E0D"
+          "value": "#100F0E"
          },
-         "BackgroundTransparency": 0.0
+         "BackgroundTransparency": 0.3
         },
         "children": [
          {
@@ -3945,7 +4107,7 @@
             "$type": "UDim",
             "value": [
              0,
-             4
+             3
             ]
            }
           },
@@ -3982,9 +4144,9 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             27,
+             36,
              0.0,
-             13
+             12
             ]
            },
            "Size": {
@@ -4002,13 +4164,13 @@
            "Text": "Speaker Volume",
            "FontFace": {
             "$type": "Font",
-            "family": "rbxasset://fonts/families/Merriweather.json",
-            "weight": "Bold"
+            "family": "rbxasset://fonts/families/Guru.json",
+            "weight": "Regular"
            },
-           "TextSize": 18.0,
+           "TextSize": 21.0,
            "TextColor3": {
             "$type": "Color3",
-            "value": "#A4A3A1"
+            "value": "#C1C0BE"
            },
            "TextXAlignment": {
             "$type": "Enum",
@@ -4069,7 +4231,7 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             532,
+             529,
              0.0,
              13
             ]
@@ -4089,13 +4251,13 @@
            "Text": "100",
            "FontFace": {
             "$type": "Font",
-            "family": "rbxasset://fonts/families/Merriweather.json",
-            "weight": "Bold"
+            "family": "rbxasset://fonts/families/Guru.json",
+            "weight": "Regular"
            },
-           "TextSize": 17.0,
+           "TextSize": 16.0,
            "TextColor3": {
             "$type": "Color3",
-            "value": "#BABABA"
+            "value": "#A7A7A7"
            },
            "TextXAlignment": {
             "$type": "Enum",
@@ -4111,15 +4273,15 @@
           "children": []
          },
          {
-          "id": "graphics-row2-bar",
-          "name": "GraphicsRow2Bar",
+          "id": "graphics-row2-bar-frame",
+          "name": "GraphicsRow2BarFrame",
           "className": "Frame",
           "properties": {
            "Position": {
             "$type": "UDim2",
             "value": [
              0.0,
-             585,
+             593,
              0.0,
              18
             ]
@@ -4128,41 +4290,55 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             190,
+             182,
              0.0,
-             12
+             6
             ]
            },
            "BorderSizePixel": 0,
            "ZIndex": 5,
            "BackgroundColor3": {
             "$type": "Color3",
-            "value": "#353435"
+            "value": "#CEBFAD"
            },
-           "BackgroundTransparency": 0
+           "BackgroundTransparency": 0.65
           },
           "children": [
            {
-            "id": "graphics-row2-bar-fill",
-            "name": "Fill",
-            "className": "Frame",
+            "id": "graphics-row2-bar-frame-corner",
+            "className": "UICorner",
             "properties": {
-             "Size": {
-              "$type": "UDim2",
+             "CornerRadius": {
+              "$type": "UDim",
               "value": [
-               0.627,
                0,
-               1,
-               0
+               5
               ]
-             },
-             "BackgroundColor3": {
-              "$type": "Color3",
-              "value": "#AF7F49"
-             },
-             "BorderSizePixel": 0
+             }
             },
-            "children": []
+            "name": "Corner"
+           },
+           {
+            "id": "graphics-row2-bar-frame-stroke",
+            "className": "UIStroke",
+            "properties": {
+             "ApplyStrokeMode": {
+              "$type": "Enum",
+              "enum": "ApplyStrokeMode",
+              "value": "Border"
+             },
+             "Color": {
+              "$type": "Color3",
+              "value": "#A47B49"
+             },
+             "Thickness": 1.0,
+             "BorderStrokePosition": {
+              "$type": "Enum",
+              "enum": "BorderStrokePosition",
+              "value": "Inner"
+             }
+            },
+            "name": "Stroke"
            }
           ]
          },
@@ -4202,6 +4378,62 @@
            }
           },
           "children": []
+         },
+         {
+          "id": "graphics-row2-bar",
+          "name": "GraphicsRow2Bar",
+          "className": "Frame",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             585,
+             0.0,
+             18
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             186,
+             0.0,
+             8
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 7,
+           "BackgroundColor3": {
+            "$type": "Color3",
+            "value": "#353435"
+           },
+           "BackgroundTransparency": 0
+          },
+          "children": [
+           {
+            "id": "graphics-row2-bar-fill",
+            "name": "Fill",
+            "className": "Frame",
+            "properties": {
+             "Size": {
+              "$type": "UDim2",
+              "value": [
+               0.641,
+               0,
+               1,
+               0
+              ]
+             },
+             "BackgroundColor3": {
+              "$type": "Color3",
+              "value": "#AF7F49"
+             },
+             "BorderSizePixel": 0
+            },
+            "children": []
+           }
+          ]
          }
         ]
        },
@@ -4216,7 +4448,7 @@
            0.0,
            39,
            0.0,
-           477
+           475
           ]
          },
          "Size": {
@@ -4232,9 +4464,9 @@
          "ZIndex": 15,
          "BackgroundColor3": {
           "$type": "Color3",
-          "value": "#121210"
+          "value": "#11110F"
          },
-         "BackgroundTransparency": 0.1
+         "BackgroundTransparency": 0.0
         },
         "children": [
          {
@@ -4246,9 +4478,9 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             28,
+             41,
              0.0,
-             8
+             9
             ]
            },
            "Size": {
@@ -4266,13 +4498,13 @@
            "Text": "Speaker Volume",
            "FontFace": {
             "$type": "Font",
-            "family": "rbxasset://fonts/families/Merriweather.json",
-            "weight": "Bold"
+            "family": "rbxasset://fonts/families/Guru.json",
+            "weight": "Regular"
            },
            "TextSize": 18.0,
            "TextColor3": {
             "$type": "Color3",
-            "value": "#9B9C9A"
+            "value": "#C1C2C0"
            },
            "TextXAlignment": {
             "$type": "Enum",
@@ -4300,9 +4532,9 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             503,
+             502,
              0.0,
-             8
+             10
             ]
            },
            "Size": {
@@ -4333,9 +4565,9 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             533,
+             529,
              0.0,
-             8
+             10
             ]
            },
            "Size": {
@@ -4353,10 +4585,10 @@
            "Text": "100",
            "FontFace": {
             "$type": "Font",
-            "family": "rbxasset://fonts/families/Merriweather.json",
-            "weight": "Bold"
+            "family": "rbxasset://fonts/families/Guru.json",
+            "weight": "Regular"
            },
-           "TextSize": 18.0,
+           "TextSize": 16.0,
            "TextColor3": {
             "$type": "Color3",
             "value": "#AEAEAE"
@@ -4375,58 +4607,50 @@
           "children": []
          },
          {
-          "id": "graphics-row3-bar",
-          "name": "GraphicsRow3Bar",
+          "id": "graphics-row3-bar-frame",
+          "name": "GraphicsRow3BarFrame",
           "className": "Frame",
           "properties": {
            "Position": {
             "$type": "UDim2",
             "value": [
              0.0,
-             586,
+             588,
              0.0,
-             11
+             15
             ]
            },
            "Size": {
             "$type": "UDim2",
             "value": [
              0.0,
-             185,
+             183,
              0.0,
-             11
+             12
             ]
            },
            "BorderSizePixel": 0,
            "ZIndex": 5,
            "BackgroundColor3": {
             "$type": "Color3",
-            "value": "#393937"
+            "value": "#675036"
            },
-           "BackgroundTransparency": 0
+           "BackgroundTransparency": 0.1
           },
           "children": [
            {
-            "id": "graphics-row3-bar-fill",
-            "name": "Fill",
-            "className": "Frame",
+            "id": "graphics-row3-bar-frame-corner",
+            "className": "UICorner",
             "properties": {
-             "Size": {
-              "$type": "UDim2",
+             "CornerRadius": {
+              "$type": "UDim",
               "value": [
-               0.643,
                0,
-               1,
-               0
+               6
               ]
-             },
-             "BackgroundColor3": {
-              "$type": "Color3",
-              "value": "#AF7F47"
-             },
-             "BorderSizePixel": 0
+             }
             },
-            "children": []
+            "name": "Corner"
            }
           ]
          },
@@ -4443,9 +4667,9 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             796,
+             795,
              0.0,
-             8
+             10
             ]
            },
            "Size": {
@@ -4466,6 +4690,62 @@
            }
           },
           "children": []
+         },
+         {
+          "id": "graphics-row3-bar",
+          "name": "GraphicsRow3Bar",
+          "className": "Frame",
+          "properties": {
+           "Position": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             586,
+             0.0,
+             15
+            ]
+           },
+           "Size": {
+            "$type": "UDim2",
+            "value": [
+             0.0,
+             184,
+             0.0,
+             10
+            ]
+           },
+           "BorderSizePixel": 0,
+           "ZIndex": 7,
+           "BackgroundColor3": {
+            "$type": "Color3",
+            "value": "#393937"
+           },
+           "BackgroundTransparency": 0
+          },
+          "children": [
+           {
+            "id": "graphics-row3-bar-fill",
+            "name": "Fill",
+            "className": "Frame",
+            "properties": {
+             "Size": {
+              "$type": "UDim2",
+              "value": [
+               0.641,
+               0,
+               1,
+               0
+              ]
+             },
+             "BackgroundColor3": {
+              "$type": "Color3",
+              "value": "#AE7F4A"
+             },
+             "BorderSizePixel": 0
+            },
+            "children": []
+           }
+          ]
          }
         ]
        },
@@ -4478,7 +4758,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           40,
+           39,
            0.0,
            526
           ]
@@ -4487,7 +4767,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           979,
+           982,
            0.0,
            47
           ]
@@ -4510,9 +4790,9 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             32,
+             36,
              0.0,
-             11
+             10
             ]
            },
            "Size": {
@@ -4530,10 +4810,10 @@
            "Text": "Speaker Volume",
            "FontFace": {
             "$type": "Font",
-            "family": "rbxasset://fonts/families/Merriweather.json",
-            "weight": "Bold"
+            "family": "rbxasset://fonts/families/Guru.json",
+            "weight": "Regular"
            },
-           "TextSize": 17.0,
+           "TextSize": 21.0,
            "TextColor3": {
             "$type": "Color3",
             "value": "#C0C0BE"
@@ -4580,13 +4860,13 @@
            "Text": "100",
            "FontFace": {
             "$type": "Font",
-            "family": "rbxasset://fonts/families/Merriweather.json",
-            "weight": "Bold"
+            "family": "rbxasset://fonts/families/Guru.json",
+            "weight": "Regular"
            },
-           "TextSize": 18.0,
+           "TextSize": 23.0,
            "TextColor3": {
             "$type": "Color3",
-            "value": "#A1A1A1"
+            "value": "#989898"
            },
            "TextXAlignment": {
             "$type": "Enum",
@@ -4619,9 +4899,9 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             248,
+             247,
              0.0,
-             25
+             24
             ]
            },
            "BorderSizePixel": 0,
@@ -4630,7 +4910,7 @@
             "$type": "Color3",
             "value": "#090909"
            },
-           "BackgroundTransparency": 0.35
+           "BackgroundTransparency": 0.15
           },
           "children": [
            {
@@ -4641,7 +4921,7 @@
               "$type": "UDim",
               "value": [
                0,
-               10
+               8
               ]
              }
             },
@@ -4682,7 +4962,7 @@
              "TextSize": 13.0,
              "TextColor3": {
               "$type": "Color3",
-              "value": "#C0C0C0"
+              "value": "#C3C3C3"
              },
              "TextXAlignment": {
               "$type": "Enum",
@@ -4747,7 +5027,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           39,
+           38,
            0.0,
            578
           ]
@@ -4767,7 +5047,7 @@
           "$type": "Color3",
           "value": "#10110F"
          },
-         "BackgroundTransparency": 0.05
+         "BackgroundTransparency": 0.0
         },
         "children": [
          {
@@ -4779,9 +5059,9 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             28,
+             40,
              0.0,
-             11
+             10
             ]
            },
            "Size": {
@@ -4799,10 +5079,10 @@
            "Text": "Speaker Volume",
            "FontFace": {
             "$type": "Font",
-            "family": "rbxasset://fonts/families/Merriweather.json",
-            "weight": "Bold"
+            "family": "rbxasset://fonts/families/Guru.json",
+            "weight": "Regular"
            },
-           "TextSize": 18.0,
+           "TextSize": 19.0,
            "TextColor3": {
             "$type": "Color3",
             "value": "#BFC0BE"
@@ -4866,7 +5146,7 @@
             "$type": "UDim2",
             "value": [
              0.0,
-             533,
+             530,
              0.0,
              11
             ]
@@ -4886,13 +5166,13 @@
            "Text": "100",
            "FontFace": {
             "$type": "Font",
-            "family": "rbxasset://fonts/families/Merriweather.json",
-            "weight": "Bold"
+            "family": "rbxasset://fonts/families/Guru.json",
+            "weight": "Regular"
            },
-           "TextSize": 17.0,
+           "TextSize": 16.0,
            "TextColor3": {
             "$type": "Color3",
-            "value": "#BEBFBD"
+            "value": "#B4B5B3"
            },
            "TextXAlignment": {
             "$type": "Enum",
@@ -4936,7 +5216,7 @@
             "$type": "Color3",
             "value": "#FFFFFF"
            },
-           "BackgroundTransparency": 0.05
+           "BackgroundTransparency": 0.0
           },
           "children": [
            {
@@ -5021,7 +5301,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           1018,
+           1017,
            0.0,
            74
           ]
@@ -5032,7 +5312,7 @@
            0.0,
            12,
            0.0,
-           376
+           381
           ]
          },
          "BorderSizePixel": 0,
@@ -5041,7 +5321,7 @@
           "$type": "Color3",
           "value": "#2D2D2D"
          },
-         "BackgroundTransparency": 0.1
+         "BackgroundTransparency": 0.2
         },
         "children": []
        },
@@ -5054,7 +5334,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           37,
+           33,
            0.0,
            105
           ]
@@ -5063,7 +5343,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           956,
+           976,
            0.0,
            11
           ]
@@ -5087,9 +5367,9 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           37,
+           36,
            0.0,
-           160
+           161
           ]
          },
          "Size": {
@@ -5098,7 +5378,7 @@
            0.0,
            956,
            0.0,
-           7
+           11
           ]
          },
          "BorderSizePixel": 0,
@@ -5107,7 +5387,7 @@
           "$type": "Color3",
           "value": "#2E261D"
          },
-         "BackgroundTransparency": 0.5
+         "BackgroundTransparency": 0.05
         },
         "children": []
        },
@@ -5120,18 +5400,18 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           45,
+           28,
            0.0,
-           207
+           206
           ]
          },
          "Size": {
           "$type": "UDim2",
           "value": [
            0.0,
-           968,
+           974,
            0.0,
-           9
+           11
           ]
          },
          "BorderSizePixel": 0,
@@ -5140,7 +5420,7 @@
           "$type": "Color3",
           "value": "#171715"
          },
-         "BackgroundTransparency": 0.05
+         "BackgroundTransparency": 0.1
         },
         "children": []
        },
@@ -5153,18 +5433,18 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           42,
+           43,
            0.0,
-           260
+           261
           ]
          },
          "Size": {
           "$type": "UDim2",
           "value": [
            0.0,
-           931,
+           937,
            0.0,
-           10
+           9
           ]
          },
          "BorderSizePixel": 0,
@@ -5186,7 +5466,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           132,
+           131,
            0.0,
            316
           ]
@@ -5219,16 +5499,16 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           53,
+           56,
            0.0,
-           408
+           409
           ]
          },
          "Size": {
           "$type": "UDim2",
           "value": [
            0.0,
-           934,
+           937,
            0.0,
            11
           ]
@@ -5239,7 +5519,7 @@
           "$type": "Color3",
           "value": "#261E16"
          },
-         "BackgroundTransparency": 0.0
+         "BackgroundTransparency": 0.15
         },
         "children": []
        },
@@ -5252,18 +5532,18 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           37,
+           36,
            0.0,
-           463
+           462
           ]
          },
          "Size": {
           "$type": "UDim2",
           "value": [
            0.0,
-           958,
+           959,
            0.0,
-           11
+           10
           ]
          },
          "BorderSizePixel": 0,
@@ -5272,7 +5552,7 @@
           "$type": "Color3",
           "value": "#31281E"
          },
-         "BackgroundTransparency": 0.1
+         "BackgroundTransparency": 0.45
         },
         "children": []
        },
@@ -5285,7 +5565,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           49,
+           32,
            0.0,
            508
           ]
@@ -5294,7 +5574,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           905,
+           918,
            0.0,
            11
           ]
@@ -5318,7 +5598,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           43,
+           42,
            0.0,
            563
           ]
@@ -5327,7 +5607,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           739,
+           746,
            0.0,
            7
           ]
@@ -5351,7 +5631,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           49,
+           32,
            0.0,
            613
           ]
@@ -5360,7 +5640,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           654,
+           661,
            0.0,
            11
           ]
@@ -5388,7 +5668,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           1015,
+           1014,
            0.0,
            68
           ]
@@ -5425,7 +5705,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           1015,
+           1014,
            0.0,
            434
           ]
@@ -5497,7 +5777,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           501,
+           508,
            0.0,
            68
           ]
@@ -5570,7 +5850,7 @@
           "$type": "UDim2",
           "value": [
            0.0,
-           604,
+           611,
            0.0,
            2
           ]
@@ -5774,7 +6054,7 @@
          0.0,
          10,
          0.0,
-         -1
+         0
         ]
        },
        "Size": {
@@ -5783,7 +6063,7 @@
          0.0,
          65,
          0.0,
-         64
+         63
         ]
        },
        "BorderSizePixel": 0,
@@ -5803,7 +6083,7 @@
           "$type": "UDim",
           "value": [
            0,
-           22
+           20
           ]
          }
         },
@@ -5824,7 +6104,7 @@
            0.0,
            19,
            0.0,
-           14
+           13
           ]
          },
          "Size": {
@@ -5868,7 +6148,7 @@
          0.0,
          67,
          0.0,
-         60
+         61
         ]
        },
        "BorderSizePixel": 0,
@@ -5877,7 +6157,7 @@
         "$type": "Color3",
         "value": "#020202"
        },
-       "BackgroundTransparency": 0.25
+       "BackgroundTransparency": 0.2
       },
       "children": [
        {
@@ -5888,7 +6168,7 @@
           "$type": "UDim",
           "value": [
            0,
-           28
+           30
           ]
          }
         },
@@ -6036,7 +6316,7 @@
         "$type": "UDim2",
         "value": [
          0.0,
-         256,
+         257,
          0.0,
          100
         ]
@@ -6248,20 +6528,6 @@
        "BackgroundTransparency": 0.1
       },
       "children": [
-       {
-        "id": "graphics-row4-options-corner",
-        "className": "UICorner",
-        "properties": {
-         "CornerRadius": {
-          "$type": "UDim",
-          "value": [
-           0,
-           4
-          ]
-         }
-        },
-        "name": "Corner"
-       },
        {
         "id": "graphics-row4-options-o1",
         "name": "GraphicsRow4OptionsO1",
