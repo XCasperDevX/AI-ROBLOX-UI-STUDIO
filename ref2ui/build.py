@@ -254,6 +254,22 @@ def build_doc(scene, meas, params, slots, font, mode="export", plate_preview=Non
                     "Thickness": round(p["stroke"] / child_scale, 2), "LineJoinMode": E("LineJoinMode", "Round")}})
             if grad:
                 children.append({"id": nid + "-grad", "className": "UIGradient", "properties": {"Color": CS(grad["c0"], grad["c1"]), "Rotation": grad.get("rotation", 90)}})
+            if p.get("stroke", 0) > 0 and (m.get("stroke") or {}).get("transparency") is not None:
+                children[-1 if not grad else -2]["properties"]["Transparency"] = m["stroke"]["transparency"]
+            sh = m.get("shadow")
+            if sh:
+                # Schlagschatten: dieser TextLabel wird der Schatten (versetzt, dunkel), der eigentliche Text
+                # ist sein Kind "Text" (Kinder liegen in Roblox immer darüber) mit Gegenversatz
+                main = {"id": nid + "-text", "name": "Text", "className": "TextLabel",
+                        "properties": {kk: vv for kk, vv in props.items() if kk not in ("Position", "Size", "AnchorPoint", "ZIndex")}
+                        | {"Position": {"$type": "UDim2", "value": [0, -sh["dx"] / child_scale, 0, -sh["dy"] / child_scale]},
+                           "Size": {"$type": "UDim2", "value": [1, 0, 1, 0]}},
+                        "children": children[:]}
+                children[:] = [main]
+                props["TextColor3"] = C3(sh["color"])
+                props["TextTransparency"] = sh["transparency"]
+                props["Position"] = U2((x - ox + sh["dx"]) / s, (y - oy + sh["dy"]) / s)
+                node.setdefault("attributes", {})["RuiShadow"] = True
         elif k == "bar":
             node["className"] = "Frame"
             props["BackgroundColor3"] = C3(m.get("track", "#333333"))
@@ -303,6 +319,21 @@ def build_doc(scene, meas, params, slots, font, mode="export", plate_preview=Non
                 children.append({"id": f"{nid}-s{i_}", "className": "Frame", "properties": {
                     "Position": {"$type": "UDim2", "value": pos}, "Size": {"$type": "UDim2", "value": size},
                     "BackgroundColor3": C3(col), "BorderSizePixel": 0}})
+        mat_ = m.get("material") or {}
+        if k == "bar" and mode == "export" and mat_.get("stripes_fill"):
+            # Balken als Querschnitt: Spur über die ganze Breite, Füllung bis ratio (Rahmen, Abstand, Glanz gemessen)
+            props["BackgroundTransparency"] = 1
+            children[:] = [c for c in children if not c["id"].endswith(("-fill", "-corner"))]
+            ratio = round(float(p.get("ratio", 1.0)), 3)
+            for part, sp in (("t", mat_.get("stripes_track")), ("f", mat_["stripes_fill"])):
+                if not sp:
+                    continue
+                for i_, col in enumerate(sp["colors"]):
+                    off = sp["start"] + i_ - y
+                    children.append({"id": f"{nid}-{part}{i_}", "className": "Frame", "properties": {
+                        "Position": {"$type": "UDim2", "value": [0, 0, 0, round(off / child_scale, 2)]},
+                        "Size": {"$type": "UDim2", "value": [1 if part == "t" else ratio, 0, 0, round(1 / child_scale, 3)]},
+                        "BackgroundColor3": C3(col), "BorderSizePixel": 0, "ZIndex": 1 if part == "t" else 2}})
         gt = p.get("grainT")
         if gt is not None and mode == "export" and k in ("panel", "bar") and slots.get("__grain__"):
             # Material: eigene Korn-Kachel über der Fläche (bei Balken nur über der Füllung)
@@ -312,7 +343,7 @@ def build_doc(scene, meas, params, slots, font, mode="export", plate_preview=Non
                       "ImageTransparency": round(float(gt), 3), "ScaleType": E("ScaleType", "Tile"),
                       "TileSize": {"$type": "UDim2", "value": [0, round(128 / child_scale), 0, round(128 / child_scale)]},
                       "Size": {"$type": "UDim2", "value": [round(float(p.get("ratio", 1.0)), 3) if k == "bar" else 1, 0, 1, 0]},
-                      "ZIndex": 1}
+                      "ZIndex": 3 if k == "bar" else 1}
             gkids = []
             if k == "panel" and p.get("corner", 0) > 0:
                 gkids.append({"id": nid + "-grain-corner", "className": "UICorner", "properties": {"CornerRadius": UD(0, p["corner"] / child_scale)}})

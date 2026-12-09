@@ -439,6 +439,14 @@ def measure_text(ref, plate, node, on_panel=False):
             dark_all = m8 & (L < fillL - 20) & (L < bgL - 12)
             th = int(np.clip(round(dark_all.sum() / max(1, _perimeter(m8))), 1, 6))
             out["stroke"] = {"color": hex_of(col), "thickness": th}
+    # Schlagschatten bzw. dunkler Hof ausserhalb der Glyphen (Ring, den die Tinten-Maske nicht erfasst)
+    if bb is not None and "stroke" not in out:
+        sh = text_shadow(L, bgL, sub, m8)
+        if sh:
+            if sh["dx"] == 0 and sh["dy"] == 0:
+                out["stroke"] = {"color": sh["color"], "thickness": 1, "transparency": sh["transparency"], "halo": True}
+            else:
+                out["shadow"] = sh
     # Startwert TextSize: Tintenhöhe / Anteil an der Zeilenhöhe
     text = node.get("text", "")
     has_desc = any(c in DESCENDERS for c in text)
@@ -452,6 +460,46 @@ def measure_text(ref, plate, node, on_panel=False):
     if bb is not None:
         out["text_size"] = int(round((bb[3] - 2 * stroke) / ratio))
     return out
+
+
+SHADOW_MIN_L = 4.0  # mittlere Abdunklung (L*) im Schattenring, ab der ein Schatten bzw. Hof gilt
+
+
+def text_shadow(L, bgL, sub, glyph):
+    """Sucht die Verschiebung (dx, dy in -3..3), bei der die verschobene Glyphenform ausserhalb der Glyphen am
+    stärksten abdunkelt. (0, 0) mit Abdunklung rundum = Hof (Kontur), sonst Schlagschatten mit Versatz."""
+    D = np.clip(bgL - L, 0, None)
+    D[glyph] = 0
+    g8 = glyph.astype(np.uint8)
+    ring = (cv2.dilate(g8, np.ones((3, 3), np.uint8)) > 0) & ~glyph
+    if ring.sum() < 20:
+        return None
+    best = (float(D[ring].mean()), 0, 0)
+    Hh, Ww = glyph.shape
+    for dy in range(-3, 4):
+        for dx in range(-3, 4):
+            if dx == 0 and dy == 0:
+                continue
+            S = np.zeros_like(glyph)
+            S[max(0, dy):Hh + min(0, dy), max(0, dx):Ww + min(0, dx)] = glyph[max(0, -dy):Hh - max(0, dy), max(0, -dx):Ww - max(0, dx)]
+            region = S & ~glyph
+            if region.sum() < 20:
+                continue
+            v = float(D[region].mean())
+            if v > best[0] * 1.25:
+                best = (v, dx, dy)
+    dark, dx, dy = best
+    if dark < SHADOW_MIN_L:
+        return None
+    S = np.zeros_like(glyph)
+    S[max(0, dy):Hh + min(0, dy), max(0, dx):Ww + min(0, dx)] = glyph[max(0, -dy):Hh - max(0, dy), max(0, -dx):Ww - max(0, dx)]
+    region = (S if (dx or dy) else ring) & ~glyph
+    reg_dark = region & (D > dark * 0.5)
+    col = np.median(sub[reg_dark], 0) * 0.6 if reg_dark.sum() > 5 else np.zeros(3)
+    # Deckung: Abdunklung relativ zum Hintergrund (Schatten schwarz angenommen)
+    bgm = float(np.median(bgL[region])) if region.any() else 50.0
+    alpha = float(np.clip(dark / max(bgm, 1.0) * 1.6, 0.15, 0.7))
+    return {"dx": int(dx), "dy": int(dy), "color": hex_of(col), "transparency": round(1 - alpha, 2), "darkening": round(dark, 1)}
 
 
 def _glyph_components(m, box, origin):

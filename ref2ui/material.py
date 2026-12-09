@@ -110,6 +110,17 @@ def profile_all(ref, scene, meas, params=None):
             out[n["id"]] = prof
             continue
         if n["kind"] == "bar":
+            # Querschnitt getrennt für Füllung und Spur (Rahmen, Abstand, Glanz), je mittlere 60 % des Teils
+            r_ = float((params or {}).get(n["id"], {}).get("ratio", m.get("ratio", 1.0)) or 1.0)
+            fx0, fx1 = box[0] + box[2] * r_ * 0.2, box[0] + box[2] * r_ * 0.8
+            tx0, tx1 = box[0] + box[2] * (r_ + (1 - r_) * 0.2), box[0] + box[2] * (r_ + (1 - r_) * 0.8)
+            sf = stripe_profile(ref, [fx0 - (fx1 - fx0) / 8, box[1], (fx1 - fx0) * 1.25, box[3]], extra=4)
+            st_ = stripe_profile(ref, [tx0 - (tx1 - tx0) / 8, box[1], (tx1 - tx0) * 1.25, box[3]], extra=4) if r_ < 0.9 else None
+            if sf:
+                prof["stripes_fill"] = sf
+            if st_:
+                prof["stripes_track"] = st_
+        if n["kind"] == "bar":
             # nur die Füllung (links bis ratio): dort sitzt die Metall-Textur
             r = float((params or {}).get(n["id"], {}).get("ratio", m.get("ratio", 1.0)) or 1.0)
             fb = [box[0], box[1], max(4, box[2] * r), box[3]]
