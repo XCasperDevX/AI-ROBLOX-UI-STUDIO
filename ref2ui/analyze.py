@@ -6,17 +6,20 @@ Eingabe ist ein Lauf der Stufe components (herausgelöste Texturen dienen nur al
   SPEC.md                   dasselbe als lesbare Bauanleitung
   annotation-karte.jpg      die ganze UI mit nummerierten Kästen (was beschrieben ist, was offen ist)
   annotation-<n>.png        je Komponente: Vorlage mit Messlinien, neu allein aus der Spez, Abweichung, Farbfelder
+  spez-vorschau.png         die ganze UI allein aus spec.json gezeichnet (kein Pixel der Vorlage; Bilder als Platzhalter)
+  spez-vergleich.jpg        Vorlage und Vorschau nebeneinander
 
 Der Nachbau (z. B. React-Luau) arbeitet nur mit spec.json. Die Gegenprobe hier zeichnet allein aus der Spez.
 """
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import cv2
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 from . import components as C
 from . import contact
@@ -76,14 +79,21 @@ def analyze(run, scene_path, out=None, log=print):
         comps[t["name"]] = entry
     _share_plates(cards)
     inst, texts, images = [], [], []
-    for n in scene["nodes"]:
+    tex_by = {t["name"]: t for t in info["texture_list"]}
+    for order, n in enumerate(scene["nodes"]):
         p = place.get(n["id"])
         box = [p["x"], p["y"], p["w"], p["h"]] if p else [int(round(v)) for v in n["box"]]
-        base = {"id": n["id"], "parent": n.get("parent"), "z": n.get("z"), "box": box}
+        base = {"id": n["id"], "parent": n.get("parent"), "z": n.get("z"), "order": order, "box": box}
         if n["kind"] == "text":
             texts.append({**base, "box": [int(round(v)) for v in n["box"]], "text": n.get("text", ""), "align": n.get("align"),
                           "font": {"family": scene.get("font_hints", {}).get(n.get("font_role"), scene.get("font_family")), "role": n.get("font_role")},
                           **_text_info(run, n["id"])})
+        elif n["kind"] == "slot" and p and (tex_by.get(p["texture"]) or {}).get("veil"):
+            v = tex_by[p["texture"]]["veil"]                     # Schleier über dem Scroll-Bereich: reiner Verlauf, also Zahlen
+            inst.append({**base, "component": "Veil", "status": "beschrieben",
+                         "veil": {"color": S._hex(np.array(v["color"]) * 255.0), "direction": v["direction"],
+                                  "alpha_0_at": v["ramp"][0], "alpha_1_at": v["ramp"][1],
+                                  "note": "eine Farbe, Deckung steigt linear von 0 (bei alpha_0_at px ab oberer Kante) auf 1 (bei alpha_1_at)"}})
         elif n["kind"] == "slot":
             images.append({**base, "slot": n.get("slot_kind"), "description": n.get("description", ""), "component": n.get("component"),
                            "variant": n.get("variant"), "note": "Bild oder Icon: nicht aus Zahlen baubar, eigenes Bild oder Vektor nötig"})
@@ -102,9 +112,15 @@ def analyze(run, scene_path, out=None, log=print):
     (out / "SPEC.md").write_text(markdown(doc))
     files = [out / "spec.json", out / "SPEC.md", _map(run, doc, out / "annotation-karte.jpg")]
     files += _cards(cards, out)
+    ref = run / "reference.png"
+    pv = preview(doc, out, ref if ref.exists() else None)
+    files += pv["files"]
     n_ok = sum(1 for e in comps.values() if e["status"] == "beschrieben")
     log(f"[analyze] {n_ok} von {len(comps)} Komponenten-Texturen beschrieben, {len(texts)} Texte, {len(images)} Bilder/Icons -> {out}")
-    return {"out": str(out), "files": [str(f) for f in files],
+    if pv.get("fidelity") is not None:
+        log(f"[analyze] Vorschau allein aus der Spez: {pv['fidelity'] * 100:.1f} % der gemessenen Fläche treffen die Vorlage "
+            f"(ohne Texte und Bilder, {pv['covered'] * 100:.0f} % des Bildes)")
+    return {"out": str(out), "files": [str(f) for f in files], "preview": {k: v for k, v in pv.items() if k != "files"},
             "components": {k: {"status": e["status"], **(e.get("check") or {})} for k, e in comps.items()}}
 
 
@@ -132,6 +148,123 @@ def _share_plates(cards):
             res, img, de = S.check(sp, tex, seen)
             e.update({"spec": sp, "check": res, "status": "beschrieben" if res["soft"] >= SPEC_OK else "unvollständig"})
             m[4], m[5] = img, de
+
+
+# ---------------------------------------------------------------- Vorschau allein aus spec.json
+
+def _text_font(size, heavy=True):
+    d = os.environ.get("ROBLOX_FONTS_DIR", "")
+    for p in ((Path(d) / ("Montserrat-Black.ttf" if heavy else "Montserrat-Bold.ttf")) if d else None,
+              "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"):
+        try:
+            if p:
+                return ImageFont.truetype(str(p), size)
+        except OSError:
+            continue
+    return ImageFont.load_default()
+
+
+def preview(doc, out, reference=None):
+    """Die ganze UI nur aus spec.json: Komponenten aus ihren Zahlen gezeichnet, Texte grob gesetzt, Bilder als Platzhalter.
+    Reihenfolge nach z und Lage im Baum, Kinder eines Scroll-Bereichs werden auf ihn zugeschnitten.
+    Mit reference: Vergleichsbild und Treue auf der Fläche der Komponenten (ohne Text- und Bild-Kästen)."""
+    out = Path(out)
+    W, H = doc["source"]["size"]
+    canvas = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    covered = np.zeros((H, W), bool)
+    holes = np.zeros((H, W), bool)
+    cache = {}
+    every = [(0, i) for i in doc["instances"]] + [(1, i) for i in doc["images"]] + [(2, t) for t in doc["texts"]]
+    by_id = {it["id"]: it for _, it in every}
+
+    def clip_of(it):
+        """Kasten des nächsten Vorfahren mit clip (Scroll-Bereich) oder das ganze Bild."""
+        p, guard = by_id.get(it.get("parent")), 0
+        while p is not None and guard < 20:
+            if p.get("clip"):
+                x, y, w, h = p["box"]
+                return max(x, 0), max(y, 0), min(x + w, W), min(y + h, H)
+            p, guard = by_id.get(p.get("parent")), guard + 1
+        return 0, 0, W, H
+
+    def put(rgba, x, y, clip):
+        """RGBA-Feld (float 0..255) an (x, y) über die Leinwand legen, auf clip beschnitten: liefert den Ausschnitt."""
+        x0, y0, x1, y1 = max(x, clip[0]), max(y, clip[1]), min(x + rgba.shape[1], clip[2]), min(y + rgba.shape[0], clip[3])
+        if x1 <= x0 or y1 <= y0:
+            return None
+        part = np.clip(rgba[y0 - y:y1 - y, x0 - x:x1 - x], 0, 255).astype(np.uint8)
+        canvas.alpha_composite(Image.fromarray(part, "RGBA"), (x0, y0))
+        return x0, y0, x1, y1
+
+    for kind, it in sorted(every, key=lambda q: (q[1].get("z") or 0, q[1].get("order") or 0)):
+        x, y, w, h = [int(v) for v in it["box"]]
+        clip = clip_of(it)
+        if kind == 0 and it.get("veil"):
+            v = it["veil"]
+            ys = np.arange(h) + 0.5
+            al = np.clip((ys - v["alpha_0_at"]) / (v["alpha_1_at"] - v["alpha_0_at"]), 0, 1)
+            rgba = np.concatenate([np.broadcast_to(np.array(S._rgb(v["color"]), float), (h, w, 3)),
+                                   np.broadcast_to((al * 255.0)[:, None, None], (h, w, 1))], -1)
+            put(rgba, x, y, clip)
+        elif kind == 0:
+            e = doc["components"].get(it.get("spec") or "")
+            if not e or not e.get("spec"):
+                continue
+            if it["spec"] not in cache:
+                cache[it["spec"]] = (S.draw(e["spec"]), S.region(e["spec"]))
+            img, reg = cache[it["spec"]]
+            r = put(img, x, y, clip)
+            if r:
+                x0, y0, x1, y1 = r
+                covered[y0:y1, x0:x1] |= reg[y0 - y:y1 - y, x0 - x:x1 - x] & (img[y0 - y:y1 - y, x0 - x:x1 - x, 3] > 250)
+        else:
+            x0, y0, x1, y1 = max(x, clip[0]), max(y, clip[1]), min(x + w, clip[2]), min(y + h, clip[3])
+            if x1 <= x0 or y1 <= y0:
+                continue
+            holes[max(y0 - 3, 0):y1 + 3, max(x0 - 3, 0):x1 + 3] = True
+            layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+            d = ImageDraw.Draw(layer)
+            if kind == 1:                                        # Bild/Icon: Platzhalter, kein Inhalt aus der Vorlage
+                d.rectangle([x, y, x + w - 1, y + h - 1], fill=(150, 150, 170, 46), outline=(215, 215, 230, 150))
+                d.line([x, y, x + w - 1, y + h - 1], fill=(215, 215, 230, 80))
+                d.line([x, y + h - 1, x + w - 1, y], fill=(215, 215, 230, 80))
+            else:
+                txt = it.get("text") or ""
+                heavy = it["font"].get("role") not in ("soft", "plain", "caps")
+                size = max(6, int(h * 1.05))
+                f = _text_font(size, heavy)
+                bb = d.textbbox((0, 0), txt, font=f)
+                while size > 6 and (bb[2] - bb[0] > w or bb[3] - bb[1] > h):
+                    size -= 1
+                    f = _text_font(size, heavy)
+                    bb = d.textbbox((0, 0), txt, font=f)
+                tx = x if it.get("align") == "left" else x + w - (bb[2] - bb[0]) if it.get("align") == "right" else x + (w - (bb[2] - bb[0])) // 2
+                oc = it.get("outline_color")
+                d.text((tx - bb[0], y + (h - (bb[3] - bb[1])) // 2 - bb[1]), txt, font=f, fill=it.get("color") or "#FFFFFF",
+                       stroke_width=2 if oc and size >= 18 else 0, stroke_fill=oc)
+            canvas.alpha_composite(layer.crop((x0, y0, x1, y1)), (x0, y0))
+    f1 = out / "spez-vorschau.png"
+    canvas.save(f1)
+    res = {"files": [f1], "fidelity": None}
+    if reference is not None:
+        ref = np.asarray(Image.open(reference).convert("RGB").resize((W, H))).astype(np.float32)
+        bg = Image.new("RGB", (W, H), (12, 10, 18))
+        bg.paste(canvas, (0, 0), canvas)
+        pv = np.asarray(bg).astype(np.float32)
+        m = covered & ~holes
+        de = L.delta_e(L.srgb_to_lab(pv / 255.0), L.srgb_to_lab(ref / 255.0))
+        res.update({"fidelity": round(float((de[m] < 8).mean()), 4) if m.any() else None, "covered": round(float(m.mean()), 3)})
+        side = Image.new("RGB", (W, H * 2 + 60), (10, 10, 14))
+        dd = ImageDraw.Draw(side)
+        dd.text((10, 6), "Vorlage", fill=(235, 235, 240), font=C._font(16))
+        side.paste(Image.fromarray(ref.astype(np.uint8)), (0, 28))
+        dd.text((10, H + 34), "Vorschau allein aus spec.json (kein Pixel der Vorlage; Bilder und Icons als Platzhalter, Texte grob gesetzt)",
+                fill=(235, 235, 240), font=C._font(16))
+        side.paste(bg, (0, H + 58))
+        f2 = out / "spez-vergleich.jpg"
+        side.save(f2, quality=88)
+        res["files"].append(f2)
+    return res
 
 
 # ---------------------------------------------------------------- lesbare Bauanleitung
