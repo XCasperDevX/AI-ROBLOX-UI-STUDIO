@@ -19,40 +19,15 @@ import copy
 
 from . import config
 
-FONT_FAMILY = {
-    "FredokaOne": "rbxasset://fonts/families/FredokaOne.json",
-    "GothamSSm": "rbxasset://fonts/families/GothamSSm.json",
-    "Montserrat": "rbxasset://fonts/families/Montserrat.json",
-    "LuckiestGuy": "rbxasset://fonts/families/LuckiestGuy.json",
-    "Bangers": "rbxasset://fonts/families/Bangers.json",
-    "Nunito": "rbxasset://fonts/families/Nunito.json",
-    "Oswald": "rbxasset://fonts/families/Oswald.json",
-    "Ubuntu": "rbxasset://fonts/families/Ubuntu.json",
-    "TitilliumWeb": "rbxasset://fonts/families/TitilliumWeb.json",
-    "BuilderSans": "rbxasset://fonts/families/BuilderSans.json",
-    "Roboto": "rbxasset://fonts/families/Roboto.json",
-    "Arimo": "rbxasset://fonts/families/Arimo.json",
-    "SourceSansPro": "rbxasset://fonts/families/SourceSansPro.json",
-    "DenkOne": "rbxasset://fonts/families/DenkOne.json",
-    "Sarpanch": "rbxasset://fonts/families/Sarpanch.json",
-    "Merriweather": "rbxasset://fonts/families/Merriweather.json",
-    "RobotoCondensed": "rbxasset://fonts/families/RobotoCondensed.json",
-    "Guru": "rbxasset://fonts/families/Guru.json",
-    "AccanthisADFStd": "rbxasset://fonts/families/AccanthisADFStd.json",
-    "RomanAntique": "rbxasset://fonts/families/RomanAntique.json",
-    "Balthazar": "rbxasset://fonts/families/Balthazar.json",
-    "Fondamento": "rbxasset://fonts/families/Fondamento.json",
-    "GrenzeGotisch": "rbxasset://fonts/families/GrenzeGotisch.json",
-    # Creator Marketplace (Font.fromId), in Studio geprüft 2026-12-09
-    "LibreBaskerville": "rbxassetid://12187365769",
-    "Lora": "rbxassetid://12187366657",
-    "PTSerif": "rbxassetid://12187606624",
-    "PlayfairDisplay": "rbxassetid://12187374765",
-}
+def family_uri(fam):
+    """Roblox-URI einer Familie: rbxasset://fonts/families/<Name>.json oder rbxassetid://<id> (Creator Store)."""
+    t = config.font_table()
+    k = config.font_key(fam) or "FredokaOne"
+    return t[k]["family"]
 
 
 def font_value(font):
-    v = {"$type": "Font", "family": FONT_FAMILY.get(font["family"], FONT_FAMILY["FredokaOne"]), "weight": font.get("weight", "Regular")}
+    v = {"$type": "Font", "family": family_uri(font["family"]), "weight": font.get("weight", "Regular")}
     if font.get("style") == "Italic":
         v["style"] = "Italic"
     return v

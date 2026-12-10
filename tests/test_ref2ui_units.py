@@ -9,7 +9,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 cv2 = pytest.importorskip("cv2")
 
-from ref2ui import build, config, icons, measure, vision  # noqa: E402
+from ref2ui import build, config, fontmatch, icons, measure, vision  # noqa: E402
 from ref2ui.fit import Fitter  # noqa: E402
 
 
@@ -121,7 +121,7 @@ def test_shape_err_prefers_same_glyphs():
     c = np.zeros((20, 60), np.uint8)
     cv2.putText(c, "Ab", (2, 17), cv2.FONT_HERSHEY_TRIPLEX, 0.6, 255, 3)
     c = c.astype(np.float32) / 255
-    assert Fitter._shape_err(a, b) < Fitter._shape_err(a, c)
+    assert fontmatch.shape_err(a, b) < fontmatch.shape_err(a, c)
 
 
 def test_stage_wraps_export():
@@ -184,3 +184,97 @@ def test_lines_resolve_scene_and_uncovered():
     assert x == 20 and x + w == 300          # Länge: Vereinigung mit der Szenen-Box
     assert 57 <= y <= 61 and h <= 6          # Lage und Dicke aus der Messung
     assert not [u for u in lines.uncovered(found, scene) if u["id"] == d["id"]]
+
+
+def test_components_matte_exact():
+    """Farbe und Deckung gegen den Untergrund: zusammengesetzt ergibt sich wieder das beobachtete Bild."""
+    from ref2ui import components
+    rng = np.random.default_rng(3)
+    bg = rng.random((20, 30, 3)).astype(np.float32)
+    obs = bg.copy()
+    obs[5:15, 8:22] = rng.random((10, 14, 3)).astype(np.float32)
+    fg, a = components.matte(obs, bg)
+    back = a[..., None] * fg + (1 - a[..., None]) * bg
+    assert np.abs(back - obs)[a > 0].max() < 2e-3
+    assert a[0, 0] == 0 and a[5:15, 8:22].mean() > 0.9
+
+
+def test_components_share_identical_cards():
+    """Zwei gleiche Karten auf glattem Grund: exakte Zerlegung, eine geteilte Textur, fast verlustfrei."""
+    from ref2ui import components
+    H, W = 120, 260
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    ref = np.dstack([0.10 + 0.0004 * xx, 0.08 + 0.0 * xx, 0.16 + 0.0005 * yy]).astype(np.float32)
+    card = np.zeros((60, 80, 3), np.float32)
+    card[:] = (0.55, 0.15, 0.25)
+    card[:3] = card[-3:] = card[:, :3] = card[:, -3:] = (0.95, 0.5, 0.6)
+    card[10:20, 10:70] = (0.2, 0.05, 0.1)
+    for x in (30, 150):
+        ref[30:90, x:x + 80] = card
+    nodes = [{"id": f"card-{i}", "kind": "panel", "box": [x, 30, 80, 60], "parent": None, "z": 1, "component": "Card", "variant": "red"}
+             for i, x in enumerate((30, 150))]
+    scene = {"version": 1, "image": {"width": W, "height": H}, "nodes": nodes}
+    params = {n["id"]: dict(zip("xywh", n["box"])) for n in nodes}
+    plate = components.component_plate(ref, scene, params)
+    layers, exact = components.decompose(ref, plate, scene, params)
+    assert components.fidelity(ref, exact)["fidelity"] > 0.999
+    textures = components.share(layers)
+    assert len(textures) == 1 and len(textures[0]["uses"]) == 2
+    img = components.assemble(plate, layers, textures)
+    assert components.fidelity(ref, img)["fidelity"] > 0.995
+
+
+def test_components_veil_and_clip():
+    """Zwei gleiche Karten, die untere unter einem Schleier und am Scroll-Rand abgeschnitten:
+    Der Schleier wird als Verlauf gemessen, beide Karten teilen eine Textur, nichts wird über den Schnitt gemalt."""
+    from ref2ui import components
+    H, W = 240, 200
+    rng = np.random.default_rng(3)
+    ref = np.zeros((H, W, 3), np.float32)
+    ref[:] = (0.12, 0.10, 0.20)
+    card = np.zeros((90, 120, 3), np.float32)
+    card[:] = (0.25, 0.45, 0.75)
+    card[:4] = card[-4:] = card[:, :4] = card[:, -4:] = (0.9, 0.95, 1.0)
+    card += rng.uniform(-0.12, 0.12, card.shape).astype(np.float32) * (np.arange(120)[None, :, None] % 7 < 3)
+    card = np.clip(card, 0, 1)
+    ref[20:110, 40:160] = card
+    ref[130:220, 40:160] = card
+    color = np.array([0.03, 0.02, 0.06], np.float32)
+    alpha = np.clip((np.arange(H) - 140) / 60.0, 0, 1).astype(np.float32)[:, None, None]
+    ref = ((1 - alpha) * ref + alpha * color).astype(np.float32)
+    ref[200:] = (0.3, 0.3, 0.3)                    # unter dem Scroll-Bereich: etwas anderes, darf nicht übermalt werden
+    nodes = [{"id": "list", "kind": "group", "box": [0, 0, 200, 200], "parent": None, "z": 1, "clip": True},
+             {"id": "card-a", "kind": "panel", "box": [40, 20, 120, 90], "parent": "list", "z": 1, "component": "Card", "variant": "blue"},
+             {"id": "card-b", "kind": "panel", "box": [40, 130, 120, 90], "parent": "list", "z": 1, "component": "Card", "variant": "blue"},
+             {"id": "veil", "kind": "slot", "slot_kind": "effect", "veil": "down", "box": [0, 135, 200, 65], "parent": "list", "z": 5}]
+    scene = {"version": 1, "image": {"width": W, "height": H}, "nodes": nodes}
+    params = {n["id"]: dict(zip("xywh", n["box"])) for n in nodes}
+    plate = components.component_plate(ref, scene, params)
+    layers, exact = components.decompose(ref, plate, scene, params)
+    assert components.fidelity(ref, exact)["fidelity"] > 0.999
+    veil = next(l for l in layers if l["id"] == "veil")["veil"]
+    rows = np.arange(135, 200)
+    want = np.clip((rows - 140) / 60.0, 0, 1)
+    assert np.abs(veil["alpha"] - want).max() < 0.08
+    assert np.abs(veil["color"] - color).max() < 0.05
+    textures = components.share(layers)
+    cards = [t for t in textures if t["component"] == "Card"]
+    assert len(cards) == 1 and len(cards[0]["uses"]) == 2
+    img = components.assemble(plate, layers, textures)
+    assert np.abs(img[200:] - ref[200:]).max() < 0.02     # Schnitt eingehalten
+
+
+def test_components_compensate_restores_under_soft_layer():
+    """Eine einmalige Fläche gleicht aus, was eine halbdurchsichtige Ebene darüber nicht trifft."""
+    from ref2ui import components
+    ref = np.full((20, 20, 3), 0.5, np.float32)
+    ref[5:15, 5:15] = (0.6, 0.4, 0.5)
+    base = {"id": "base", "kind": "panel", "box": [0, 0, 20, 20]}
+    soft = {"id": "soft", "kind": "panel", "box": [5, 5, 15, 15]}
+    tb = {"name": "Base", "rgb": np.full((20, 20, 3), 0.5, np.float32), "a": np.ones((20, 20), np.float32),
+          "uses": [{"id": "base", "x": 0, "y": 0, "w": 20, "h": 20}]}
+    ts = {"name": "Soft", "rgb": np.full((10, 10, 3), 0.9, np.float32), "a": np.full((10, 10), 0.2, np.float32),
+          "uses": [{"id": "soft", "x": 5, "y": 5, "w": 10, "h": 10}, {"id": "soft2", "x": 99, "y": 99, "w": 10, "h": 10}]}
+    components.compensate(ref, [base, soft], [tb, ts])
+    img = components.assemble(np.zeros_like(ref), [base, soft], [tb, ts])
+    assert np.abs(img - ref).max() < 0.01

@@ -126,7 +126,8 @@ Kurz: was gebaut wurde, Pfad des Dokuments, ob es 0 Fehler hat, welche Beta-Feat
 
 ## Komponenten aus der Design-Datei
 
-- Definition (nur in der Design-Datei, unter `components`): `inputs` (typisiert: string, number, boolean, Content, Color3, event), `variants` (zusätzliche Tags am Wurzelknoten, gestylt über Regeln in einem Library-StyleSheet), `root` (Teilbaum wie im Dokument, Werte als `{"$input": "label"}`, Events als `"Activated": [{"$input": "onActivated"}]`).
+- Definition (nur in der Design-Datei, unter `components`): `inputs` (typisiert: string, number, boolean, Content, Color3, event), `variants` (zusätzliche Tags am Wurzelknoten, gestylt über Regeln in einem Library-StyleSheet), `root` (Teilbaum wie im Dokument, Werte als `{"$input": "label"}`, eine number-Eingabe auch als einzelne Zahl in UDim/UDim2, z. B. `"Size": {"$type": "UDim2", "value": [{"$input": "value"}, 0, 1, 0]}`, Events als `"Activated": [{"$input": "onActivated"}]`).
+- Eine Komponente darf andere Komponenten enthalten (z. B. Karte mit Balken): Knoten mit `component` in `root` (nie die Wurzel, nie im Kreis), Eingaben reicht man mit `{"$input": "barValue"}` weiter. Eine Color3-Eingabe darf als Farbe eines ColorSequence-Stützpunkts stehen.
 - Verwendung im Dokument: `className` wie die Wurzel der Komponente, `name`, Position/Grösse unter `properties`, keine eigenen `children` oder `events`. Event-Eingaben bekommen eine Liste von Action-ids.
 - Validator (V13): unbekannte Komponente, unbekannte Variante, unbekannte oder falsch typisierte Eingaben, fehlende Pflicht-Eingaben sind Fehler.
 - Vorschau und Validator setzen die Komponente ein, der React-Export ruft sie aus `_Design` auf (eine Definition, dieselbe Instanzstruktur in jeder UI).

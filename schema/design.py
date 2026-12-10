@@ -232,6 +232,18 @@ def _walk_nodes(node):
         yield from _walk_nodes(ch)
 
 
+def _reachable(name, components, seen=None):
+    """Alle Komponenten, die name direkt oder ueber andere benutzt (mit name selbst)."""
+    seen = set() if seen is None else seen
+    if name in seen or name not in (components or {}):
+        return seen
+    seen.add(name)
+    for n in _walk_nodes(components[name]["root"]):
+        if "component" in n:
+            _reachable(n["component"].get("name"), components, seen)
+    return seen
+
+
 def definition_errors(components):
     """Pruefungen an den Definitionen selbst (Stufe 2, Punkt 9)."""
     errs = []
@@ -246,8 +258,16 @@ def definition_errors(components):
             if n.get("id") in ids:
                 errs.append(f"V13 Komponente {name}: id '{n.get('id')}' doppelt")
             ids.add(n.get("id"))
-            if "repeat" in n or "component" in n:
-                errs.append(f"V13 Komponente {name}, {n.get('id')}: repeat und verschachtelte Komponenten sind (noch) nicht erlaubt")
+            if "repeat" in n:
+                errs.append(f"V13 Komponente {name}, {n.get('id')}: repeat ist in einer Komponente (noch) nicht erlaubt")
+            if "component" in n:
+                # Komponente in einer Komponente (z. B. Karte mit Balken): nie an der Wurzel, nie im Kreis
+                if n is root:
+                    errs.append(f"V13 Komponente {name}: die Wurzel darf nicht selbst eine Komponente sein")
+                elif name in _reachable(n["component"].get("name"), components):
+                    errs.append(f"V13 Komponente {name}, {n.get('id')}: Komponenten rufen sich im Kreis auf ({n['component'].get('name')})")
+                else:
+                    errs += [e.replace("V13 ", f"V13 Komponente {name}, ", 1) for e in usage_errors(n, components, inputs)]
             if '"$state"' in json.dumps(n.get("properties", {})) or '"$state"' in json.dumps(n.get("tags", [])):
                 errs.append(f"V13 Komponente {name}, {n.get('id')}: $state in einer Komponente; Werte kommen ueber inputs")
             for ev, lst in (n.get("events") or {}).items():
@@ -280,8 +300,10 @@ def _type_ok(t, v):
     return False
 
 
-def usage_errors(node, components):
-    """Fehler an einem Knoten mit component (unbekannt, Variante, Eingaben, Klasse)."""
+def usage_errors(node, components, outer_inputs=None):
+    """Fehler an einem Knoten mit component (unbekannt, Variante, Eingaben, Klasse).
+    outer_inputs: Eingaben der umgebenden Komponente, wenn der Knoten in einer Definition steht; dann darf ein
+    Wert {"$input": name} sein und muss denselben Typ haben."""
     use = node["component"]
     name = use["name"]
     where = f"{node['id']} (Komponente {name})"
@@ -295,6 +317,10 @@ def usage_errors(node, components):
     for k, v in (use.get("props") or {}).items():
         if k not in inputs:
             errs.append(f"V13 {where}: Eingabe '{k}' gibt es nicht (bekannt: {', '.join(sorted(inputs)) or 'keine'})")
+        elif outer_inputs is not None and _is_input(v):
+            t = (outer_inputs.get(v["$input"]) or {}).get("type")
+            if t is not None and t != inputs[k]["type"]:
+                errs.append(f"V13 {where}: Eingabe '{k}' erwartet {inputs[k]['type']}, die Eingabe '{v['$input']}' ist {t}")
         elif not _type_ok(inputs[k]["type"], v):
             errs.append(f"V13 {where}: Eingabe '{k}' erwartet {inputs[k]['type']}, bekommen {json.dumps(v)[:80]}")
     for k, spec in inputs.items():
@@ -317,6 +343,8 @@ def _subst(obj, values):
         out = {}
         for k, v in obj.items():
             nv = _subst(v, values)
+            if k == "color" and _is_input(v) and isinstance(nv, dict) and nv.get("$type") == "Color3":
+                nv = nv["value"]                                 # Color3-Eingabe als Stuetzpunkt eines ColorSequence
             if nv is not None:
                 out[k] = nv
         return out
@@ -333,12 +361,22 @@ def _subst(obj, values):
     return obj
 
 
-def instantiate(node, comp):
-    """Knoten mit component -> normaler Teilbaum (Vorschau, Validator, Instances-Export)."""
+def instantiate(node, comp, components=None):
+    """Knoten mit component -> normaler Teilbaum (Vorschau, Validator, Instances-Export).
+    components: alle Definitionen, damit Komponenten in der Komponente ebenfalls eingesetzt werden."""
     use = node["component"]
     values = {k: s["default"] for k, s in comp.get("inputs", {}).items() if "default" in s}
     values.update(use.get("props") or {})
     root = _subst(copy.deepcopy(comp["root"]), values)
+
+    def nested(n):
+        kids = n.get("children", [])
+        for i, ch in enumerate(kids):
+            if "component" in ch and ch["component"].get("name") in (components or {}):
+                kids[i] = instantiate(ch, components[ch["component"]["name"]], components)
+            else:
+                nested(ch)
+    nested(root)
     prefix = node["id"]
     for n in _walk_nodes(root):
         if n is not root:
@@ -369,7 +407,7 @@ def expand(doc, components, errs):
                 e = usage_errors(ch, components)
                 errs.extend(e)
                 if not e:
-                    kids[i] = instantiate(ch, components[ch["component"]["name"]])
+                    kids[i] = instantiate(ch, components[ch["component"]["name"]], components)
                     continue
             visit(ch)
     for s in doc.get("screens") or [doc.get("root")]:

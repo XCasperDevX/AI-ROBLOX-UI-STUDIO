@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from . import bake_text, material, config, vision, lines as linesmod, measure, build, fit, slots as slotmod, score, effects, critic, report, hybrid, overlay
+from . import bake_text, material, config, fontmatch, sharpness, vision, lines as linesmod, measure, build, fit, slots as slotmod, score, effects, critic, report, hybrid, overlay
 from .imageops import to_float, box_mask, background_plate
 from .render import Renderer
 
@@ -128,13 +128,21 @@ def _run(image: str, out: str, vision_file: str | None = None, own_assets: bool 
             params, fit_info = cached["params"], cached["fit_info"]
             font, font_table = fit_info["font"], fit_info["font_candidates"]
             fitter.font = font
+            fitter.blur = (fit_info.get("sharpness") or {}).get("sigma", 0.0)
             meas.update(cached.get("meas_overlay", {}))
             if any(v.get("applied") for v in fit_info.get("overlays", {}).values()):
                 fitter.slots = slotmod.fit_assets(ref, scene, work / "slots", overlays=fit_info["overlays"])
             log(f"[fit] aus Cache, Schrift: {_fonts_txt(font)}")
         else:
-            font, font_table = fitter.match_font(params)
-            log(f"[fit] Schrift: {_fonts_txt(font)}")
+            font, font_table, font_info = fontmatch.match(renderer, work, ref, scene, meas, params, log)
+            fitter.font = dict(font)
+            fitter.renders += font_info["renders"]
+            log(f"[fit] Schrift: {_fonts_txt(font)} (aus {font_info['faces']} Schnitten in {font_info['families']} Familien)")
+            # Schärfe der Vorlage an den Flächen-Kanten messen; die Schleife vergleicht dann gleich scharfe Bilder
+            sharp = sharpness.estimate(ref, fitter.render(params, "sharp"), scene, params)
+            fitter.blur = sharp["sigma"]
+            if sharp["sigma"]:
+                log(f"[fit] Vorlage ist unscharf (Sigma {sharp['ref']} px an {sharp['edges']} Kanten): Renderings werden um {sharp['sigma']} px angeglichen")
             # durchscheinende Overlays gegen die UI darunter messen, Slot-Ausschnitte darunter entmischen
             ov = overlay.measure(fitter, scene, meas, params, work, log=log)
             under = []
@@ -146,6 +154,8 @@ def _run(image: str, out: str, vision_file: str | None = None, own_assets: bool 
             fit_info["overlays"] = ov
             fit_info["font"] = font
             fit_info["font_candidates"] = font_table
+            fit_info["font_match"] = font_info
+            fit_info["sharpness"] = sharp
             cache_p.write_text(json.dumps({"key": key, "params": params, "fit_info": fit_info,
                                            "meas_overlay": {k: meas[k] for k in [k for k, v in fit_info["overlays"].items() if v.get("applied")] + under}}), encoding="utf8")
         stages["fit"] = fit_info
@@ -239,7 +249,9 @@ def _run(image: str, out: str, vision_file: str | None = None, own_assets: bool 
             log(f"[material] {need} Flächen mit Korn-Textur")
 
         # 9 score
-        sc = score.evaluate(ref, fit_img, prev, scene, params, ignore, out, final_is_export=bool(raster) or bool(stages['material']['grain_nodes']))
+        sc = score.evaluate(ref, fit_img, prev, scene, params, ignore, out, final_is_export=bool(raster) or bool(stages['material']['grain_nodes']),
+                            blur=fitter.blur)
+        sc["sharpness"] = stages["fit"].get("sharpness")
         stages["score"] = sc
         log(f"[score] UI-Treue {sc['ui']['fidelity']:.3f}, Gesamtbild (Export) {sc['export_full']['fidelity']:.3f}")
 

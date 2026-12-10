@@ -71,10 +71,18 @@ def _snap(img, box):
     return b if ok else None
 
 
-def evaluate(ref, fit_img, prev, scene, params, ignore, out, final_is_export=False):
+def evaluate(ref, fit_img, prev, scene, params, ignore, out, final_is_export=False, blur=0.0):
+    """blur > 0: die Vorlage ist unscharf (sharpness.estimate); gewertet wird das um blur angeglichene Rendering,
+    die Werte des scharfen Renderings stehen zusätzlich unter "ui_raw" / "export_full_raw"."""
     from .measure import measure_text
+    from .sharpness import apply as _soften
     H, W = ref.shape[:2]
     ref_lab = srgb_to_lab(ref)
+    raw_fit, raw_prev = fit_img, prev
+    de_fit_raw = de_map(ref_lab, raw_fit)
+    de_exp_raw = de_map(ref_lab, raw_prev)
+    if blur:
+        fit_img, prev = _soften(fit_img, blur), _soften(prev, blur)
     de_fit = de_map(ref_lab, fit_img)
     de_exp = de_map(ref_lab, prev)
     valid = ~ignore
@@ -87,6 +95,9 @@ def evaluate(ref, fit_img, prev, scene, params, ignore, out, final_is_export=Fal
     de_ui = de_exp if final_is_export else de_fit
     res["ui"] = res["ui_export"] if final_is_export else res["ui_native"]
     res["ui_source"] = "export (hybrid)" if final_is_export else "native (fit)"
+    res["blur"] = float(blur or 0.0)
+    res["ui_raw"] = region_stats(de_exp_raw if final_is_export else de_fit_raw, ui_mask)
+    res["export_full_raw"] = region_stats(de_exp_raw, valid)
     res["areas"] = {k: region_stats(de_ui, m & valid & ~slot_mask) for k, m in masks.items()}
     res["areas"] = {k: v for k, v in res["areas"].items() if v}
     # Text und Flächen getrennt: Kantenglättung der Schrift begrenzt die Text-Treue, das soll die
@@ -117,13 +128,13 @@ def evaluate(ref, fit_img, prev, scene, params, ignore, out, final_is_export=Fal
     for n in ui_nodes:
         if n["kind"] == "text":
             a = measure_text(ref, plate, n, on_panel(n)).get("ink")
-            b = measure_text(fit_img, plate, n, on_panel(n)).get("ink")
+            b = measure_text(raw_fit, plate, n, on_panel(n)).get("ink")
             if a and b:
                 errs.append(np.abs(np.array(a) - np.array(b)).mean())
         elif n["kind"] == "panel":
             p = params[n["id"]]
             box = [p["x"], p["y"], p["w"], p["h"]]
-            a, b = _snap(ref, box), _snap(fit_img, box)
+            a, b = _snap(ref, box), _snap(raw_fit, box)
             if a and b:
                 errs.append(np.abs(np.array(a) - np.array(b)).mean())
     # Wahrnehmungs-Masse je Element (SSIM, dE, Kanten, Korn) auf dem gewerteten Bild
@@ -136,7 +147,7 @@ def evaluate(ref, fit_img, prev, scene, params, ignore, out, final_is_export=Fal
     # Vergleichsbild
     with Image.open(Path(out) / "heatmap.png") as _im:
         hm = np.asarray(_im.convert("RGB"))
-    tiles = [(ref * 255).astype(np.uint8), (prev * 255).astype(np.uint8), (fit_img * 255).astype(np.uint8), hm]
+    tiles = [(ref * 255).astype(np.uint8), (raw_prev * 255).astype(np.uint8), (raw_fit * 255).astype(np.uint8), hm]
     small = [np.asarray(Image.fromarray(t).resize((W // 2, H // 2), Image.LANCZOS)) for t in tiles]
     grid = np.vstack([np.hstack(small[:2]), np.hstack(small[2:])])
     Image.fromarray(grid).save(Path(out) / "compare.png")

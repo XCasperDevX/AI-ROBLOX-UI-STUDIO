@@ -323,14 +323,36 @@ class Exporter:
     def asset_uri(self, asset_id):
         return f"Assets[{lstr(asset_id)}]"
 
+    def num(self, x):
+        """Zahl in UDim/UDim2. In einer Komponente darf dort eine Zahl-Eingabe stehen ({"$input": name}),
+        z. B. Size.X.Scale = Wert eines Balkens."""
+        if isinstance(x, dict) and set(x) == {"$input"}:
+            local = getattr(self, "input_local", {})
+            if x["$input"] not in local:
+                raise ExportError(f"$input '{x['$input']}' ausserhalb einer Komponente")
+            expr, itype = local[x["$input"]]
+            if itype != "number":
+                raise ExportError(f"$input '{x['$input']}' in UDim/UDim2 muss vom Typ number sein")
+            return expr
+        return lnum(x)
+
+    def color(self, x):
+        """Farbe eines ColorSequence-Stuetzpunkts: Hex-Text oder in einer Komponente eine Color3-Eingabe."""
+        if isinstance(x, dict) and set(x) == {"$input"}:
+            local = getattr(self, "input_local", {})
+            if x["$input"] not in local or local[x["$input"]][1] != "Color3":
+                raise ExportError(f"$input '{x['$input']}' in ColorSequence muss eine Color3-Eingabe der Komponente sein")
+            return local[x["$input"]][0]
+        return f"Color3.fromHex({lstr(x)})"
+
     def typed(self, v, pinfo=None, mode="node"):
         """TypedValue -> Luau-Ausdruck. mode: node | style | token | plain."""
         t = v["$type"]
         a = v.get("value")
         if t == "UDim":
-            return f"UDim.new({lnum(a[0])}, {lnum(a[1])})"
+            return f"UDim.new({self.num(a[0])}, {self.num(a[1])})"
         if t == "UDim2":
-            return f"UDim2.new({', '.join(lnum(x) for x in a)})"
+            return f"UDim2.new({', '.join(self.num(x) for x in a)})"
         if t == "Vector2":
             return f"Vector2.new({lnum(a[0])}, {lnum(a[1])})"
         if t == "Vector3":
@@ -350,7 +372,7 @@ class Exporter:
             fam = self.asset_uri(fam["asset"]) if isinstance(fam, dict) else lstr(fam)
             return f"Font.new({fam}, Enum.FontWeight.{v.get('weight', 'Regular')}, Enum.FontStyle.{v.get('style', 'Normal')})"
         if t == "ColorSequence":
-            kps = ", ".join(f"ColorSequenceKeypoint.new({lnum(k['time'])}, Color3.fromHex({lstr(k['color'])}))" for k in v["keypoints"])
+            kps = ", ".join(f"ColorSequenceKeypoint.new({lnum(k['time'])}, {self.color(k['color'])})" for k in v["keypoints"])
             return f"ColorSequence.new({{ {kps} }})"
         if t == "NumberSequence":
             kps = ", ".join(f"NumberSequenceKeypoint.new({lnum(k['time'])}, {lnum(k['value'])}, {lnum(k.get('envelope', 0))})" for k in v["keypoints"])
@@ -1118,8 +1140,12 @@ class Exporter:
         where = node["id"]
         if comp is None:
             raise ExportError(f"{where}: Komponente {use['name']} unbekannt")
-        self.uses_components = True
-        c.line(f"{lead}e(Design.Components.{use['name']}, {{")
+        if getattr(self, "in_design", False):                   # Komponente in einer Komponente: Nachbar-Modul in _Design
+            self.nested_components.add(use["name"])
+            c.line(f"{lead}e(Comp_{use['name']}, {{")
+        else:
+            self.uses_components = True
+            c.line(f"{lead}e(Design.Components.{use['name']}, {{")
         c.indent()
         c.line(f"key = {key},")
         c.line(f"name = {lstr(node['name'])},")
@@ -1143,7 +1169,9 @@ class Exporter:
                 c.dedent()
                 c.line("end,")
             else:
-                c.line(f"{k} = {self.node_value(v, self.INPUT_PINFO.get(t), scope, f'{where}.component.props.{k}')},")
+                # Content-Eingaben reisen als URI-Text (Typ string in Props); erst an der Property wird daraus Content
+                pin = None if t == "Content" else self.INPUT_PINFO.get(t)
+                c.line(f"{k} = {self.node_value(v, pin, scope, f'{where}.component.props.{k}')},")
         direct = dict(node.get("properties") or {})
         cls = node["className"]
         root_props = []
@@ -1888,6 +1916,9 @@ def gen_component_module(cname, comp, design, registry, packages, runtime):
     pseudo = {"schemaVersion": 2, "target": "roblox", "meta": {"name": cname}, "root": root}
     ex = Exporter(pseudo, registry, packages=packages, runtime=runtime)
     ex.module = DESIGN_MODULE
+    ex.components = design.get("components", {})
+    ex.in_design = True
+    ex.nested_components = set()
     inputs = comp.get("inputs", {})
     ex.input_local = {}
     for iname in sorted(inputs):
@@ -1915,6 +1946,8 @@ def gen_component_module(cname, comp, design, registry, packages, runtime):
     c.line("local React = require(Packages.React)")
     c.line()
     c.line("local Runtime = require(script.Parent.Runtime)")
+    for other in sorted(ex.nested_components):
+        c.line(f"local Comp_{other} = require(script.Parent.{other})")
     c.line()
     c.line("local e = React.createElement")
     c.line()

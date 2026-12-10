@@ -38,6 +38,24 @@
     if (!METRIC_CACHE[k]) METRIC_CACHE[k] = robloxTextWidth(fm, 100, SAMPLE) / canvasWidth(css, weight, 100, SAMPLE);
     return METRIC_CACHE[k];
   }
+  // Ohne Studio-Metriken: TextSize ist in Roblox die Zeilenhoehe (Ober- plus Unterlaenge der Schrift), CSS font-size
+  // die Geviertgroesse. Faktor = 1 / (Ascent + Descent je Geviert), aus der geladenen Schrift gelesen (rund 1 / 1.215).
+  // Gegen die in Studio gemessenen Breiten (Montserrat ExtraBold, FredokaOne) liegt die Regel um 1 % zu tief: EM_FIX.
+  const EM_FIX = 1.0105;
+  function emScaleFor(css, weight, italic) {
+    const k = "em|" + css + "|" + weight + (italic ? "|i" : "");
+    if (METRIC_CACHE[k] !== undefined) return METRIC_CACHE[k];
+    const font = `${italic ? "italic " : ""}${weight} 100px ${css}`;
+    const c = (canvasWidth.ctx = canvasWidth.ctx || document.createElement("canvas").getContext("2d"));
+    c.font = font;
+    const m = c.measureText("Hg");
+    const lh = (m.fontBoundingBoxAscent || 0) + (m.fontBoundingBoxDescent || 0);
+    const v = lh > 60 && lh < 260 ? EM_FIX * 100 / lh : 1 / 1.215;
+    let loaded = true;
+    try { loaded = document.fonts.check(font); } catch (e) { loaded = true; }
+    if (loaded) METRIC_CACHE[k] = v; // erst merken, wenn die Schrift wirklich geladen ist
+    return v;
+  }
   let OPTS = {};
   const IMAGE_SIZE = new Map(); // Bild-URL -> [Breite, Hoehe] aus doc.assets[].size (fuer ScaleType Slice)
   const log = (m) => { if (!LOG.includes(m)) LOG.push(m); };
@@ -543,7 +561,13 @@
     const loc = window.RUI_LOCAL_FONTS || {};
     const w = WEIGHTS[ff.weight] || 400;
     const css = loc[ff.family + "|" + w + (ff.style === "Italic" ? "|italic" : "")] || loc[ff.family + "|" + w];
-    const base = FONT_MAP[ff.family] || dflt;
+    let base = FONT_MAP[ff.family];
+    if (!base) {
+      // alle Roblox-Schriften (roblox-fonts.js, erzeugt von tools/build_roblox_fonts.py)
+      const t = (window.RUI_ROBLOX_FONTS || {})[ff.family];
+      if (t && (t.css || t.substitute)) base = { css: `'${t.css || t.substitute}', sans-serif`, substitute: !t.css, weight: t.css ? undefined : t.weight };
+    }
+    base = base || dflt;
     if (css) return { css: `'${css}', ${base ? base.css : "sans-serif"}`, substitute: false, local: true };
     return base;
   }
@@ -585,8 +609,75 @@
     return out.join(", ");
   }
 
+  // Bildebene mit UIGradient oder ImageColor3: Roblox multipliziert Farbe und Deckung des Bildes je Pixel
+  // mit dem Verlauf. CSS-Mischmodi stimmen an halbtransparenten Kanten nicht, darum exakt auf einem Canvas.
+  let PENDING = [];
+  function gradientLut(g, tint, baseT) {
+    const N = 1024, lut = new Float32Array(N * 4), tc = hexToRgb(tint || "#FFFFFF");
+    const cs = (g && g.Color) || [{ t: 0, c: "#FFFFFF" }, { t: 1, c: "#FFFFFF" }], ts = (g && g.Transparency) || [{ t: 0, v: 0 }, { t: 1, v: 0 }];
+    for (let i = 0; i < N; i++) {
+      const t = i / (N - 1), c = hexToRgb(seqAt(cs, t, "c", lerpHex)), tr = seqAt(ts, t, "v", (a, b, f) => a + (b - a) * f);
+      lut[i * 4] = (c[0] * tc[0]) / 65025; lut[i * 4 + 1] = (c[1] * tc[1]) / 65025; lut[i * 4 + 2] = (c[2] * tc[2]) / 65025;
+      lut[i * 4 + 3] = (1 - (baseT || 0)) * (1 - tr);
+    }
+    return lut;
+  }
+  function drawImageScaled(ctx, im, n, p, W, H) {
+    const st = p.ScaleType || "Stretch", iw = im.naturalWidth, ih = im.naturalHeight;
+    if (st === "Slice") {
+      const c = p.SliceCenter || [0, 0, iw, ih], k = (p.SliceScale || 1) * (n.uiScale || 1);
+      const sx = [0, c[0], c[2], iw], sy = [0, c[1], c[3], ih];
+      const l = Math.min(c[0] * k, W / 2), r = Math.min((iw - c[2]) * k, W / 2), t = Math.min(c[1] * k, H / 2), b = Math.min((ih - c[3]) * k, H / 2);
+      const dx = [0, l, W - r, W], dy = [0, t, H - b, H];
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
+        const sw = sx[i + 1] - sx[i], sh = sy[j + 1] - sy[j], dw = dx[i + 1] - dx[i], dh = dy[j + 1] - dy[j];
+        if (sw > 0 && sh > 0 && dw > 0 && dh > 0) ctx.drawImage(im, sx[i], sy[j], sw, sh, dx[i], dy[j], dw, dh);
+      }
+    } else if (st === "Tile") {
+      const t = p.TileSize || [1, 0, 1, 0], tw = t[0] * W + t[1], th = t[2] * H + t[3];
+      const pat = ctx.createPattern(im, "repeat");
+      pat.setTransform(new DOMMatrix().scale(tw / iw, th / ih));
+      ctx.fillStyle = pat; ctx.fillRect(0, 0, W, H);
+    } else if (st === "Fit" || st === "Crop") {
+      const k = st === "Fit" ? Math.min(W / iw, H / ih) : Math.max(W / iw, H / ih);
+      ctx.drawImage(im, (W - iw * k) / 2, (H - ih * k) / 2, iw * k, ih * k);
+    } else ctx.drawImage(im, 0, 0, W, H);
+  }
+  function canvasImageLayer(n, p, grad) {
+    const a = n.abs, W = Math.max(1, Math.round(a.w)), H = Math.max(1, Math.round(a.h));
+    const cv = document.createElement("canvas");
+    cv.width = W; cv.height = H; cv.className = "img"; cv.dataset.layer = "image";
+    Object.assign(cv.style, { position: "absolute", left: "0", top: "0", width: "100%", height: "100%", pointerEvents: "none" });
+    const im = new Image();
+    PENDING.push(new Promise((done) => {
+      im.onerror = () => done();
+      im.onload = () => {
+        try {
+          const ctx = cv.getContext("2d");
+          ctx.imageSmoothingQuality = "high";
+          drawImageScaled(ctx, im, n, p, W, H);
+          const d = ctx.getImageData(0, 0, W, H), px = d.data, lut = gradientLut(grad, p.ImageColor3, p.ImageTransparency);
+          const ang = ((90 + ((grad && grad.Rotation) || 0)) * Math.PI) / 180, vx = Math.sin(ang), vy = -Math.cos(ang);
+          const len = Math.abs(W * vx) + Math.abs(H * vy) || 1;
+          for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
+            let t = ((x + 0.5 - W / 2) * vx + (y + 0.5 - H / 2) * vy) / len + 0.5;
+            t = t < 0 ? 0 : t > 1 ? 1 : t;
+            const k = Math.round(t * 1023) * 4;
+            px[i] *= lut[k]; px[i + 1] *= lut[k + 1]; px[i + 2] *= lut[k + 2]; px[i + 3] *= lut[k + 3];
+          }
+          ctx.putImageData(d, 0, 0);
+        } catch (e) { log(`Bild ${n.id}: UIGradient/ImageColor3 nicht darstellbar (${e.name}); Bild ohne Einfaerbung`); }
+        done();
+      };
+    }));
+    im.src = p.Image;
+    return cv;
+  }
+
   // Bildebene fuer ImageLabel/ImageButton: liegt ueber dem Hintergrund, unter Text und Kindern
   function imageLayer(n, p, radius) {
+    const g = gradOf(n);
+    if (g || String(p.ImageColor3).toUpperCase() !== "#FFFFFF") return canvasImageLayer(n, p, g);
     const img = document.createElement("div");
     img.className = "img"; img.dataset.layer = "image";
     const url = `url("${p.Image.replace(/"/g, '\\"')}")`;
@@ -646,7 +737,7 @@
         if (f.substitute) log(`Font ${p.FontFace.family.split("/").pop()} durch Web-Ersatz dargestellt`);
         // Textbreite aus Studio-Metriken (font-metrics.js), falls vorhanden: Breite wie Roblox,
         // Browser-Glyphen werden per font-size (Glyphgroesse) und letter-spacing (Restbreite) angepasst.
-        let weight = WEIGHTS[p.FontFace.weight] || 400;
+        let weight = f.weight || WEIGHTS[p.FontFace.weight] || 400;
         const fm = OPTS.useFontMetrics !== false ? fontMetricsFor(p.FontFace) : null;
         let cssSize = ts, letterSpacing = 0;
         if (fm) {
@@ -659,8 +750,9 @@
           const len = Array.from(shownText).length;
           letterSpacing = len ? (target - natural) / len : 0;
           if (p.Text) TEXT_BOUNDS.set(n.id, [target, uis === 1 ? ts : Math.floor(ts)]);
-        } else if (window.RUI_FONT_METRICS && OPTS.useFontMetrics !== false) {
-          log(`Keine Studio-Metriken fuer ${fontKey(p.FontFace)}, Textbreite nur geschaetzt`);
+        } else {
+          cssSize = ts * emScaleFor(f.css, weight, p.FontFace.style === "Italic");
+          if (window.RUI_FONT_METRICS && OPTS.useFontMetrics !== false) log(`Keine Studio-Metriken fuer ${fontKey(p.FontFace)}, Textbreite aus der Schrift geschaetzt`);
         }
         const isPh = shownText !== p.Text;
         const textColor = isPh ? p.PlaceholderColor3 : p.TextColor3;
@@ -798,6 +890,7 @@
   // gezeichnet wird nach DisplayOrder (bei Gleichstand in Dokumentreihenfolge).
   const SUPPORTED = ["StyleQuery", "UISizeConstraint", "UIListLayout", "UIGridLayout", "UIPadding", "UICorner", "UIStroke", "UIGradient", "UITextSizeConstraint", "UIScale", "ParticleEmitter2D", "ScreenGui", "UIShadow", "LocalScript", "UIAspectRatioConstraint"];
   function render(doc, host, opts) {
+    PENDING = [];
     OPTS = opts; LOG.length = 0; TEXT_BOUNDS.clear();
     const ctx = makeCtx(doc);
     const screenDocs = doc.screens || (doc.root ? [doc.root] : []);
@@ -925,5 +1018,44 @@
     };
     return window.__rui;
   }
-  window.RobloxUIRenderer = { render };
+  // Laedt die Web-Schriften, die ein Dokument braucht (Google Fonts, je Familie ein Stylesheet mit allen Schnitten
+  // aus roblox-fonts.js), und wartet, bis jeder benutzte Schnitt bereit ist. Vor render() aufrufen.
+  const FONT_LINKS = new Set();
+  async function ensureFonts(doc) {
+    const T = window.RUI_ROBLOX_FONTS || {};
+    const used = new Map();
+    (function walk(n) {
+      if (!n || typeof n !== "object") return;
+      if (Array.isArray(n)) { n.forEach(walk); return; }
+      if (n.$type === "Font" && n.family) used.set(n.family + "|" + (n.weight || "Regular") + "|" + (n.style || "Normal"), n);
+      for (const k in n) if (n[k] && typeof n[k] === "object") walk(n[k]);
+    })(doc);
+    const loads = [];
+    for (const ff of used.values()) {
+      const t = T[ff.family];
+      const w = WEIGHTS[ff.weight] || 400; const it = ff.style === "Italic";
+      const loc = window.RUI_LOCAL_FONTS || {};
+      if (loc[ff.family + "|" + w + (it ? "|italic" : "")] || (!it && loc[ff.family + "|" + w])) continue;
+      const css = t && (t.css || t.substitute);
+      if (t && css && !FONT_LINKS.has(css)) {
+        FONT_LINKS.add(css);
+        const src = (T[Object.keys(T).find((k) => T[k].css === css)] || t);
+        const faces = (t.css ? t.faces : src.faces) || [[400, "normal"]];
+        const hasIt = faces.some((f) => f[1] === "italic");
+        const spec = faces.map((f) => (hasIt ? (f[1] === "italic" ? "1," : "0,") : "") + f[0]).sort().join(";");
+        const link = document.createElement("link"); link.rel = "stylesheet";
+        link.href = `https://fonts.googleapis.com/css2?family=${css.replace(/ /g, "+")}:${hasIt ? "ital," : ""}wght@${spec}&display=block`;
+        loads.push(new Promise((ok) => { link.onload = link.onerror = ok; document.head.appendChild(link); }));
+      }
+    }
+    await Promise.all(loads);
+    const faces = [];
+    for (const ff of used.values()) {
+      const f = fontFor(ff, null); if (!f) continue;
+      faces.push(document.fonts.load(`${ff.style === "Italic" ? "italic " : ""}${WEIGHTS[ff.weight] || 400} 40px ${f.css}`).catch(() => null));
+    }
+    await Promise.all(faces);
+  }
+  // settled(): wartet, bis nachtraeglich gezeichnete Bildebenen (Verlauf/Einfaerbung auf Bildern) fertig sind
+  window.RobloxUIRenderer = { render, ensureFonts, settled: () => Promise.all(PENDING) };
 })();

@@ -42,7 +42,8 @@ const path = require("path"); const fs = require("fs"); const url = require("url
   const RBX = robloxFonts();
   process.stderr.write(`[render] ${RBX.faces.length} lokale Roblox-Schriftschnitte
 `);
-  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, headless: true });
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined, headless: true,
+    args: ["--allow-file-access-from-files"] }); // lokale Bilder auf einem Canvas einfaerben (UIGradient auf Bildern)
   const pages = {};
   async function pageFor(w, h) {
     const k = `${w}x${h}`;
@@ -76,10 +77,12 @@ const path = require("path"); const fs = require("fs"); const url = require("url
       const doc = JSON.parse(fs.readFileSync(job.doc, "utf8"));
       const res = await page.evaluate(async ({ doc, w, h }) => {
         const vp = document.getElementById("viewport");
+        if (RobloxUIRenderer.ensureFonts) await RobloxUIRenderer.ensureFonts(doc);
         RobloxUIRenderer.render(doc, vp, { width: w, height: h, useFontMetrics: true, preferredInput: "KeyboardAndMouse" });
         // Bilder abwarten
         const imgs = [...vp.querySelectorAll("i")].map((el) => (el.style.backgroundImage || el.style.borderImageSource || "").match(/url\("(.*)"\)/)).filter(Boolean).map((m) => m[1]);
         await Promise.all([...new Set(imgs)].map((src) => new Promise((ok) => { const im = new Image(); im.onload = im.onerror = ok; im.src = src; })));
+        if (RobloxUIRenderer.settled) await RobloxUIRenderer.settled();
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         return window.__rui ? { log: window.__rui.log } : {};
       }, { doc, w: job.w, h: job.h });

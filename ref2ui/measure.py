@@ -451,9 +451,11 @@ def measure_text(ref, plate, node, on_panel=False):
     text = node.get("text", "")
     has_desc = any(c in DESCENDERS for c in text)
     has_asc = any(c.isupper() or c.isdigit() or c in "bdfhklt" for c in text)
-    ratio = 0.72 if has_asc else 0.52
+    # Anteil der Tinte an der Zeilenhöhe (TextSize = Ober- plus Unterlänge, rund 1.21 Geviert):
+    # Versalhöhe ~0.59, x-Höhe ~0.43, Unterlänge ~0.15. Nur Startwert, fontmatch.calibrate misst mit der Schrift nach.
+    ratio = 0.59 if has_asc else 0.43
     if has_desc:
-        ratio += 0.18
+        ratio += 0.15
     stroke = out.get("stroke", {}).get("thickness", 0)
     if bb is None:
         out.pop("gradient", None)  # auf Bildern nicht verlässlich messbar

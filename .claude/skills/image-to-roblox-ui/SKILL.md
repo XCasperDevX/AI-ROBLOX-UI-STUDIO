@@ -83,3 +83,46 @@ Heatmap) → critic (feste Prüfliste) → report + Gate.
   Playfair Display) laufen über ihre Asset-ID.
 - report.md nennt Text- und Flächen-Treue getrennt; Befunde tragen eine Fehlerart (color, layout, alignment,
   component, image, text).
+
+## Ab 0.5.0
+
+- **Schriften**: Der Schriftvergleich prüft alle Schnitte der Roblox-Schriften (`ref2ui/roblox_fonts.json`, 41 eingebaute
+  und 72 Creator-Store-Familien; neu erzeugen mit `python tools/build_roblox_fonts.py <roblox-fonts-ordner>`). Danach
+  werden Grösse, Lage und Kontur je Text am Rendering nachgemessen. `TextSize` ist in Roblox die Zeilenhöhe, nicht die
+  Geviertgrösse; der Renderer rechnet das je Schrift um.
+- **Schärfe-Angleich**: Unscharfe Vorlagen (Video-Standbilder) werden an den Flächenkanten vermessen. Nur für den
+  Vergleich werden die Renderings gleich unscharf gemacht. Im Bericht stehen beide Werte („UI roh“ und angeglichen).
+- **Komponenten (nur eigene Grafik)**: Container, die mehrfach oder als eigener Baustein vorkommen, bekommen in der Szene
+  `component` (z. B. `UnitCard`) und bei gleicher Form mit anderer Farbe `variant` (z. B. `mythic`). Die Stufe
+  `python -m ref2ui components <bild> --vision <szene> --own-assets --out <ordner>` rechnet jede Ebene exakt aus dem
+  Bild heraus (Farbe und Deckung), legt gleiche Instanzen zu einer Textur zusammen (Median, 9-Slice bei verschiedenen
+  Grössen) und setzt die UI nur aus diesen Texturen wieder zusammen. Lies `components.png` (Bogen aller Texturen) und
+  `components.json` (Treue je Komponente): Wird eine Komponente nicht geteilt, stimmt meist eine Box der Szene nicht
+  oder es ist wirklich eine andere Variante. Korrigiere dann die Szene, nie die Messwerte.
+  Reihenfolge der Person: zuerst muss diese Komponenten-Fassung 100 % erreichen, danach die native Fassung.
+- **Komponenten neu zeichnen lassen (nur eigene Grafik)**: `python -m ref2ui component-sheets <lauf>` legt die
+  herausgerechneten Texturen in fester Lage auf Blätter (1536x1024, Magenta) und schreibt `PROMPT.md`. Die Person
+  lässt die Blätter selbst von einer Bild-KI neu zeichnen (nie eine Webseite fernsteuern). Danach
+  `python -m ref2ui component-place <lauf> <bild.png> --sheet N`: zerschneiden, auf Grösse und Umriss des Originals
+  bringen (die Deckung bleibt die gemessene), neu zusammensetzen und jede Textur einzeln gegen ihr Original messen.
+  Was nicht passt, wird verworfen. Nenne der Person die Werte aus `components-gen-N.json` und zeige `components-gen-N.png`.
+- **Szene für Komponenten** (zusätzliche Felder): `clip: true` an einer Gruppe, deren Kinder am Rand abgeschnitten
+  werden (Scroll-Bereich; angeschnittene Karten mit voller Box angeben, auch über den Bildrand hinaus). `veil: down|up`
+  an einem Slot `effect`, der als halbdurchsichtiger Schleier über anderen Bausteinen liegt (Ausblendung am Listenende):
+  Deckung und Farbe werden gemessen, wenn dieselbe Komponente einmal frei und einmal darunter vorkommt, und die
+  Bausteine darunter werden ohne den Schleier herausgerechnet. Gleiche Icons bekommen `component` und `variant`
+  (z. B. `StatusIcon`, `check`): ihre Form ergibt sich aus dem, was über verschiedenen Untergründen gleich bleibt.
+- **Saubere Komponenten**: Jeder Container besteht aus fester Form plus weichem Schein. Schein und Kantenreste liegen
+  nicht im Baustein darunter (ein Fenster enthält keine Schatten seiner Karten). `masks/<Name>.png` zeigt, was von einer
+  Textur in der Vorlage wirklich zu sehen war; der Rest ist verdeckt und nur ruhig gefüllt. Das kostet etwas gemessene
+  Treue gegenüber Texturen mit eingebackenen Resten; nenne beide Sachverhalte ehrlich.
+- **Funktionale Ebenen statt flacher Bilder** (`ref2ui/layers.py`, in `components` eingebaut): Ein Balken als ein Bild
+  lässt sich nicht füllen. Viereckige Bausteine (Balken, Felder) werden darum aus der Textur gemessen und per Code neu
+  gezeichnet: `Ground` und `Frame` als 9-Slice, `Fill` als eigener ImageLabel (9-Slice, UIGradient), dessen Breite dem
+  Wert folgt (`Size.X.Scale = RuiValueBase + Wert * RuiValueSpan`), `Dots` als kleine Kachel (ScaleType Tile, UIGradient
+  für Farbe und Deckung) in einem Schnitt-Frame. Der gemessene Wert steht in `RuiValue`. Übernommen wird nur, was
+  gegen die herausgelöste Textur mindestens 97 % (weicher Vergleich) und 90 % (streng) erreicht; alles andere
+  (Figuren, Karten, gemalte Flächen) bleibt ein herausgelöstes Bild. `components.json` nennt unter `layered` je
+  Baustein beide Werte und ob er übernommen wurde. Nenne der Person die Zahl der übernommenen Bausteine.
+- **Kontaktbögen**: `python -m ref2ui contact <lauf> --out <ordner>` legt Übersicht, Bausteine (Textur, sichtbare
+  Stellen, Form) und alle übrigen Texturen beschriftet auf wenige Blätter. Zeig sie der Person bei jedem Schritt.

@@ -4,7 +4,7 @@ Alles, was das Ergebnis beeinflusst, steht hier im Code und nicht in einem Promp
 Gleiche Eingabe (Bild + Szene) ergibt so immer dasselbe Dokument.
 """
 
-VERSION = "0.4.0"
+VERSION = "0.6.0"
 
 # Normalisierung: das Referenzbild wird auf diese Breite skaliert (Seitenverhältnis bleibt).
 # 1920 ist die Design-Auflösung der bestehenden Beispiele und der Studio-Messungen.
@@ -38,33 +38,45 @@ BAKE_GLOW_MIN_RADIUS = 6
 # Bild-Slots
 SLOT_KINDS = ("background", "figure", "portrait", "icon", "effect", "decor")
 
-# Schriften, die das Font-Matching prüft (Roblox-Familien mit frei verfügbarer Vorschau-Schrift)
-FONT_CANDIDATES = (
-    "FredokaOne", "BuilderSans", "Montserrat", "LuckiestGuy", "Bangers", "Nunito", "Oswald", "Ubuntu",
-    "TitilliumWeb", "Roboto", "Arimo", "SourceSansPro", "DenkOne", "Sarpanch", "Merriweather", "RobotoCondensed",
-    # Serifen (nur mit lokalen Roblox-Schriftdateien exakt: ROBLOX_FONTS_DIR oder Studio-Installation)
-    "Guru", "AccanthisADFStd", "RomanAntique", "Balthazar", "Fondamento", "GrenzeGotisch",
-    # Creator Marketplace (Asset-ID, Vorschau über Google Fonts)
-    "LibreBaskerville", "Lora", "PTSerif", "PlayfairDisplay",
-)
-# Roblox-Enum FontWeight: Regular, Medium, SemiBold, Bold, ExtraBold, Heavy (900 heisst "Heavy", nicht "Black").
-# Der Render-Server nutzt die lokalen Roblox-Schriftdateien der Studio-Installation (exakte Glyphen), sonst Google Fonts.
-FONT_WEIGHTS = {"FredokaOne": ["Regular"], "BuilderSans": ["Bold", "ExtraBold"], "GothamSSm": ["Bold", "Heavy"],
-                "Montserrat": ["Bold", "ExtraBold", "Heavy"], "LuckiestGuy": ["Regular"], "Bangers": ["Regular"],
-                "Nunito": ["Bold", "ExtraBold", "Heavy"], "Oswald": ["Bold"], "Ubuntu": ["Bold"],
-                "TitilliumWeb": ["Bold", "Heavy"], "Roboto": ["Bold"], "Arimo": ["Bold"], "SourceSansPro": ["Bold"],
-                "DenkOne": ["Regular"], "Sarpanch": ["Bold"],
-                "Merriweather": ["Regular", "Bold"], "RobotoCondensed": ["Bold", "Bold Italic"],
-                "Guru": ["Regular"], "AccanthisADFStd": ["Regular"], "RomanAntique": ["Regular"], "Balthazar": ["Regular"],
-                "Fondamento": ["Regular", "Regular Italic"], "GrenzeGotisch": ["Regular", "Bold"],
-                "LibreBaskerville": ["Regular", "Bold"], "Lora": ["Regular", "Medium", "SemiBold", "Bold"],
-                "PTSerif": ["Regular", "Bold"], "PlayfairDisplay": ["Regular", "Bold"]}
-# Einträge "<Gewicht> Italic" sind kursive Schnitte (FontFace.Style = Italic).
+# Schriften: alle Familien, die Roblox ohne eigenen Upload darstellt (roblox_fonts.json, erzeugt von
+# tools/build_roblox_fonts.py): eingebaute Familien mit jedem Schnitt und die Creator-Store-Familien (Font.fromId).
+# Roblox-Enum FontWeight: 900 heisst "Heavy", nicht "Black".
+WEIGHT_NAMES = {100: "Thin", 200: "ExtraLight", 300: "Light", 400: "Regular", 500: "Medium", 600: "SemiBold",
+                700: "Bold", 800: "ExtraBold", 900: "Heavy"}
+WEIGHT_VALUES = {v: k for k, v in WEIGHT_NAMES.items()}
 # Rollen (Szenen-Feld font_role): jede Rolle bekommt ihre eigene Schrift aus dem Font-Matching.
 # Texte ohne Rolle teilen sich die Rolle "default".
 FONT_ROLE_DEFAULT = "default"
-# Familien ohne frei verfügbare Vorschau-Schrift: nur prüfen, wenn die Roblox-Schriftdateien lokal liegen
-LOCAL_ONLY_FONTS = ("Guru", "AccanthisADFStd", "RomanAntique", "Balthazar", "Fondamento", "GrenzeGotisch")
+# Frühere Namen aus Szenen (font_family, font_hints), die es als Familie nicht mehr gibt
+FONT_ALIASES = {"GothamSSm": "Montserrat", "Gotham": "Montserrat", "SourceSans": "SourceSansPro", "Cartoon": "ComicNeueAngular",
+                "Arial": "Arimo", "LegacyArial": "Arimo", "Fredoka": "FredokaOne", "Garamond": "Guru", "Bodoni": "AccanthisADFStd",
+                "Antique": "RomanAntique", "Fantasy": "Balthazar", "SciFi": "Zekton", "Arcade": "PressStart2P",
+                "Highway": "HighwayGothic", "Code": "Inconsolata"}
+_TABLE = None
+
+
+def font_table():
+    """Familie (Schlüssel wie "Montserrat", "Poppins") -> {name, family (URI), css, faces [[gewicht, stil], ...]}."""
+    global _TABLE
+    if _TABLE is None:
+        import json
+        from pathlib import Path
+        d = json.loads((Path(__file__).resolve().parent / "roblox_fonts.json").read_text(encoding="utf8"))
+        _TABLE = {**{k: dict(v, source="builtin") for k, v in d["builtin"].items()},
+                  **{k: dict(v, source="market") for k, v in d["market"].items()}}
+    return _TABLE
+
+
+def font_key(name):
+    """Schlüssel der Tabelle zu einem Namen aus der Szene ("Luckiest Guy", "GothamSSm", "poppins") oder None."""
+    t = font_table()
+    if not name:
+        return None
+    n = FONT_ALIASES.get(name, name)
+    if n in t:
+        return n
+    flat = "".join(ch for ch in n.lower() if ch.isalnum())
+    return next((k for k in t if k.lower() == flat), None)
 
 
 def local_font_dir():
@@ -79,21 +91,23 @@ def local_font_dir():
 
 
 def font_candidates():
+    """Familien, die sich hier darstellen lassen: mit Web-Quelle oder mit lokaler Roblox-Schriftdatei."""
+    from pathlib import Path
     have = local_font_dir()
     out = []
-    for f in FONT_CANDIDATES:
-        if f in LOCAL_ONLY_FONTS and not (have and __import__("pathlib").Path(have, "families", f + ".json").exists()):
-            continue
-        out.append(f)
+    for k, v in font_table().items():
+        if v.get("css") or (have and Path(have, "families", k + ".json").exists()):
+            out.append(k)
     return out
 
 
 def font_variants(fam):
+    """Alle Schnitte einer Familie als {"family", "weight"[, "style": "Italic"]}."""
     out = []
-    for wt in FONT_WEIGHTS.get(fam, ["Regular"]):
-        w, _, st = wt.partition(" ")
-        f = {"family": fam, "weight": w}
-        if st == "Italic":
+    faces = font_table().get(fam, {}).get("faces", [[400, "normal"]])
+    for w, st in sorted(faces, key=lambda f: (f[1] == "italic", f[0])):
+        f = {"family": fam, "weight": WEIGHT_NAMES.get(int(w), "Regular")}
+        if st == "italic":
             f["style"] = "Italic"
         out.append(f)
     return out
