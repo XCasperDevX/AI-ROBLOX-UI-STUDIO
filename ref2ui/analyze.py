@@ -219,7 +219,7 @@ def _icon_sheet(doc, ref, path):
         orig = ref[y:y + h, x:x + w]
         a = cv2.resize(icon_spec.draw(ic), (w, h), interpolation=cv2.INTER_AREA) if list(ic["size"]) != [w, h] else icon_spec.draw(ic)
         al = a[..., 3:4] / 255.0
-        t = Image.new("RGB", (max(3 * w * k + 8, 300), h * k + 34), (25, 25, 28))
+        t = Image.new("RGB", (max(3 * w * k + 8, 400), h * k + 34), (25, 25, 28))
         for j, img in enumerate((orig, a[..., :3] * al + 18.0 * (1 - al), a[..., :3] * al + orig * (1 - al))):
             t.paste(Image.fromarray(np.clip(img, 0, 255).astype(np.uint8)).resize((w * k, h * k), Image.NEAREST), (j * (w * k + 4), 34))
         d = ImageDraw.Draw(t)
