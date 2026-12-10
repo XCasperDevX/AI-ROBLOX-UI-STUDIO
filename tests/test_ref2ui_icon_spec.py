@@ -3,8 +3,10 @@ import json
 import os
 import sys
 
-import cv2
 import numpy as np
+import pytest
+
+cv2 = pytest.importorskip("cv2")                 # ref2ui misst mit OpenCV (wie test_ref2ui_spec)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)

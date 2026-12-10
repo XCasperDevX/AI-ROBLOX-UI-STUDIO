@@ -5,7 +5,10 @@ import subprocess
 import sys
 
 import numpy as np
+import pytest
 from PIL import Image, ImageDraw, ImageFont
+
+pytest.importorskip("cv2")                       # ref2ui misst mit OpenCV (wie test_ref2ui_spec)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
